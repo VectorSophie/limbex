@@ -1,0 +1,313 @@
+// limbex Slint prototype — "archive dossier" direction (light). Throwaway.
+import { ListView, ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
+import "./NanumBarunGothic.ttf";
+import "./NanumBarunGothicBold.ttf";
+import "./NanumGothicCoding.ttf";
+
+global Pal {
+    out property <color> paper: #d8d3c6;
+    out property <color> sheet: #e4e0d5;
+    out property <color> raised: #ece9e1;
+    out property <color> ink: #1b1a18;
+    out property <color> dim: #6d685d;
+    out property <color> rule: #a9a395;
+    out property <color> red: #8e2420;
+    out property <color> redwash: #e3cfc8;
+    out property <string> mono: "NanumGothicCoding";
+}
+
+export struct Card { meta: string, counts: string, id: string, title: string, sinner: string, kr: string, thumb: image, selected: bool, inspected: bool, cursor: bool, pos: int }
+export struct Row { header: bool, text: string, count: int, cells: [Card] }
+export struct Chip { key: string, text: string, count: int, on: bool }
+export struct Tile { thumb: image, name: string, size: string }
+export struct AssetRow { name: string, kind: string, bundle: string, container: string, selected: bool }
+
+component Caps inherits Text {
+    font-family: Pal.mono; font-size: 10px; color: Pal.dim; letter-spacing: 1.2px;
+}
+
+component Seg inherits Rectangle {
+    in property <string> text; in property <bool> on; callback clicked;
+    height: 20px; width: t.preferred-width + 14px;
+    background: on ? Pal.ink : ta.has-hover ? Pal.raised : transparent;
+    border-width: 1px; border-color: on ? Pal.ink : Pal.rule;
+    t := Text { text: root.text; color: on ? Pal.sheet : Pal.ink; font-size: 11.5px; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Check inherits Rectangle {
+    in property <string> text; in property <string> trailing; in property <bool> on; callback clicked;
+    height: 19px;
+    HorizontalLayout { spacing: 6px;
+        Rectangle { width: 11px; height: 11px; y: 4px; border-width: 1px; border-color: Pal.ink; background: on ? Pal.red : transparent;
+            Rectangle { width: 5px; height: 5px; background: on ? Pal.sheet : transparent; } }
+        Text { text: root.text; font-size: 12px; color: Pal.ink; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        Text { text: root.trailing; font-family: Pal.mono; font-size: 10.5px; color: Pal.dim; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component Btn inherits Rectangle {
+    in property <string> text; in property <bool> primary; callback clicked;
+    height: 22px; width: t.preferred-width + 20px;
+    background: primary ? (ta.has-hover ? #a3302b : Pal.red) : ta.has-hover ? Pal.raised : Pal.sheet;
+    border-width: 1px; border-color: primary ? Pal.red : Pal.ink;
+    t := Text { text: root.text; color: primary ? Pal.sheet : Pal.ink; font-size: 11.5px; font-weight: 700; letter-spacing: 0.8px; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component CardView inherits Rectangle {
+    in property <Card> c; callback clicked(int); callback toggled(int);
+    width: 120px; height: 152px;
+    background: c.selected ? Pal.redwash : ta.has-hover ? Pal.raised : Pal.sheet;
+    border-width: 1px; border-color: c.inspected ? Pal.ink : c.selected ? Pal.red : c.cursor ? Pal.dim : Pal.rule;
+    Rectangle { x: 0; width: c.selected ? 3px : 0; background: Pal.red; }
+    Image { x: 4px; y: 4px; width: parent.width - 8px; height: 108px; source: c.thumb; image-fit: contain; }
+    Text { x: 6px; y: 116px; text: c.id; font-family: Pal.mono; font-size: 10px; color: c.selected ? Pal.red : Pal.dim; }
+    Text { x: parent.width - self.width - 6px; y: 116px; text: c.sinner; font-size: 10px; color: Pal.dim; }
+    Text { x: 6px; y: 131px; width: parent.width - 12px; text: c.title; font-size: 12px; color: Pal.ink; overflow: elide; }
+    ta := TouchArea {
+        clicked => { root.clicked(root.c.pos); }
+        double-clicked => { root.toggled(root.c.pos); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "limbex — Slint prototype";
+    preferred-width: 1440px; preferred-height: 900px;
+    default-font-family: "NanumBarunGothic";
+    background: Pal.paper;
+
+    in-out property <int> tab: 0;
+    in property <[Row]> rows;
+    in property <[Chip]> sinners; in property <[Chip]> seasons; in property <[Chip]> factions;
+    in-out property <int> group: 0;
+    in-out property <bool> list-mode;
+    in-out property <string> search;
+    in property <string> status; in property <string> count-line;
+    in-out property <bool> kr;
+    // inspector
+    in property <bool> has-inspect;
+    in property <image> portrait; in property <string> i-id; in property <string> i-title; in property <string> i-title-kr;
+    in property <string> i-sub; in property <string> i-tags; in property <string> i-counts;
+    in property <[string]> clips; in-out property <int> clip-index;
+    in property <image> frame; in property <length> frame-x; in property <length> frame-y; in property <length> frame-w; in property <length> frame-h;
+    in property <string> frame-info; in property <float> progress; in property <[float]> ticks;
+    in-out property <bool> playing: true;
+    in property <[Tile]> tiles;
+    // all assets
+    in property <[AssetRow]> all-rows; in property <string> all-count; in-out property <string> all-query;
+    // export
+    in property <string> export-line; in property <string> export-est; in property <string> export-preview;
+    in-out property <[bool]> kinds: [true, true, true, false, true, false, false, false];
+    in-out property <int> fmt: 1; in-out property <int> png: 0; in-out property <int> layout: 1;
+    in-out property <bool> skel; in-out property <bool> originals: true; in-out property <bool> manifest: true;
+
+    callback card-clicked(int); callback card-toggled(int); callback chip(string, string); callback regroup(); callback refilter();
+    callback key(string, bool, bool); callback width-changed(length); callback clip-changed(int); callback scrub(float); callback all-filter(); callback all-click(int);
+    callback queue();
+
+    changed width => { root.width-changed(root.width - 226px - 380px - 16px); }
+    changed list-mode => { root.regroup(); }
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            root.key(e.text, e.modifiers.control, e.modifiers.shift);
+            if (e.text == "/") { searchbox.focus(); }
+            accept
+        }
+        VerticalLayout {
+            // ── title bar
+            Rectangle { height: 30px; background: Pal.ink;
+                HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 16px;
+                    Text { text: "LIMBEX"; color: #e8e2d2; font-weight: 700; font-size: 13px; letter-spacing: 3px; vertical-alignment: center; }
+                    Text { text: "ARCHIVE"; color: #8f897b; font-family: Pal.mono; font-size: 10px; letter-spacing: 2px; vertical-alignment: center; }
+                    for t[i] in ["Identities", "E.G.O", "Enemies", "Audio", "All assets", "Queue"]: Rectangle {
+                        width: tt.preferred-width + 12px;
+                        tt := Text { text: t; color: root.tab == i ? #f1ebdb : #9a9384; font-size: 12px; font-weight: root.tab == i ? 700 : 400; }
+                        Rectangle { y: parent.height - 2px; height: 2px; background: root.tab == i ? Pal.red : transparent; }
+                        TouchArea { clicked => { root.tab = i; } }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    Text { text: root.status; color: #8f897b; font-family: Pal.mono; font-size: 10px; vertical-alignment: center; }
+                    Rectangle { width: 52px;
+                        Text { text: root.kr ? "한국어 ●" : "한국어 ○"; color: #d8d1c0; font-size: 11px; }
+                        TouchArea { clicked => { root.kr = !root.kr; root.regroup(); } } }
+                }
+            }
+            HorizontalLayout {
+                // ── filters
+                Rectangle { width: root.tab == 0 ? 226px : 0px; visible: root.tab == 0; background: Pal.sheet;  // kept (not `if`) so '/' can focus the search box
+                    Rectangle { x: parent.width - 1px; width: 1px; background: Pal.rule; }
+                    VerticalLayout { padding: 10px; spacing: 5px;
+                        searchbox := LineEdit { placeholder-text: "search  /   이름 · id · faction"; text <=> root.search; edited => { root.refilter(); } height: 24px; }
+                        Caps { text: "GROUP BY"; }
+                        HorizontalLayout { spacing: -1px;
+                            for g[i] in ["Sinner", "Season", "Faction", "Trait"]: Seg { text: g; on: root.group == i; clicked => { root.group = i; root.regroup(); } }
+                            Rectangle {}
+                        }
+                        Rectangle { height: 1px; background: Pal.rule; }
+                        ScrollView { vertical-stretch: 1;
+                            VerticalLayout { spacing: 1px;
+                                Caps { text: "SINNER"; }
+                                for c in root.sinners: Check { text: c.text; trailing: c.count; on: c.on; clicked => { root.chip("sinner", c.key); } }
+                                Rectangle { height: 6px; }
+                                Caps { text: "SEASON"; }
+                                for c in root.seasons: Check { text: c.text; trailing: c.count; on: c.on; clicked => { root.chip("season", c.key); } }
+                                Rectangle { height: 6px; }
+                                Caps { text: "FACTION"; }
+                                for c in root.factions: Check { text: c.text; trailing: c.count; on: c.on; clicked => { root.chip("faction", c.key); } }
+                            }
+                        }
+                    }
+                }
+                // ── centre
+                VerticalLayout { horizontal-stretch: 1; padding: 8px; spacing: 6px;
+                    if root.tab == 0: HorizontalLayout { height: 18px; spacing: 10px;
+                        Text { text: root.count-line; color: Pal.ink; font-size: 12px; }
+                        Rectangle { horizontal-stretch: 1; }
+                        Text { text: "↑↓←→ move · space select · shift/ctrl click · ctrl+A · esc"; color: Pal.dim; font-size: 10.5px; }
+                        HorizontalLayout { spacing: -1px; Seg { text: "grid"; on: !root.list-mode; clicked => { root.list-mode = false; } } Seg { text: "list"; on: root.list-mode; clicked => { root.list-mode = true; } } }
+                    }
+                    if root.tab == 0: Rectangle { height: 1px; background: Pal.ink; }
+                    if root.tab == 0: ListView { vertical-stretch: 1;
+                        for r in root.rows: Rectangle { height: r.header ? 28px : root.list-mode ? 20px : 156px;
+                            if r.header: HorizontalLayout { padding-top: 8px;
+                                Text { text: r.text; font-size: 12.5px; font-weight: 700; color: Pal.red; letter-spacing: 0.5px; }
+                                Rectangle { horizontal-stretch: 1; }
+                                Text { text: r.count; font-family: Pal.mono; font-size: 10px; color: Pal.dim; }
+                            }
+                            if r.header: Rectangle { y: parent.height - 2px; height: 1px; background: Pal.rule; }
+                            if !r.header && root.list-mode: Rectangle {
+                                background: r.cells[0].selected ? Pal.redwash : r.cells[0].inspected ? Pal.raised : transparent;
+                                HorizontalLayout { spacing: 10px; padding-left: 4px;
+                                    Rectangle { width: 11px; Rectangle { width: 11px; height: 11px; border-width: 1px; border-color: Pal.ink; background: r.cells[0].selected ? Pal.red : transparent; } }
+                                    Image { width: 18px; source: r.cells[0].thumb; image-fit: contain; }
+                                    Text { width: 44px; text: r.cells[0].id; font-family: Pal.mono; font-size: 10.5px; color: Pal.dim; vertical-alignment: center; }
+                                    Text { width: 84px; text: r.cells[0].sinner; font-size: 11.5px; vertical-alignment: center; overflow: elide; }
+                                    Text { width: 220px; text: r.cells[0].title; font-size: 11.5px; vertical-alignment: center; overflow: elide; }
+                                    Text { width: 150px; text: r.cells[0].kr; font-size: 11.5px; color: Pal.dim; vertical-alignment: center; overflow: elide; }
+                                    Text { text: r.cells[0].meta; font-size: 11px; color: Pal.dim; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                    Text { width: 120px; text: r.cells[0].counts; font-family: Pal.mono; font-size: 10.5px; vertical-alignment: center; }
+                                }
+                                TouchArea { clicked => { root.card-clicked(r.cells[0].pos); fs.focus(); } double-clicked => { root.card-toggled(r.cells[0].pos); } }
+                            }
+                            if !r.header && !root.list-mode: HorizontalLayout { spacing: 4px; alignment: start;
+                                for c in r.cells: CardView { c: c; clicked(p) => { root.card-clicked(p); fs.focus(); } toggled(p) => { root.card-toggled(p); } }
+                            }
+                        }
+                    }
+                    if root.tab == 4: VerticalLayout { spacing: 6px;
+                        HorizontalLayout { spacing: 10px; height: 24px;
+                            LineEdit { width: 360px; placeholder-text: "filter 270k sprites / textures"; text <=> root.all-query; edited => { root.all-filter(); } }
+                            Text { text: root.all-count; color: Pal.dim; vertical-alignment: center; }
+                        }
+                        Rectangle { height: 1px; background: Pal.ink; }
+                        ListView { vertical-stretch: 1;
+                            for r[i] in root.all-rows: Rectangle { height: 19px; background: r.selected ? Pal.redwash : Math.mod(i, 2) == 0 ? transparent : #00000008;
+                                HorizontalLayout { spacing: 10px; padding-left: 4px;
+                                    Text { width: 260px; text: r.name; font-size: 11.5px; overflow: elide; vertical-alignment: center; }
+                                    Text { width: 70px; text: r.kind; color: Pal.dim; font-size: 11px; vertical-alignment: center; }
+                                    Text { width: 70px; text: r.bundle; font-family: Pal.mono; color: Pal.dim; font-size: 10.5px; vertical-alignment: center; }
+                                    Text { text: r.container; color: r.container == "" ? Pal.dim : Pal.ink; font-size: 11px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                                }
+                                TouchArea { clicked => { root.all-click(i); } }
+                            }
+                        }
+                    }
+                    if root.tab != 0 && root.tab != 4: Text { text: "Not in this prototype — same browser over a different catalog query."; color: Pal.dim; }
+                }
+                // ── inspector
+                if root.tab == 0: Rectangle { width: 380px; background: Pal.sheet;
+                    Rectangle { x: 0; width: 1px; background: Pal.rule; }
+                    if !root.has-inspect: Text { text: "Select an identity"; color: Pal.dim; }
+                    if root.has-inspect: VerticalLayout { padding: 10px; spacing: 6px;
+                        HorizontalLayout { spacing: 10px; height: 84px;
+                            Rectangle { width: 84px; border-width: 1px; border-color: Pal.rule; Image { source: root.portrait; width: 82px; height: 82px; image-fit: cover; } }
+                            VerticalLayout { spacing: 2px;
+                                Text { text: root.i-id; font-family: Pal.mono; font-size: 10px; color: Pal.dim; letter-spacing: 1px; }
+                                Text { text: root.i-title; font-size: 16px; font-weight: 700; color: Pal.ink; wrap: word-wrap; }
+                                Text { text: root.i-title-kr; font-size: 12px; color: Pal.dim; }
+                                Text { text: root.i-sub; font-size: 11.5px; color: Pal.ink; }
+                            }
+                        }
+                        Text { text: root.i-tags; font-size: 11px; color: Pal.red; wrap: word-wrap; }
+                        Rectangle { height: 1px; background: Pal.ink; }
+                        HorizontalLayout { spacing: 6px; height: 24px;
+                            Caps { text: "BATTLE"; vertical-alignment: center; }
+                            ComboBox { model: root.clips; current-index <=> root.clip-index; selected(v) => { root.clip-changed(self.current-index); } horizontal-stretch: 1; }
+                            Seg { text: root.playing ? "❚❚" : "▶"; on: false; clicked => { root.playing = !root.playing; } }
+                        }
+                        stage := Rectangle { height: 236px; background: #cfc9ba; border-width: 1px; border-color: Pal.rule; clip: true;
+                            Rectangle { x: 10px; width: parent.width - 20px; y: parent.height - 24px; height: 1px; background: Pal.rule; }
+                            Image { source: root.frame; x: parent.width / 2 + root.frame-x; y: parent.height - 24px + root.frame-y; width: root.frame-w; height: root.frame-h; }
+                            Text { x: 6px; y: 4px; text: root.frame-info; font-family: Pal.mono; font-size: 10px; color: Pal.dim; }
+                            for tk in root.ticks: Rectangle { x: 8px + (parent.width - 16px) * tk; y: parent.height - 16px; width: 1px; height: 8px;
+                                background: tk <= root.progress ? Pal.red : Pal.rule; }
+                            Rectangle { x: 8px; y: parent.height - 5px; height: 2px; width: (parent.width - 16px) * root.progress; background: Pal.red; }
+                            TouchArea { y: parent.height - 18px; height: 18px;
+                                moved => { if (self.pressed) { root.playing = false; root.scrub(Math.clamp((self.mouse-x - 8px) / (parent.width - 16px), 0, 1)); } }
+                                pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.playing = false; root.scrub(Math.clamp((self.mouse-x - 8px) / (parent.width - 16px), 0, 1)); } } }
+                        }
+                        Caps { text: root.i-counts; }
+                        Rectangle { height: 1px; background: Pal.rule; }
+                        ScrollView { vertical-stretch: 1;
+                            VerticalLayout { alignment: start;
+                                for row in Math.ceil(root.tiles.length / 7): HorizontalLayout { spacing: 2px; height: 50px; alignment: start;
+                                    for k in 7: Rectangle { width: 48px; height: 48px; visible: row * 7 + k < root.tiles.length; background: #d2ccbe; border-width: 1px; border-color: Pal.rule;
+                                        Image { source: root.tiles[row * 7 + k].thumb; width: 46px; height: 46px; image-fit: contain; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // ── export
+            Rectangle { height: 176px; background: Pal.sheet;
+                Rectangle { y: 0; height: 2px; background: Pal.ink; }
+                VerticalLayout { padding: 10px; spacing: 6px;
+                    HorizontalLayout { spacing: 12px; height: 22px;
+                        Text { text: "EXPORT"; font-weight: 700; letter-spacing: 2px; color: Pal.red; vertical-alignment: center; }
+                        Text { text: root.export-line; color: Pal.ink; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        ComboBox { width: 170px; model: ["preset: custom", "Everything (archive)", "Sprites only", "StS2 mod kit", "Voice + subtitles"]; }
+                        Btn { text: "ADD TO QUEUE"; clicked => { root.queue(); } }
+                        Btn { text: "EXPORT"; primary: true; }
+                    }
+                    HorizontalLayout { spacing: 28px;
+                        VerticalLayout { spacing: 1px; width: 240px; alignment: start;
+                            Caps { text: "CONTENTS"; }
+                            HorizontalLayout { spacing: 10px;
+                                VerticalLayout { alignment: start; for k[i] in ["poses", "skill icons", "portraits", "fx"]: Check {
+                                    text: k; on: root.kinds[i]; clicked => { root.kinds[i] = !root.kinds[i]; } } }
+                                VerticalLayout { alignment: start; for k[i] in ["spine", "clips", "voice", "other characters"]: Check {
+                                    text: k; on: root.kinds[i + 4]; clicked => { root.kinds[i + 4] = !root.kinds[i + 4]; } } }
+                            }
+                        }
+                        VerticalLayout { spacing: 2px; width: 300px; alignment: start;
+                            Caps { text: "FORMATS"; }
+                            Check { text: "original files (png, spine .json/.atlas)"; on: root.originals; clicked => { root.originals = !root.originals; } }
+                            Check { text: "convert spine → .skel 4.2.11"; on: root.skel; clicked => { root.skel = !root.skel; } }
+                            Check { text: "manifest + provenance"; on: root.manifest; clicked => { root.manifest = !root.manifest; } }
+                            HorizontalLayout { spacing: -1px; Caps { text: "PNG  "; vertical-alignment: center; }
+                                for p[i] in ["fast", "balanced", "smallest"]: Seg { text: p; on: root.png == i; clicked => { root.png = i; } } Rectangle {} }
+                        }
+                        VerticalLayout { spacing: 1px; width: 260px; alignment: start;
+                            Caps { text: "LAYOUT"; }
+                            for l[i] in ["asset type / identity", "sinner / identity / type", "faction / identity", "season / sinner", "game's original paths"]: Check {
+                                text: l; on: root.layout == i; clicked => { root.layout = i; } }
+                        }
+                        VerticalLayout { spacing: 4px; alignment: start; horizontal-stretch: 1;
+                            Caps { text: "OUTPUT"; }
+                            HorizontalLayout { spacing: -1px; for f[i] in ["folder", "zip", "tar.gz"]: Seg { text: f; on: root.fmt == i; clicked => { root.fmt = i; } } Rectangle {} }
+                            LineEdit { text: "~/Desktop/LimbusExtract"; height: 24px; }
+                            Text { text: root.export-est; font-family: Pal.mono; font-size: 10.5px; color: Pal.dim; }
+                            Text { text: root.export-preview; font-family: Pal.mono; font-size: 10.5px; color: Pal.dim; overflow: elide; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

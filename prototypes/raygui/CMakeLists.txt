@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(limbex_raygui C)
+include(FetchContent)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+# pinned upstream sources (zlib licence), fetched at configure time, never vendored
+FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5 GIT_SHALLOW TRUE)
+FetchContent_Declare(raygui GIT_REPOSITORY https://github.com/raysan5/raygui.git GIT_TAG 4.0 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(raylib raygui)
+add_executable(limbex-raygui src/main.c)
+target_include_directories(limbex-raygui PRIVATE ${raygui_SOURCE_DIR}/src)
+target_link_libraries(limbex-raygui raylib m)

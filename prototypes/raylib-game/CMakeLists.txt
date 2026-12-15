@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.20)
+project(limbex_game C)
+include(FetchContent)
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+# pinned upstream source (zlib licence), fetched at configure time, never vendored
+FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(raylib)
+add_executable(limbex-game src/main.c)
+target_link_libraries(limbex-game raylib m)
