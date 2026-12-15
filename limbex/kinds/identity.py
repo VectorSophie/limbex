@@ -22,7 +22,7 @@ def entities(static, loc):
     for p in static.get("personality", []):
         i = p["id"]
         names = {lang: (loc.get(lang, {}).get("Personalities", {}).get(i) or {}).get("title") for lang in ("en", "kr", "jp")}
-        names = {k: v for k, v in names.items() if v}
+        names = {k: " ".join(v.split()) for k, v in names.items() if v}  # the game breaks long titles with \n
         nn = int(p.get("characterId") or str(i)[1:3])
         out.append(Entity(KIND, str(i), names or {"en": str(i)}, (nn, i), dict(
             sinner=nn, rank=p.get("rank"), season=p.get("season"),

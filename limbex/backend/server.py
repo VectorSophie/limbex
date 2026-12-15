@@ -1,0 +1,299 @@
+"""Protocol v1 server: request -> reply (same id), plus events. Handlers run on a small thread pool; heavy work runs
+in jobs (jobs.py). Nothing but protocol JSON is ever written to stdout; logs go to <app_dir>/backend.log."""
+import json
+import logging
+import os
+import shutil
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from . import PROTOCOL
+from .jobs import Failure, JobManager
+from .. import __version__ as ENGINE
+
+METHODS = {}
+DEBUG = {}
+
+
+def method(name, debug=False):
+    def deco(fn):
+        (DEBUG if debug else METHODS)[name] = fn
+        return fn
+    return deco
+
+
+DEFAULT_CONFIG = {"lang": "en", "png": "fast", "workers": "auto", "memory_mb": "auto", "output_dir": None,
+                  "game_dir": None, "cache_dir": None, "export": {}}
+BUILTIN_PRESETS = [{"name": "Slay the Spire 2", "builtin": True,
+                    "options": {"formats": "both", "spine_version": "4.2.11", "layout": "sinner", "container": "folder"}}]
+
+
+class Server:
+    def __init__(self, out, app_dir):
+        self.out, self.app_dir = out, Path(app_dir)
+        self.app_dir.mkdir(parents=True, exist_ok=True)
+        self.wlock = threading.Lock()
+        self.pool = ThreadPoolExecutor(4, thread_name_prefix="req")
+        self.jobs = JobManager(self.emit)
+        self.cfg_path = self.app_dir / "config.json"
+        self.config = dict(DEFAULT_CONFIG)
+        try:
+            self.config.update(json.loads(self.cfg_path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+        self.methods = dict(METHODS, **(DEBUG if os.environ.get("LIMBEX_DEBUG") else {}))
+        self._catalog = None
+        self.state = {}
+
+    # ── output
+    def emit(self, obj):
+        line = json.dumps(obj, ensure_ascii=False, default=str)
+        with self.wlock:
+            self.out.write(line + "\n")
+            self.out.flush()
+
+    def save_config(self):
+        tmp = self.cfg_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.config, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, self.cfg_path)
+
+    @property
+    def catalog(self):
+        if self._catalog is None:
+            from ..catalog import Catalog
+            self._catalog = Catalog(self.app_dir / "catalog.sqlite")
+        return self._catalog
+
+    # ── input
+    def handle(self, line):
+        line = line.strip()
+        if not line:
+            return
+        try:
+            req = json.loads(line)
+            assert isinstance(req, dict)
+        except (ValueError, AssertionError):
+            return self.emit({"id": None, "error": {"code": "bad_request", "message": "Not a JSON object."}})
+        rid = req.get("id")
+        if req.get("v") != PROTOCOL:
+            return self.emit({"id": rid, "error": {"code": "protocol_mismatch", "message": f"This engine speaks protocol {PROTOCOL}."}})
+        fn = self.methods.get(req.get("method"))
+        if not fn:
+            return self.emit({"id": rid, "error": {"code": "unknown_method", "message": f"Unknown method {req.get('method')!r}."}})
+        self.pool.submit(self._call, rid, fn, req.get("params") or {})
+
+    def _call(self, rid, fn, params):
+        try:
+            self.emit({"id": rid, "result": fn(self, **params)})
+        except Failure as f:
+            self.emit({"id": rid, "error": {"code": f.code, "message": f.message, "detail": f.detail}})
+        except TypeError as e:
+            self.emit({"id": rid, "error": {"code": "bad_request", "message": str(e)}})
+        except Exception as e:
+            logging.exception("request failed")
+            self.emit({"id": rid, "error": {"code": "internal", "message": f"Something went wrong: {e}"}})
+
+    def run(self, stdin):
+        self.emit({"event": "hello", "protocol": PROTOCOL, "engine": ENGINE, "pid": os.getpid()})
+        for line in stdin:
+            if self.state.get("shutdown"):
+                break
+            self.handle(line)
+        self.jobs.shutdown()
+
+
+# ── config, presets, cache
+@method("config.get")
+def config_get(s):
+    return s.config
+
+
+@method("config.set")
+def config_set(s, values):
+    s.config.update(values)
+    s.save_config()
+    return s.config
+
+
+def _preset_dir(s):
+    d = s.app_dir / "presets"
+    d.mkdir(exist_ok=True)
+    return d
+
+
+@method("preset.list")
+def preset_list(s):
+    out = list(BUILTIN_PRESETS)
+    for f in sorted(_preset_dir(s).glob("*.json")):
+        try:
+            out.append(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def _preset_file(s, name):
+    safe = "".join(c if c.isalnum() or c in " -_" else "_" for c in name).strip() or "preset"
+    return _preset_dir(s) / f"{safe}.json"
+
+
+@method("preset.save")
+def preset_save(s, name, options):
+    if any(p["name"] == name for p in BUILTIN_PRESETS):
+        raise Failure("bad_request", "That name belongs to a built-in preset.")
+    _preset_file(s, name).write_text(json.dumps({"name": name, "options": options}, ensure_ascii=False), encoding="utf-8")
+    return True
+
+
+@method("preset.delete")
+def preset_delete(s, name):
+    f = _preset_file(s, name)
+    if f.exists():
+        f.unlink()
+    return True
+
+
+def _size(p):
+    return sum(f.stat().st_size for f in Path(p).rglob("*") if f.is_file()) if Path(p).exists() else 0
+
+
+@method("cache.info")
+def cache_info(s):
+    parts = {"catalog": s.app_dir / "catalog.sqlite", "previews": s.app_dir / "previews", "skin": s.app_dir / "skin"}
+    return {"dir": str(s.app_dir), "parts": {k: (v.stat().st_size if v.is_file() else _size(v)) for k, v in parts.items()}}
+
+
+@method("cache.clear")
+def cache_clear(s, parts=("previews",)):
+    for p in parts:
+        if p in ("previews", "skin"):
+            shutil.rmtree(s.app_dir / p, ignore_errors=True)
+    return cache_info(s)
+
+
+# ── environment and catalog
+@method("env.detect")
+def env_detect(s):
+    from .. import env
+    s.state["env"] = env.detect(s.config)
+    return s.state["env"]
+
+
+@method("env.set")
+def env_set(s, game_dir=None, cache_dir=None):
+    if game_dir is not None:
+        s.config["game_dir"] = game_dir
+    if cache_dir is not None:
+        s.config["cache_dir"] = cache_dir
+    s.save_config()
+    return env_detect(s)
+
+
+def _workers(s):
+    w = s.config.get("workers")
+    return int(w) if str(w).isdigit() else max(1, (os.cpu_count() or 2) - 1)
+
+
+def _rescan(job, s):
+    from .. import catalog, paths, unity
+    e = s.state.get("env") or env_detect(s)
+    if e["status"] != "ok":
+        raise Failure(e["status"], e["fix"])
+    v = unity.set_unity_version(paths.game_data(e["game"]))
+    job.progress("index", 0, 0)
+    r = s.catalog.scan(e["cache"], e["game"], procs=_workers(s), unity_version=v,
+                       progress=lambda d, t: (job.check(), job.progress("index", d, t)))
+    unity.use_cab_map(s.catalog.cab_map(), v)
+    job.progress("entities", 0, 1)
+    catalog.rebuild_entities(s.catalog, e["game"])
+    s.catalog.meta("game", e["game"])
+    s.state["ready"] = True
+    return dict(r, entities=s.catalog.counts()["entities"])
+
+
+@method("env.rescan")
+def env_rescan(s):
+    return {"job": s.jobs.start(_rescan, s)}
+
+
+@method("catalog.status")
+def catalog_status(s):
+    return dict(s.catalog.counts(), ready=bool(s.state.get("ready")))
+
+
+@method("catalog.kinds")
+def catalog_kinds(s):
+    from .. import kinds
+    counts = s.catalog.counts()["entities"]
+    out = []
+    for k, mod in kinds.REGISTRY.items():
+        if not counts.get(k):
+            continue
+        vals = {}
+        for f in s.catalog.facets(k):
+            v = vals.setdefault(f["facet"], {}).setdefault(f["value"], {"value": f["value"], "labels": f["labels"], "source": f["source"], "count": 0})
+            v["count"] += 1
+        out.append({"kind": k, "name": mod.NAME, "count": counts[k],
+                    "facets": [{"facet": f, "values": list(vals.get(f, {}).values())} for f in mod.FACETS],
+                    "contents": [{"name": n, "label": l, "default": d} for n, l, d in mod.CONTENTS]})
+    return out
+
+
+@method("catalog.query")
+def catalog_query(s, kind, filters=None, search=""):
+    rows = s.catalog.query(kind, filters or {}, search)
+    fac = {}
+    for f in s.catalog.facets(kind, {r["key"] for r in rows}):
+        fac.setdefault(f["key"], {}).setdefault(f["facet"], []).append(f["value"])
+    return [{"kind": r["kind"], "key": r["key"], "names": r["names"], "rank": r["data"].get("rank"),
+             "facets": fac.get(r["key"], {})} for r in rows]
+
+
+@method("entity.detail")
+def entity_detail(s, kind, key):
+    e = s.catalog.entity(kind, key)
+    if not e:
+        raise Failure("not_found", f"No {kind} {key}.")
+    return e
+
+
+@method("job.cancel")
+def job_cancel(s, job):
+    return s.jobs.cancel(job)
+
+
+@method("shutdown")
+def shutdown(s):
+    s.state["shutdown"] = True
+    threading.Timer(0.2, lambda: (s.jobs.shutdown(), os._exit(0))).start()
+    return True
+
+
+# ── test-only
+def _sleep(seconds):
+    import time
+    time.sleep(seconds)
+
+
+def _sleep_job(job, seconds):
+    import time
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    from .lifetime import worker_init
+    ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"), initializer=worker_init)
+    job.pools.append(ex)
+    fut = ex.submit(_sleep, seconds)
+    while not ex._processes:
+        time.sleep(0.02)
+    job.log(f"worker pid {next(iter(ex._processes))}")
+    while not fut.done():
+        job.check()
+        time.sleep(0.05)
+    return {"slept": seconds}
+
+
+@method("debug.sleep_job", debug=True)
+def debug_sleep_job(s, seconds=30):
+    return {"job": s.jobs.start(_sleep_job, seconds)}

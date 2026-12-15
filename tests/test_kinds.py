@@ -7,7 +7,7 @@ LOC = {
     "en": {"Personalities": {10813: {"id": 10813, "title": "Jeong's Office Rep", "name": "Ishmael"}},
            "UnitKeyword": {"UnitKeyword_JEONG": {"content": "Jeong's Office"},
                            "UnitKeyword_FAMILY_GA_CANCELED": {"content": "<color=#7d7d7d><s>Ga Family</s></color>"}}},
-    "kr": {"Personalities": {10813: {"id": 10813, "title": "정사무소 대표", "name": "이스마엘"}},
+    "kr": {"Personalities": {10813: {"id": 10813, "title": "정사무소\n대표", "name": "이스마엘"}},
            "UnitKeyword": {"UnitKeyword_JEONG": {"content": "정사무소"}}},
 }
 
