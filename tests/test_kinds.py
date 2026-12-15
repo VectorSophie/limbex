@@ -1,0 +1,47 @@
+from limbex import identities, kinds
+from limbex.sinners import pick
+
+STATIC = {"personality": [{"id": 10813, "characterId": 8, "rank": 3, "season": 9107,
+                           "associationList": ["JEONG"], "unitKeywordList": ["SMALL", "FAMILY_GA_CANCELED"]}]}
+LOC = {
+    "en": {"Personalities": {10813: {"id": 10813, "title": "Jeong's Office Rep", "name": "Ishmael"}},
+           "UnitKeyword": {"UnitKeyword_JEONG": {"content": "Jeong's Office"},
+                           "UnitKeyword_FAMILY_GA_CANCELED": {"content": "<color=#7d7d7d><s>Ga Family</s></color>"}}},
+    "kr": {"Personalities": {10813: {"id": 10813, "title": "정사무소 대표", "name": "이스마엘"}},
+           "UnitKeyword": {"UnitKeyword_JEONG": {"content": "정사무소"}}},
+}
+
+
+def test_registry_has_identity():
+    assert "identity" in kinds.REGISTRY and kinds.get("identity").KIND == "identity"
+
+
+def test_identity_entities_from_static():
+    mod = kinds.get("identity")
+    (e,) = mod.entities(STATIC, LOC)
+    assert e.kind == "identity" and e.key == "10813"
+    assert e.names == {"en": "Jeong's Office Rep", "kr": "정사무소 대표"}
+    fs = {(f.facet, f.value, f.source) for f in mod.facets(e)}
+    assert {("sinner", "8", "game"), ("season", "9107", "game"), ("association", "JEONG", "game")} <= fs
+    assert not any(v == "SMALL" for _, v, _ in fs)
+    labels = {f.value: f.labels for f in mod.facets(e)}
+    assert labels["JEONG"] == {"en": "Jeong's Office", "kr": "정사무소"}
+    assert labels["FAMILY_GA_CANCELED"]["en"] == "Ga Family (legacy)"
+
+
+def test_unlisted_season():
+    st = {"personality": [dict(STATIC["personality"][0], season=None)]}
+    (e,) = kinds.get("identity").entities(st, LOC)
+    assert ("season", "unlisted") in {(f.facet, f.value) for f in kinds.get("identity").facets(e)}
+
+
+def test_plain_rich_text():
+    assert kinds.plain("<color=#7d7d7d><s>Ga</s></color>") == ("Ga", True)
+    assert kinds.plain("Jeong") == ("Jeong", False)
+
+
+def test_plan_only_ids():
+    ish = pick("ishmael")[0]
+    rows = [("b1", 1, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10801_Ishmael_BaseAppearance.prefab"),
+            ("b1", 2, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10802_Ishmael_RCorpAppearance.prefab")]
+    assert [j["id"] for j in identities.plan(rows, ish, only_ids={"10801"})] == ["10801"]

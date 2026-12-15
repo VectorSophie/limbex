@@ -12,8 +12,8 @@ POSE = re.compile(r"(?i)(skill|idle|move|dead|dmg|gud|guard|miss|evade)")
 TYPES = {"Sprite": "poses", "TextAsset": "spine", "Texture2D": "spine", "AnimationClip": "clips"}
 
 
-def plan(rows, sinner):
-    """-> list of job dicts, one per identity of this sinner."""
+def plan(rows, sinner, only_ids=None):
+    """-> list of job dicts, one per identity of this sinner (or only those in only_ids)."""
     pre = re.compile(rf"(?:^|/)({sinner.identity_prefix}\d\d)_[^_/]+_(\w+?)Appear\w*\.prefab$")
     found = {}
     for b, _, t, n, c in rows:
@@ -27,7 +27,7 @@ def plan(rows, sinner):
         if t == "Sprite" and m and m[1] in found:
             icons[m[1]].append((b, pid))
     return [dict(j, shared=per_bundle[j["bundle"]] > 1, icons=icons[i], names=f"(?i){sinner.alt}")
-            for i, j in sorted(found.items())]
+            for i, j in sorted(found.items()) if only_ids is None or i in only_ids]
 
 
 SHARED_SHEETS = ("S1", "S2", "S3")  # Ishmael's 10801-10804 bundle: per-identity S1/S2/S3 + <Identity>_Common

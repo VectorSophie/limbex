@@ -46,6 +46,8 @@ def locate(kind, found, check, hint, interactive):
 
 
 def main():
+    import multiprocessing
+    multiprocessing.set_start_method("spawn", force=True)  # same behaviour on every OS
     freeze_support()
     ap = argparse.ArgumentParser(prog="limbex", description=__doc__)
     ap.add_argument("sinners", nargs="?", help="ishmael, 8, 'ishmael,faust' or all (asks if left out)")
