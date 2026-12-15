@@ -18,3 +18,4 @@ prototypes/slint/ui/*.ttf
 # screenshots show game art: keep local
 prototypes/screenshots/
 prototypes/raylib-game/build/
+.superpowers/
