@@ -71,3 +71,10 @@ def test_wheels_cover_the_dependency_closure():
         todo += [re.split(r"[ ;<>=!~\[(]", r, maxsplit=1)[0] for r in m.distribution(k).requires or [] if ";" not in r]
     for target, ws in PINS["wheels"].items():
         assert seen <= {re.sub(r"[-_.]+", "-", w["project"]).lower() for w in ws}, target
+
+
+def test_smoke_script_passes_on_this_python(tmp_path):
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "packaging" / "smoke.py"), sys.executable, "--require-vgmstream=no"],
+                       capture_output=True, text=True, timeout=120, cwd=tmp_path)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "smoke ok" in r.stdout and "worker gone after stdin EOF" in r.stdout

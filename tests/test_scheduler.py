@@ -101,3 +101,15 @@ def test_crashed_worker_pool_rebuilt(tmp_path):
     jobs = [Job(n, n, 1000, "test_scheduler:die_or_ok", {"name": n, "marker": m}) for n in ("dies", "a", "b")]
     res = {r.job.unit: r for r in scheduler.Scheduler(2, 8000, {}).run(jobs, None, lambda: False)}
     assert all(r.ok for r in res.values()) and res["dies"].attempts == 2
+
+
+def test_kill_workers_after_pool_shut_down():
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    from limbex.backend.jobs import Job
+    ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"))
+    ex.submit(int, "1").result()
+    ex.shutdown(wait=True)  # Python sets ex._processes = None here
+    j = Job(None, "j1")
+    j.pools.append(ex)
+    j.kill_workers()  # must not raise

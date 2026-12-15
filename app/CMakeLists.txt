@@ -25,6 +25,7 @@ if(WIN32)
   set_target_properties(limbex PROPERTIES WIN32_EXECUTABLE TRUE)  # no console window
   if(MSVC)
     target_link_options(limbex PRIVATE /ENTRY:mainCRTStartup)
+    target_compile_options(limbex PRIVATE /utf-8)  # sources hold KR/JP string literals; default is the system codepage
   else()
     target_link_options(limbex PRIVATE -mwindows)
   endif()

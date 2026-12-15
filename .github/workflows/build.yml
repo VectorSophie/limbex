@@ -1,0 +1,94 @@
+# Build, package and smoke-test limbex on Linux and Windows. No game data anywhere: tests that need an install are
+# marked `game` and deselected by pyproject's addopts. UnityPy pulls fmod_toolkit into the test env; the packages
+# never contain it, and packaging/smoke.py proves they work without it.
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: System packages for raylib
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+      - name: Unit tests
+        run: |
+          python -m pip install -e . pytest
+          python -m pytest -q tests
+      - name: Build the app
+        run: |
+          cmake -S app -B build/app -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/app -j
+      - name: Package
+        run: python -I packaging/build.py --target linux64 --exe build/app/limbex
+      - name: Smoke-test the unpacked package from a Korean path, clean environment
+        run: |
+          D="$RUNNER_TEMP/한글 경로"
+          mkdir -p "$D" "$RUNNER_TEMP/app-data"
+          tar xzf dist/limbex-*-linux64.tar.gz -C "$D"
+          P=$(ls -d "$D"/limbex-*-linux64)
+          cd "$RUNNER_TEMP"
+          env -i HOME="$HOME" PATH=/usr/bin:/bin LIMBEX_APPDIR="$RUNNER_TEMP/app-data" "$P/limbex" --selftest
+          python -I "$GITHUB_WORKSPACE/packaging/smoke.py" "$P/runtime/bin/python3"
+          ! pgrep -af "$P/runtime/bin/python3"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: limbex-linux64
+          path: dist/limbex-*-linux64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: |
+          python -m pip install -e . pytest
+          python -m pytest -q tests
+      - name: Build the app (MSVC)
+        run: |
+          cmake -S app -B build/app
+          cmake --build build/app --config Release
+      - name: Package
+        run: python -I packaging/build.py --target win64 --exe build/app/Release/limbex.exe
+      - name: Smoke-test the unpacked package from a Korean path
+        run: |
+          $D = Join-Path $env:RUNNER_TEMP "한글 경로"
+          New-Item -ItemType Directory -Force $D, (Join-Path $env:RUNNER_TEMP "app-data") | Out-Null
+          Expand-Archive (Get-Item dist/limbex-*-win64.zip).FullName -DestinationPath $D
+          $P = (Get-ChildItem $D -Directory -Filter "limbex-*-win64").FullName
+          $env:LIMBEX_APPDIR = Join-Path $env:RUNNER_TEMP "app-data"
+          Set-Location $env:RUNNER_TEMP
+          # limbex.exe is a GUI-subsystem program: redirect to see its output and wait for its exit code
+          $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -Wait -PassThru `
+                 -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
+          Get-Content selftest.out, selftest.err
+          if ($p.ExitCode -ne 0) { throw "selftest failed ($($p.ExitCode))" }
+          python -I "$env:GITHUB_WORKSPACE/packaging/smoke.py" (Join-Path $P "runtime\python.exe")
+          if ($LASTEXITCODE -ne 0) { throw "smoke failed" }
+          Start-Sleep 2
+          $left = Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$P*" }
+          if ($left) { $left | Format-Table Id, Path; throw "packaged python.exe still running" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: limbex-win64
+          path: dist/limbex-*-win64.zip
+          if-no-files-found: error

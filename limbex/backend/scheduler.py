@@ -131,7 +131,7 @@ class Scheduler:
 
     def kill(self):
         for ex in self.pools:
-            for p in list(getattr(ex, "_processes", {}).values()):
+            for p in list((getattr(ex, "_processes", None) or {}).values()):
                 try:
                     p.kill()
                 except Exception:

@@ -34,7 +34,7 @@ class Job:
 
     def kill_workers(self):
         for ex in self.pools:
-            for p in list(getattr(ex, "_processes", {}).values()):
+            for p in list((getattr(ex, "_processes", None) or {}).values()):  # None once the pool has shut down
                 try:
                     p.kill()
                 except Exception:

@@ -121,7 +121,7 @@ class Server:
             self.handle(line)
         self.jobs.shutdown()
         if self._previews:
-            for p in list(getattr(self._previews, "_processes", {}).values()):
+            for p in list((getattr(self._previews, "_processes", None) or {}).values()):
                 p.kill()
 
 

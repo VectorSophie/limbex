@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 import time
 
 import pytest
@@ -98,14 +99,9 @@ def _started_job(be):
 
 
 def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    try:  # a zombie is dead for our purposes
-        return open(f"/proc/{pid}/stat").read().split()[2] != "Z"
-    except OSError:
-        return True
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "packaging"))
+    from smoke import alive  # Windows-safe (os.kill(pid, 0) sends CTRL_C_EVENT there)
+    return alive(pid)
 
 
 def test_job_cancel(be):
