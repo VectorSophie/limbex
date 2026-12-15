@@ -59,13 +59,17 @@ run.bat ishmael --game "D:\Games\Limbus Company" --cache "C:\Users\me\AppData\Lo
 ## Options
 
 ```
-python -m limbex [sinners] [--game DIR] [--cache DIR] [--out DIR] [--only art,voice,skel]
-                 [--lang en|kr|jp] [--zip] [--jobs N] [-y]
+python -m limbex [sinners] [--game DIR] [--cache DIR] [--out DIR] [--only art,voice,skel,ui]
+                 [--png fast|balanced|small] [--ui-kit] [--lang en|kr|jp] [--zip] [--jobs N] [-y]
 ```
 
 - `--only voice` re-runs just the voice step. Files already extracted are skipped.
 - `--lang` sets the language of the story subtitles in `transcript.tsv`.
 - `-y` answers yes to every question, for running without prompts.
+- `--png fast|balanced|small` sets PNG compression. All are lossless; `fast` (default) is about 3× quicker than
+  `balanced` and makes files about 19% bigger.
+- `--ui-kit` also exports the shared UI kit (every status icon, sin and damage-type icon; about 9,000 sprites).
+  It's off by default.
 
 ## Known limits
 

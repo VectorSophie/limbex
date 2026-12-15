@@ -12,7 +12,8 @@ from pathlib import Path
 from . import extras, identities, index, paths, spine, ui, unity, voice
 from .sinners import SINNERS, pick
 
-STEPS = ("art", "voice", "skel")
+STEPS = ("art", "voice", "skel", "ui")
+DEFAULT_STEPS = ("art", "voice", "skel")  # "ui" (shared 9k-sprite UI kit) only when asked for
 GB = 1024 ** 3
 
 
@@ -51,7 +52,9 @@ def main():
     ap.add_argument("--game", help="Limbus Company install folder (has LimbusCompany_Data inside)")
     ap.add_argument("--cache", help="download cache folder ...\\LocalLow\\Unity\\ProjectMoon_LimbusCompany")
     ap.add_argument("--out", help=f"output folder (default {paths.default_output()})")
-    ap.add_argument("--only", help="comma list of steps: " + ",".join(STEPS) + " (default: all)")
+    ap.add_argument("--only", help="comma list of steps: " + ",".join(STEPS) + " (default: " + ",".join(DEFAULT_STEPS) + ")")
+    ap.add_argument("--ui-kit", action="store_true", help="also export the shared UI kit (status icons, sins, damage types; ~9k sprites)")
+    ap.add_argument("--png", default="fast", choices=tuple(unity.PNG_LEVELS), help="PNG compression, all lossless (default fast)")
     ap.add_argument("--lang", default="en", choices=("en", "kr", "jp"), help="story subtitle language")
     ap.add_argument("--zip", action="store_true", help="also zip each sinner's folder")
     ap.add_argument("--jobs", type=int, default=max(1, min(8, (os.cpu_count() or 2) - 1)), help="parallel workers")
@@ -59,7 +62,7 @@ def main():
     a = ap.parse_args()
     interactive = sys.stdin.isatty() and not a.yes
     ask = make_ask(not interactive)
-    steps = set(STEPS if not a.only else a.only.split(","))
+    steps = set(DEFAULT_STEPS if not a.only else a.only.split(",")) | ({"ui"} if a.ui_kit else set())
     if steps - set(STEPS):
         sys.exit(f"unknown step(s): {', '.join(steps - set(STEPS))}")
 
@@ -98,11 +101,11 @@ def main():
     gd = paths.game_data(game)
     version = unity.set_unity_version(gd)
     rows, cab_map = index.build(cache, out, version, a.jobs, log)
-    unity.use_cab_map(cab_map, version)
-    init = (unity.use_cab_map, (cab_map, version))
+    unity.use_cab_map(cab_map, version, a.png)
+    init = (unity.use_cab_map, (cab_map, version, a.png))
     pool = lambda: Pool(a.jobs, initializer=init[0], initargs=init[1])  # noqa: E731
 
-    if "art" in steps and not (out / "_shared" / "ui_kit").is_dir():
+    if "ui" in steps:
         log("Exporting the shared UI kit (status icons, sins, damage types)...")
         n = ui.export(gd, rows, out / "_shared" / "ui_kit", a.jobs, init)
         log(f"  {n} sprites -> {out / '_shared' / 'ui_kit'}")

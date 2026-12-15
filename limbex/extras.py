@@ -44,9 +44,26 @@ def plan(rows, sinner, identity_bundles):
 
 
 def export_whole(item, out):
+    """A cut-in / effect scene: export what its root object references, not the whole bundle. Bundles can be
+    shared: e.g. a Canto 9 story bundle that also holds a copy of an Ishmael E.G.O cut-in (+ 40 other characters)."""
+    from .identities import _reachable
     b, rel = item
     n = collections.Counter()
-    for o in unity.load(b).objects:
+    env = unity.load(b)
+    root_name = rel.rsplit("/", 1)[-1]
+    # roots = whatever the bundle lists under that asset path (prefab GameObject, or a Timeline .playable + its clips)
+    roots = [ptr.deref() for path, ptr in env.container.items()
+             if os.path.splitext(os.path.basename(path))[0] == root_name]
+    roots = [r for r in roots if r is not None]
+    if roots:
+        objs = {}
+        for r in roots:
+            objs.update(_reachable(r))
+        objs = objs.values()
+    else:
+        objs = env.objects
+        n["whole_bundle_fallback"] += 1
+    for o in objs:
         sub = TYPES.get(o.type.name)
         if sub:
             try:

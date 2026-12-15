@@ -18,8 +18,14 @@ def set_unity_version(game_data_dir):
     return version
 
 
-def use_cab_map(cab_map, unity_version):
+PNG_LEVELS = {"fast": 1, "balanced": 6, "small": 9}  # zlib level; all lossless. fast ≈3x quicker, ≈19% bigger than balanced
+PNG_LEVEL = 1
+
+
+def use_cab_map(cab_map, unity_version, png="fast"):
     """Worker initializer (Windows starts fresh processes, so module state must be set again)."""
+    global PNG_LEVEL
+    PNG_LEVEL = PNG_LEVELS[png]
     CAB_MAP.clear(); CAB_MAP.update(cab_map)
     UnityPy.config.FALLBACK_UNITY_VERSION = unity_version
 
@@ -61,7 +67,7 @@ def save(o, path):
     if os.path.exists(f):  # same name twice in one bundle: keep both
         f = f"{path}_{o.path_id}{ext}"
     if data is None:
-        read(o, lambda o: o.read().image).save(f)
+        read(o, lambda o: o.read().image).save(f, compress_level=PNG_LEVEL)
     else:
         with open(f, "wb") as fh:
             fh.write(data)

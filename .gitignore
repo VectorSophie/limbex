@@ -11,3 +11,10 @@ __pycache__/
 *.egg-info/
 tools/bin/
 tools/SpineSkeletonDataConverter/build/
+# prototypes: build output and the OFL fonts copied in at build time
+prototypes/*/target/
+prototypes/raygui/build/
+prototypes/slint/ui/*.ttf
+# screenshots show game art: keep local
+prototypes/screenshots/
+prototypes/raylib-game/build/
