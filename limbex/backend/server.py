@@ -335,20 +335,20 @@ def _export_options(s, options):
 
 @method("export.plan")
 def export_plan(s, selection, options=None):
-    from .. import export, spine
+    from .. import deps, export
     _need_ready(s)
     r = export.plan(s.catalog, selection, _export_options(s, options))
-    r["converter"] = bool(spine.find_converter(s.config.get("converter_path")))
+    r["converter"] = bool(deps.converter(s.config, s.app_dir)[0])
     return r
 
 
 def _export_job(job, s, selection, o, out_dir):
-    from .. import export, spine, unity
+    from .. import deps, export, unity
     from .lifetime import worker_init
     from .scheduler import Scheduler, default_budget
     conv = None
     if o.formats != "original":
-        conv = spine.find_converter(s.config.get("converter_path"))
+        conv = deps.converter(s.config, s.app_dir)[0]
         if not conv:
             raise Failure("converter_missing", "Converting to .skel needs the Spine converter. Get it in Settings, or export the original files only.")
     sched = Scheduler(_workers(s), default_budget(s.config.get("memory_mb", "auto")), {}, initializer=worker_init,
@@ -374,6 +374,44 @@ def export_start(s, selection, options=None, out_dir=None):
     s.config["output_dir"] = out
     s.save_config()
     return {"job": s.jobs.start(_export_job, s, selection, o, out)}
+
+
+@method("deps.status")
+def deps_status(s):
+    from .. import deps
+    return deps.status(s.config, s.app_dir)
+
+
+def _fetch_job(job, s):
+    from .. import deps
+    job.progress("download", 0, 1)
+    try:
+        p = deps.fetch_converter(True, s.app_dir)
+    except deps.ChecksumMismatch as e:
+        raise Failure("checksum_mismatch", str(e))
+    except OSError as e:
+        raise Failure("download_failed", f"Couldn't download the converter: {e}")
+    return {"path": str(p)}
+
+
+@method("deps.fetch")
+def deps_fetch(s, consent=False):
+    """Converter download: the UI shows the licence notice first and passes consent=true once the user agrees."""
+    from .. import spine
+    if not consent:
+        raise Failure("consent_required", spine.NOTICE, {"url": spine.RELEASE, "pin": spine.PIN, "sha256": spine.RELEASE_SHA256})
+    return {"job": s.jobs.start(_fetch_job, s)}
+
+
+@method("deps.pick")
+def deps_pick(s, path):
+    from pathlib import Path
+    if not Path(path).is_file():
+        raise Failure("not_found", "That file doesn't exist.")
+    s.config["converter_path"] = str(path)
+    s.save_config()
+    from .. import deps
+    return deps.status(s.config, s.app_dir)
 
 
 @method("job.cancel")

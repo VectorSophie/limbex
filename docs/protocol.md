@@ -28,9 +28,11 @@ one UTF-8 JSON object per line. Nothing else is ever written to stdout (logs: `<
 | `preview.thumb` | `kind, key` | `{file}` (PNG in the app dir) or `{file:null}` |
 | `preview.anim` | `kind, key` | `{clips:[{name, frames:[{t, file, px, py, w, h}]}]}` |
 | `skin.status` / `skin.extract` | – | `{dir, missing:[...]}` / `{job}` |
-| `export.plan` | `selection:[{kind,key}], options` | `{files, by_group, collisions, needs_converter, missing}` |
-| `export.start` | `selection, options, out_dir` | `{job}`; result `{written, skipped, failed, manifest, archive}` |
-| `deps.status` / `deps.fetch` / `deps.pick` | – / `{name, consent}` / `{name, path}` | dependency info |
+| `export.plan` | `selection:[{kind,key}], options` | `{items, units, bundles, bundle_bytes, needs_converter, converter, missing}` |
+| `export.start` | `selection, options, out_dir?` | `{job}`; result `{written, skipped, failed:[{kind,key,code,message}], manifest, archive, out}`; stages `export`, `place`; errors `not_ready`, `converter_missing`, `io_error` |
+| `deps.status` | – | `{vgmstream:{path}\|null, converter:{path, source: download/build/manual/wine, pin}\|null}` |
+| `deps.fetch` | `consent` | without consent: error `consent_required` (message = licence notice, detail `{url, pin, sha256}`); with: `{job}`, result `{path}`; errors `checksum_mismatch`, `download_failed` |
+| `deps.pick` | `path` | `deps.status` (stores `converter_path`); error `not_found` |
 | `config.get` / `config.set` | – / `{values}` | config object |
 | `preset.list` / `preset.save` / `preset.delete` | – / `{name, options}` / `{name}` | presets |
 | `cache.info` / `cache.clear` | – / `{parts}` | `{dir, parts:{name:bytes}}` |

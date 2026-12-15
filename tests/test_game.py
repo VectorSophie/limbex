@@ -165,3 +165,23 @@ def test_all_identities_have_poses(game_catalog, tmp_path):
     r, man = _export(game_catalog, keys, tmp_path, contents={"identity": ["poses"]})
     no_poses = [it["key"] for it in man["items"] if not any("/poses/" in f["path"] for f in it["files"])]
     assert not r["failed"] and len(man["items"]) == len(keys) and not no_poses, (r["failed"][:3], no_poses)
+
+
+def test_vgmstream_s3_3_matches_253_streams():
+    from limbex import deps, paths, voice
+    if not deps.vgmstream():
+        pytest.skip("vgmstream-cli not installed")
+    bank = next(p for d in paths.bank_dirs(GAME) for p in __import__("pathlib").Path(d).glob("Voice_Default_S3_3.assets.bank"))
+    names = voice.list_bank(str(bank))
+    assert len(names) == 253 and all(names)
+
+
+def test_vgmstream_decode_one(tmp_path):
+    import wave
+    from limbex import deps, paths, voice
+    if not deps.vgmstream():
+        pytest.skip("vgmstream-cli not installed")
+    bank = next(p for d in paths.bank_dirs(GAME) for p in __import__("pathlib").Path(d).glob("Voice_Default_S3_3.assets.bank"))
+    voice.decode(str(bank), 1, str(tmp_path / "a.wav"))
+    w = wave.open(str(tmp_path / "a.wav"))
+    assert w.getnframes() > 1000 and 8000 <= w.getframerate() <= 96000  # voice banks use 28 kHz too

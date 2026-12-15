@@ -4,32 +4,49 @@ story lines: clip ids come from Story/Effect/<story>.json in the cache; the spea
 import json
 import os
 import re
+import subprocess
 from multiprocessing import Pool
 from pathlib import Path
 
-from fmod_toolkit.fmod import get_pyfmodex_system_instance, subsound_to_wav  # first: points pyfmodex at libfmod
-import pyfmodex
-
-from . import unity
+from . import deps, unity
 
 _SYS = None
 
 
+def list_bank(bank):
+    """Clip names in an FMOD bank, in vgmstream subsong order (subsong n = names[n-1])."""
+    r = subprocess.run([deps.vgmstream(), "-I", "-m", "-S", "0", bank], capture_output=True, text=True, encoding="utf-8")
+    return [json.loads(line)["streamInfo"]["name"] for line in r.stdout.splitlines() if line.startswith("{")]
+
+
+def decode(bank, index, dst):
+    """One clip -> .wav, played once (no loop/fade)."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + ".part.wav"
+    subprocess.run([deps.vgmstream(), "-i", "-s", str(index), "-o", tmp, bank], capture_output=True, check=True)
+    os.replace(tmp, dst)
+
+
+# shortcut: FMOD fallback for CLI users without vgmstream (fmod extra); misses ~1,600 clips, delete once packages ship vgmstream
 def _system():
     global _SYS
+    from fmod_toolkit.fmod import get_pyfmodex_system_instance  # first: points pyfmodex at libfmod
+    import pyfmodex
     if _SYS is None:
         _SYS = get_pyfmodex_system_instance(2, pyfmodex.flags.INIT_FLAGS.NORMAL)[0]
     return _SYS
 
 
 def _open(bank):
+    import pyfmodex
     b = Path(bank).read_bytes()
     i = b.find(b"FSB5")
     if i < 0:
         return None
     raw = b[i:]
-    return _system().create_sound(raw, pyfmodex.flags.MODE.OPENMEMORY | pyfmodex.flags.MODE.CREATESAMPLE,
-                                  exinfo=pyfmodex.structure_declarations.CREATESOUNDEXINFO(length=len(raw)))
+    sys_ = _system()
+    return sys_.create_sound(raw, pyfmodex.flags.MODE.OPENMEMORY | pyfmodex.flags.MODE.CREATESAMPLE,
+                             exinfo=pyfmodex.structure_declarations.CREATESOUNDEXINFO(length=len(raw)))
 
 
 def _name(sub):
@@ -39,6 +56,8 @@ def _name(sub):
 
 def _list(bank):
     try:
+        if deps.vgmstream():
+            return bank, list_bank(bank)
         s = _open(bank)
         if s is None:
             return bank, []
@@ -52,7 +71,7 @@ def _list(bank):
 def clip_index(bank_dirs, out_dir, procs, log=print):
     """{bank path: [clip names]}, cached in <out>/.index/clips.json."""
     banks = sorted(str(p) for d in bank_dirs for p in Path(d).glob("*.bank"))
-    sig = f"{len(banks)}:{sum(os.path.getsize(b) for b in banks)}"
+    sig = f"{'vgmstream' if deps.vgmstream() else 'fmod'}:{len(banks)}:{sum(os.path.getsize(b) for b in banks)}"
     f = Path(out_dir) / ".index" / "clips.json"
     if f.is_file():
         d = json.loads(f.read_text())
@@ -69,7 +88,15 @@ def clip_index(bank_dirs, out_dir, procs, log=print):
 def _extract(job):
     """job = (bank, {clip name: output file}) -> number written."""
     bank, want = job
-    s, n = _open(bank), 0
+    n = 0
+    if deps.vgmstream():
+        for i, name in enumerate(list_bank(bank), 1):
+            f = want.get(name)
+            if f and not os.path.exists(f):
+                decode(bank, i, f); n += 1
+        return n
+    from fmod_toolkit.fmod import subsound_to_wav
+    s = _open(bank)
     if s is None:
         return 0
     for k in range(s.num_subsounds):

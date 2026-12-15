@@ -129,3 +129,15 @@ def test_eof_kills_workers(be):
 def test_export_before_index_is_a_clear_error(be, tmp_path):
     r = be.reply(be.call("export.start", selection=[{"kind": "identity", "key": "10813"}], options={}, out_dir=str(tmp_path / "o")))
     assert r["error"]["code"] == "not_ready" and "index" in r["error"]["message"].lower()
+
+
+def test_deps_fetch_needs_consent(be):
+    r = be.reply(be.call("deps.fetch", consent=False))
+    assert r["error"]["code"] == "consent_required" and "Noncommercial" in r["error"]["message"]
+
+
+def test_deps_pick_rejects_missing_file(be, tmp_path):
+    r = be.reply(be.call("deps.pick", path=str(tmp_path / "nope.exe")))
+    assert r["error"]["code"] == "not_found"
+    r = be.reply(be.call("deps.status"))
+    assert set(r["result"]) == {"vgmstream", "converter"}
