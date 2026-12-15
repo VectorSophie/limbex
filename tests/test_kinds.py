@@ -45,3 +45,12 @@ def test_plan_only_ids():
     rows = [("b1", 1, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10801_Ishmael_BaseAppearance.prefab"),
             ("b1", 2, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10802_Ishmael_RCorpAppearance.prefab")]
     assert [j["id"] for j in identities.plan(rows, ish, only_ids={"10801"})] == ["10801"]
+
+
+def test_plan_identity_outside_the_1nnxx_scheme():
+    """Event identities (e.g. 400032 Cheery Chickies Sinnerling) don't use 1<nn><xx> ids."""
+    ish = pick("ishmael")[0]
+    rows = [("b1", 1, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/400032_Ishmael_KidAppearance.prefab"),
+            ("b2", 2, "Sprite", "40003201", "")]
+    (j,) = identities.plan(rows, ish, only_ids={"400032"})
+    assert j["folder"] == "400032_Kid" and j["icons"] == [("b2", 2)]

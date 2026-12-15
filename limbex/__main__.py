@@ -136,7 +136,11 @@ def main():
             with pool() as p:
                 list(p.imap_unordered(functools.partial(extras.export_whole, out=str(d)), whole))
                 list(p.imap_unordered(functools.partial(extras.export_loose, out=str(d)), loose))
-            _, missing = identities.atlas_pages(str(d), rows)
+            tex = {}
+            for b, pid, t, nm, c in rows:
+                if t == "Texture2D":
+                    tex.setdefault(nm, (b, pid))
+            _, missing = identities.atlas_pages(str(d), tex.get)
             if missing:
                 log(f"  note: {missing} Spine texture pages weren't found in your cache")
         if "voice" in steps:

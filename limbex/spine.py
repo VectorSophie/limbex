@@ -22,8 +22,10 @@ NOTICE = ("SpineSkeletonDataConverter by wang606, PolyForm Noncommercial 1.0.0: 
           "limbex doesn't include it; this downloads the author's own release to your computer.")
 
 
-def find_converter():
-    """-> argv prefix to run the converter ([exe] or ["wine", exe]), or None."""
+def find_converter(manual=None):
+    """-> argv prefix to run the converter ([exe] or ["wine", exe]), or None. `manual`: a path the user picked."""
+    if manual and Path(manual).is_file():
+        return ["wine", str(manual)] if str(manual).lower().endswith(".exe") and sys.platform != "win32" else [str(manual)]
     win_exe = REPO / "tools" / "bin" / "SpineSkeletonDataConverter.exe"
     for p in (REPO / "tools" / "bin" / EXE, SUBMODULE / "build" / EXE, SUBMODULE / "build" / "Release" / EXE):
         if p.is_file():
@@ -92,7 +94,7 @@ def shape(d):
     return [len(d.get(k) or []) for k in ("bones", "slots", "ik", "transform", "path")], named, sorted(d.get("animations", {}))
 
 
-def convert_tree(conv, root):
+def convert_tree(conv, root, version=VERSION):
     """Every Spine skeleton .json under root -> .skel beside it. -> (ok, needed_default_skin, failed)."""
     ok = fixed = bad = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -114,9 +116,9 @@ def convert_tree(conv, root):
                         d["skins"].insert(0, {"name": "default", "attachments": {}})
                         src = os.path.join(tmp, "withdefault.json")
                         json.dump(d, open(src, "w", encoding="utf-8"), ensure_ascii=False)
-                    if _run(conv, src, dst, "-v", VERSION) and _run(conv, dst, back):
+                    if _run(conv, src, dst, "-v", version) and _run(conv, dst, back):
                         b = json.load(open(back, encoding="utf-8"))
-                        if b.get("skeleton", {}).get("spine") == VERSION and shape(b) == shape(d):
+                        if b.get("skeleton", {}).get("spine") == version and shape(b) == shape(d):
                             ok += 1; fixed += attempt
                             break
                 else:

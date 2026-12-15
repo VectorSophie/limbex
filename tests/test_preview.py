@@ -41,3 +41,11 @@ def test_single_pose_clip_keeps_its_only_key():
 def test_preroll_ignored_when_real_keys_exist():
     out = preview.clip_frames(FakeClip([(-3.4e38, 1, 0), (0.0167, 1, 0), (0.2, 1, 1), (float("inf"), 1, 1)]))
     assert [(round(t, 4), p["m_PathID"]) for t, p, _ in out] == [(0.0167, 10), (0.2, 11)]
+
+
+def test_split_layers_body_is_most_varied_renderer():
+    def pp(i):
+        return {"m_FileID": 0, "m_PathID": i}
+    frames = [(0, pp(1), 77), (0.1, pp(2), 77), (0.2, pp(3), 77), (0, pp(9), 55), (0.2, pp(9), 55), (0.3, pp(8), 55)]
+    body, other = preview.split_layers(frames)
+    assert sorted(p["m_PathID"] for p in body) == [1, 2, 3] and sorted(p["m_PathID"] for p in other) == [8, 9]

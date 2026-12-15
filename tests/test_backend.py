@@ -124,3 +124,8 @@ def test_eof_kills_workers(be):
     be.p.wait(timeout=5)
     time.sleep(0.5)
     assert not _alive(wpid)
+
+
+def test_export_before_index_is_a_clear_error(be, tmp_path):
+    r = be.reply(be.call("export.start", selection=[{"kind": "identity", "key": "10813"}], options={}, out_dir=str(tmp_path / "o")))
+    assert r["error"]["code"] == "not_ready" and "index" in r["error"]["message"].lower()

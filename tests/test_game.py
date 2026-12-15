@@ -45,3 +45,123 @@ def test_anim_10813_s3_has_12_frames(game_catalog, tmp_path):
     s3 = next(c for c in a["clips"] if c["name"].endswith("_S3"))
     assert len(s3["frames"]) == 12 and all(os.path.exists(f["file"]) for f in s3["frames"] if f["file"])
     assert a["clips"][0]["name"].endswith("Default")
+
+
+# ── export regressions (real files, real ownership)
+CASES = ["10813", "10513", "10715", "10713", "10717", "10816", "10801", "10701", "10814", "10716"]
+
+
+def _export(cat, keys, out, **opts):
+    from limbex import export, unity
+    from limbex.backend import scheduler
+    from limbex.backend.lifetime import worker_init
+    s = scheduler.Scheduler(min(16, os.cpu_count() or 2), scheduler.default_budget(), {}, initializer=worker_init,
+                            initargs=(unity.use_cab_map, (cat.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    conv = None
+    if opts.get("formats", "original") != "original":
+        from limbex import spine
+        conv = spine.find_converter()
+    r = export.run(cat, [{"kind": "identity", "key": k} for k in keys], export.Options(**opts), out, s, None, lambda: False, "t", conv)
+    import json
+    return r, json.loads((out / "limbex-manifest.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="module")
+def cases(game_catalog, tmp_path_factory):
+    out = tmp_path_factory.mktemp("cases")
+    r, man = _export(game_catalog, CASES, out, formats="both")
+    return out, r, {it["key"]: it["files"] for it in man["items"]}
+
+
+def _clip_ids(cat, key):
+    """Path ids of every sprite the identity's animation clips show, split (body, partner)."""
+    from limbex import identities, kinds, preview, unity
+    e = kinds.load(cat, "identity", key)
+    b, pid = kinds.get("identity").anim_source(cat, e)
+    root = next(o for o in unity.load(b).objects if o.path_id == pid)
+    body, partner = identities._clip_sprites(identities._reachable(root))
+    return {k[1] for k in body}, {k[1] for k in partner}
+
+
+def test_cases_export_without_failures(cases):
+    _, r, files = cases
+    assert not r["failed"] and set(files) == set(CASES)
+
+
+@pytest.mark.parametrize("key", CASES)
+def test_every_clip_sprite_exported(game_catalog, cases, key):
+    _, _, files = cases
+    body, partner = _clip_ids(game_catalog, key)
+    owned = {f["path_id"] for f in files[key] if f["role"] == "owns"}
+    refd = {f["path_id"] for f in files[key] if f["role"] == "references"}
+    assert body <= owned, f"{len(body - owned)} body sprites not exported as owned"
+    assert partner <= owned | refd
+
+
+def test_hanafuda_partner_is_references(game_catalog, cases):
+    out, _, files = cases
+    refs = [f for f in files["10813"] if f["role"] == "references" and "/other/" in f["path"]]
+    assert refs, "Hanafuda's partner sprites should be exported as references under other/"
+
+
+def test_wcorp_heathcliff_frames_owned(game_catalog, cases):
+    _, _, files = cases
+    body, _ = _clip_ids(game_catalog, "10713")
+    poses = {f["path_id"] for f in files["10713"] if "/poses/" in f["path"]}
+    assert body <= poses and len(poses) >= 25
+
+
+def test_ricardo_has_poses(cases):
+    _, _, files = cases
+    assert sum("/poses/" in f["path"] for f in files["10715"]) > 10
+
+
+def test_base_does_not_leak(cases):
+    """No two identities own the same physical sprite (the old bug: Base's sheet pulled into others)."""
+    _, _, files = cases
+    seen, dup = {}, []
+    for k, fs in files.items():
+        for f in fs:
+            if f["role"] == "owns" and f["bundle"]:
+                key = (f["bundle"], f["path_id"])
+                if key in seen and seen[key] != k:
+                    dup.append((seen[key], k, f["path"]))
+                seen[key] = k
+    assert not dup, dup[:5]
+
+
+def test_atlas_pages_exist(cases):
+    import glob, re
+    out, _, _ = cases
+    missing = []
+    for a in glob.glob(str(out / "**" / "*.atlas"), recursive=True):
+        for pg in re.findall(r"^(\S+)\.png\s*$", open(a, errors="replace").read(), re.M):
+            if not os.path.exists(os.path.join(os.path.dirname(a), pg + ".png")):
+                missing.append((a, pg))
+    assert not missing, missing[:5]
+
+
+def test_every_skel_reads_back(cases):
+    """Every Spine skeleton .json has a verified .skel beside it (convert_tree deletes ones that don't read back)."""
+    import glob, json as js
+    out, _, _ = cases
+    jsons = [j for j in glob.glob(str(out / "**" / "spine" / "*.json"), recursive=True) if "skeleton" in js.load(open(j, encoding="utf-8-sig"))]
+    assert jsons and all(os.path.exists(j[:-5] + ".skel") for j in jsons), [j for j in jsons if not os.path.exists(j[:-5] + ".skel")][:5]
+
+
+def test_cutin_by_reference_ishmael_2080121(game_catalog, tmp_path):
+    from limbex import extras, identities
+    from limbex.sinners import pick
+    rows = game_catalog.select(container_glob="*/SkillViewEGO_2080121(Clone).*")
+    b = rows[0][0]
+    n = extras.export_whole((b, "ego/cutins/SkillViewEGO_2080121(Clone)"), str(tmp_path))
+    files = [f for _, _, fs in os.walk(tmp_path) for f in fs]
+    assert n.get("whole_bundle_fallback", 0) == 0 and len(files) == 26
+    assert not any("Vergilius" in f or "Pinky" in f for f in files)
+
+
+def test_all_identities_have_poses(game_catalog, tmp_path):
+    keys = [r["key"] for r in game_catalog.query("identity", {})]
+    r, man = _export(game_catalog, keys, tmp_path, contents={"identity": ["poses"]})
+    no_poses = [it["key"] for it in man["items"] if not any("/poses/" in f["path"] for f in it["files"])]
+    assert not r["failed"] and len(man["items"]) == len(keys) and not no_poses, (r["failed"][:3], no_poses)

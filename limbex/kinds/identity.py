@@ -60,7 +60,35 @@ def _rows(db, e):
 def plan(db, e, options):
     jobs = identities.plan(_rows(db, e), _sinner(e), only_ids={e.key})
     return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
-                "limbex.identities:export_one", {"job": j}) for j in jobs]
+                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}) for j in jobs]
+
+
+def folder(e, options):
+    from ..export import ascii_name
+    s = ascii_name(_sinner(e).name)
+    return {"kind": f"Identities/{s}", "flat": "."}.get(options.layout, s)
+
+
+def finish(db, e, base, options, converter):
+    """After the workers: Spine atlas pages from other bundles, then .skel conversion if asked. -> new file records."""
+    import glob as _glob
+    from .. import spine
+    before = set(_glob.glob(os.path.join(base, "**", "*"), recursive=True))
+    if options.shared_deps:
+        def tex(name):
+            r = db.select(type="Texture2D", name_glob=name)
+            return r[0][:2] if r else None
+        identities.atlas_pages(str(base), tex)
+    if options.formats != "original" and converter:
+        spine.convert_tree(converter, str(base), options.spine_version)
+        if options.formats == "converted" and not options.keep_json:
+            for sk in _glob.glob(os.path.join(base, "**", "spine", "*.skel"), recursive=True):
+                j = sk[:-5] + ".json"
+                if os.path.exists(j):
+                    os.remove(j)
+    new = set(_glob.glob(os.path.join(base, "**", "*"), recursive=True)) - before
+    return [{"path": f, "bundle": "", "path_id": 0, "role": "converted" if f.endswith(".skel") else "references"}
+            for f in sorted(new) if os.path.isfile(f)]
 
 
 THUMB = ("/UnitCgThumbnail/Default/{k}_normal.", "/Unit/CG/{k}_normal.")

@@ -14,7 +14,9 @@ TYPES = {"Sprite": "poses", "TextAsset": "spine", "Texture2D": "spine", "Animati
 
 def plan(rows, sinner, only_ids=None):
     """-> list of job dicts, one per identity of this sinner (or only those in only_ids)."""
-    pre = re.compile(rf"(?:^|/)({sinner.identity_prefix}\d\d)_[^_/]+_(\w+?)Appear\w*\.prefab$")
+    # ids are 1<nn><xx> (10813), but event identities break the scheme (400032): match the asked-for ids exactly
+    idre = "|".join(map(re.escape, sorted(only_ids))) if only_ids else rf"{sinner.identity_prefix}\d\d"
+    pre = re.compile(rf"(?:^|/)({idre})_[^_/]+_(\w+?)Appear\w*\.prefab$")
     found = {}
     for b, _, t, n, c in rows:
         m = pre.search(c)
@@ -23,7 +25,7 @@ def plan(rows, sinner, only_ids=None):
     per_bundle = collections.Counter(j["bundle"] for j in found.values())
     icons = collections.defaultdict(list)  # skill icons: <identity id><2 digits>[_n], e.g. 1080801, 1080804_4
     for b, pid, t, n, c in rows:
-        m = re.fullmatch(rf"({sinner.identity_prefix}\d\d)\d\d(_\d)?", n)
+        m = re.fullmatch(rf"({idre})\d\d(_\d)?", n)
         if t == "Sprite" and m and m[1] in found:
             icons[m[1]].append((b, pid))
     return [dict(j, shared=per_bundle[j["bundle"]] > 1, icons=icons[i], names=f"(?i){sinner.alt}")
@@ -92,6 +94,26 @@ def _reachable(root):
     return seen
 
 
+def _clip_sprites(reached):
+    """Sprites her animation clips show: (body, partner) dicts key -> Sprite. Ownership comes from the renderer each
+    sprite is drawn on (see preview.split_layers), not from the sheet's name."""
+    from .preview import clip_frames, split_layers
+    body, partner = {}, {}
+    for o in reached.values():
+        if o.type.name != "AnimationClip":
+            continue
+        try:
+            b, other = split_layers(clip_frames(o))
+        except Exception:
+            continue
+        for ptrs, dst in ((b, body), (other, partner)):
+            for p in ptrs:
+                s = _target(o, p["m_FileID"], p["m_PathID"])
+                if s is not None and s.type.name == "Sprite":
+                    dst[_key(s)] = s
+    return body, {k: v for k, v in partner.items() if k not in body}
+
+
 def _sheet(o):
     """(sheet object, sheet name) of a sprite, or (None, None) for a loose sprite / sheet not in the cache."""
     try:
@@ -117,12 +139,37 @@ def _sprite_dir(name, sheet_name, own_sheet, iid, has_own_sheet):
     return "other"
 
 
-def export_one(job, out):
+GROUP = {"poses": "poses", "other": "poses", "clips": "poses", "spine": "spine", "portraits": "portraits", "fx": "fx",
+         "skill_icons": "skill_icons"}  # output folder -> content group the user picks
+ROLE = {"other": "references"}  # other characters' sprites her animations use (Hanafuda's partner); all else she owns
+
+
+def export_unit(job, out, want=None, png="fast"):
+    """App worker entry: -> {"files": [{path, bundle, path_id, role}], "counts": {...}}."""
+    unity.PNG_LEVEL = unity.PNG_LEVELS[png]
+    records = []
+    _, counts = export_one(job, out, want, records)
+    return {"files": records, "counts": counts}
+
+
+def export_one(job, out, want=None, records=None):
     d, n = os.path.join(out, job["folder"]), collections.Counter()
+    saved = set()
+
+    def save(o, sub):
+        if want is not None and GROUP.get(sub, sub) not in want or _key(o) in saved:
+            return
+        saved.add(_key(o))
+        f = unity.save(o, os.path.join(d, sub, unity.safe_name(o)))
+        n[sub] += 1
+        if records is not None:
+            records.append({"path": f, "bundle": o.assets_file.parent.path if hasattr(getattr(o.assets_file, "parent", None), "path") else job["bundle"],
+                            "path_id": o.path_id, "role": ROLE.get(sub, "owns")})
     env = unity.load(job["bundle"])
     objs = {o.path_id: o for o in env.objects}
     root = next((o for o in objs.values() if o.type.name == "GameObject" and o.peek_name() == job["root"]), None)
     reached = _reachable(root) if root is not None else {}
+    body, partner = _clip_sprites(reached)
     sheet = {p: _sheet(o) for p, o in objs.items() if o.type.name == "Sprite"}
     main = id(root.assets_file) if root is not None else None
     own = {}  # sheet key -> sheet object: her sheets, wherever they live
@@ -141,12 +188,14 @@ def export_one(job, out):
         if not sub:
             continue
         st, sn = sheet.get(p, (None, None))
-        if mine is not None and p not in mine and not (st is not None and _key(st) in own):
+        k = _key(o)
+        if mine is not None and p not in mine and not (st is not None and _key(st) in own) and k not in body and k not in partner:
             continue
         try:
             if t == "Sprite":
-                sub = _sprite_dir(o.peek_name() or "", sn, st is not None and _key(st) in own, job["id"], bool(own))
-            unity.save(o, os.path.join(d, sub, unity.safe_name(o))); n[sub] += 1
+                sub = ("poses" if k in body else "other" if k in partner else
+                       _sprite_dir(o.peek_name() or "", sn, st is not None and _key(st) in own, job["id"], bool(own)))
+            save(o, sub)
         except Exception:
             n["failed"] += 1
     for k, t in own.items():  # her sheets in other bundles (e.g. Ricardo Heathcliff's OFF sheet)
@@ -157,16 +206,23 @@ def export_one(job, out):
                 st, _ = _sheet(o)
                 if st is not None and _key(st) == k:
                     try:
-                        unity.save(o, os.path.join(d, "poses", unity.safe_name(o))); n["poses"] += 1
+                        save(o, "poses")
                     except Exception:
                         n["failed"] += 1
+    for group, sub in ((body, "poses"), (partner, "other")):  # what her clips show, wherever it is stored
+        for k, o in group.items():
+            if k not in saved:
+                try:
+                    save(o, sub)
+                except Exception:
+                    n["failed"] += 1
     by_bundle = collections.defaultdict(set)
     for b, pid in job["icons"]:
         by_bundle[b].add(pid)
     for b, pids in by_bundle.items():
         for o in unity.load(b).objects:
             if o.path_id in pids:
-                unity.save(o, os.path.join(d, "skill_icons", unity.safe_name(o))); n["skill_icons"] += 1
+                save(o, "skill_icons")
     return job["folder"], dict(n)
 
 
@@ -177,13 +233,10 @@ def _link(src, dst):
         shutil.copy2(src, dst)
 
 
-def atlas_pages(base, rows):
+def atlas_pages(base, find_texture):
     """Every .atlas under base needs its page PNGs beside it: fetch pages that live in other bundles, link ones
-    exported elsewhere, and move non-page textures out of identities/*/spine/. Main process, after the exports."""
-    tex = {}
-    for b, pid, t, nm, c in rows:
-        if t == "Texture2D":
-            tex.setdefault(nm, (b, pid))
+    exported elsewhere, and move non-page textures out of */spine/. Main process, after the exports.
+    find_texture(name) -> (bundle, path_id) | None."""
     fixed = missing = 0
     for a in glob.glob(os.path.join(base, "**", "*.atlas"), recursive=True):
         here = os.path.dirname(a)
@@ -196,12 +249,12 @@ def atlas_pages(base, rows):
                          if os.path.exists(f)), None)
             if near:
                 _link(near, dst); fixed += 1
-            elif pg in tex:
-                b, pid = tex[pg]
+            elif find_texture(pg):
+                b, pid = find_texture(pg)
                 unity.save(next(o for o in unity.load(b).objects if o.path_id == pid), os.path.join(here, pg)); fixed += 1
             else:
                 missing += 1
-    for sp in glob.glob(os.path.join(base, "identities", "*", "spine")):  # spine/ = Spine data + its pages only
+    for sp in glob.glob(os.path.join(base, "**", "spine"), recursive=True):  # spine/ = Spine data + its pages only
         pages = {p + ".png" for a in glob.glob(os.path.join(sp, "*.atlas"))
                  for p in re.findall(r"^(\S+)\.png\s*$", open(a, errors="replace").read(), re.M)}
         for f in glob.glob(os.path.join(sp, "*.png")):

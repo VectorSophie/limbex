@@ -326,6 +326,56 @@ def skin_extract(s):
     return {"job": s.jobs.start(run)}
 
 
+def _export_options(s, options):
+    from ..export import Options
+    merged = dict(s.config.get("export") or {}, **(options or {}))
+    merged.setdefault("png", s.config.get("png", "fast"))
+    return Options.from_dict(merged)
+
+
+@method("export.plan")
+def export_plan(s, selection, options=None):
+    from .. import export, spine
+    _need_ready(s)
+    r = export.plan(s.catalog, selection, _export_options(s, options))
+    r["converter"] = bool(spine.find_converter(s.config.get("converter_path")))
+    return r
+
+
+def _export_job(job, s, selection, o, out_dir):
+    from .. import export, spine, unity
+    from .lifetime import worker_init
+    from .scheduler import Scheduler, default_budget
+    conv = None
+    if o.formats != "original":
+        conv = spine.find_converter(s.config.get("converter_path"))
+        if not conv:
+            raise Failure("converter_missing", "Converting to .skel needs the Spine converter. Get it in Settings, or export the original files only.")
+    sched = Scheduler(_workers(s), default_budget(s.config.get("memory_mb", "auto")), {}, initializer=worker_init,
+                      initargs=(unity.use_cab_map, (s.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    job.pools = sched.pools  # cancel / shutdown kill these workers
+    try:
+        return export.run(s.catalog, selection, o, out_dir, sched, lambda st, d, t: job.progress(st, d, t),
+                          job.cancelled.is_set, job.id, conv)
+    except export.Cancelled:
+        from .jobs import Cancelled
+        raise Cancelled()
+    except OSError as e:
+        raise Failure("io_error", f"Couldn't write to {out_dir}: {e.strerror or e}")
+
+
+@method("export.start")
+def export_start(s, selection, options=None, out_dir=None):
+    from .. import paths
+    _need_ready(s)
+    o = _export_options(s, options)
+    s.config["export"] = {k: v for k, v in o.__dict__.items()}  # remember the user's choices
+    out = out_dir or s.config.get("output_dir") or str(paths.default_output())
+    s.config["output_dir"] = out
+    s.save_config()
+    return {"job": s.jobs.start(_export_job, s, selection, o, out)}
+
+
 @method("job.cancel")
 def job_cancel(s, job):
     return s.jobs.cancel(job)
