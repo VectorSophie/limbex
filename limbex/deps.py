@@ -9,9 +9,8 @@ from pathlib import Path
 from . import spine
 
 VGM = "vgmstream-cli" + (".exe" if sys.platform == "win32" else "")
-# packaged: <root>/python/... + <root>/tools/ ; dev: <repo>/tools/bin
-ROOTS = [Path(sys.executable).resolve().parent.parent / "tools", Path(sys.executable).resolve().parent / "tools",
-         spine.REPO / "tools" / "bin"]
+# packaged: <root>/app/limbex/deps.py -> <root>/tools ; dev: <repo>/tools/bin
+ROOTS = [Path(__file__).resolve().parents[2] / "tools", spine.REPO / "tools" / "bin"]
 
 
 class ConsentRequired(Exception):

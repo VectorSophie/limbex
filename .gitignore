@@ -20,3 +20,4 @@ prototypes/screenshots/
 prototypes/raylib-game/build/
 .superpowers/
 /build/
+/dist/

@@ -68,7 +68,8 @@ static int resolve(void) {
         }
     }
     int n = 0;
-    argv_[n++] = py; argv_[n++] = "-m"; argv_[n++] = "limbex.backend";
+    // -I: no PYTHON* env, no user site, and no cwd on sys.path (a json.py where limbex was started would load)
+    argv_[n++] = py; argv_[n++] = "-I"; argv_[n++] = "-m"; argv_[n++] = "limbex.backend";
     const char *ad = getenv("LIMBEX_APPDIR");
     if (ad && *ad) { argv_[n++] = "--app-dir"; argv_[n++] = ad; }
     argv_[n] = NULL;
