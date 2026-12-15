@@ -1,0 +1,169 @@
+"""Voice lines and sound effects from the game's FMOD banks.
+battle/lobby lines: clip names carry the identity/E.G.O id (battle_s1_10808_1_2, smalltalk_10803_5, ...)
+story lines: clip ids come from Story/Effect/<story>.json in the cache; the speaker from Localize/<lang>/StoryData."""
+import json
+import os
+import re
+from multiprocessing import Pool
+from pathlib import Path
+
+from fmod_toolkit.fmod import get_pyfmodex_system_instance, subsound_to_wav  # first: points pyfmodex at libfmod
+import pyfmodex
+
+from . import unity
+
+_SYS = None
+
+
+def _system():
+    global _SYS
+    if _SYS is None:
+        _SYS = get_pyfmodex_system_instance(2, pyfmodex.flags.INIT_FLAGS.NORMAL)[0]
+    return _SYS
+
+
+def _open(bank):
+    b = Path(bank).read_bytes()
+    i = b.find(b"FSB5")
+    if i < 0:
+        return None
+    raw = b[i:]
+    return _system().create_sound(raw, pyfmodex.flags.MODE.OPENMEMORY | pyfmodex.flags.MODE.CREATESAMPLE,
+                                  exinfo=pyfmodex.structure_declarations.CREATESOUNDEXINFO(length=len(raw)))
+
+
+def _name(sub):
+    n = sub.name
+    return n.decode(errors="replace") if isinstance(n, bytes) else str(n)
+
+
+def _list(bank):
+    try:
+        s = _open(bank)
+        if s is None:
+            return bank, []
+        names = [_name(s.get_subsound(k)) for k in range(s.num_subsounds)]
+        s.release()
+        return bank, names
+    except Exception:
+        return bank, []
+
+
+def clip_index(bank_dirs, out_dir, procs, log=print):
+    """{bank path: [clip names]}, cached in <out>/.index/clips.json."""
+    banks = sorted(str(p) for d in bank_dirs for p in Path(d).glob("*.bank"))
+    sig = f"{len(banks)}:{sum(os.path.getsize(b) for b in banks)}"
+    f = Path(out_dir) / ".index" / "clips.json"
+    if f.is_file():
+        d = json.loads(f.read_text())
+        if d.get("sig") == sig:
+            return d["banks"]
+    log(f"Listing voice clips in {len(banks)} sound banks...")
+    with Pool(procs) as p:
+        idx = dict(p.imap_unordered(_list, banks, chunksize=8))
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"sig": sig, "banks": idx}))
+    return idx
+
+
+def _extract(job):
+    """job = (bank, {clip name: output file}) -> number written."""
+    bank, want = job
+    s, n = _open(bank), 0
+    if s is None:
+        return 0
+    for k in range(s.num_subsounds):
+        sub = s.get_subsound(k)
+        f = want.get(_name(sub))
+        if f and not os.path.exists(f):
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "wb") as fh:
+                fh.write(subsound_to_wav(sub))
+            n += 1
+    s.release()
+    return n
+
+
+def battle_jobs(idx, sinner, out):
+    """Battle/lobby voice (voice/battle/<id>/) and skill sound effects (sfx/)."""
+    ids = re.compile(rf"(?<!\d)(1{sinner.nn}\d\d|2{sinner.nn}\d\d)(?!\d)")
+    name = re.compile(rf"(?i){sinner.alt}")
+    jobs, used = [], set()
+    for bank, names in sorted(idx.items()):
+        want, sfx = {}, os.path.basename(bank).startswith("SFX")
+        for c in names:
+            m = ids.search(c)
+            if not (m or name.search(c)):
+                continue
+            safe = re.sub(r"[^\w.\-]", "_", c)
+            sub = "sfx" if sfx else f"voice/battle/{m[1] if m else 'other'}"
+            f = os.path.join(out, sub, safe + ".wav")
+            if f in used:  # same clip name in another bank: keep both
+                f = f[:-4] + "_" + os.path.basename(bank).split(".")[0] + ".wav"
+            used.add(f); want[c] = f
+        if want:
+            jobs.append((bank, want))
+    return jobs
+
+
+def story_effects(rows):
+    """{(story, line id): clip id} from every Story/Effect/<story>.json in the cache. Main process only."""
+    by_bundle = {}
+    for b, pid, t, n, c in rows:
+        if t == "TextAsset" and "/Story/Effect/" in c:
+            by_bundle.setdefault(b, {})[pid] = os.path.basename(c)[:-5]
+    out = {}
+    for b, pids in by_bundle.items():
+        for o in unity.load(b).objects:
+            if o.path_id in pids:
+                s = o.read().m_Script
+                try:
+                    data = json.loads(s if isinstance(s, str) else s.decode("utf-8-sig"))
+                except ValueError:
+                    continue
+                for x in data.get("dataList", []):
+                    v = x.get("voice")
+                    if v and isinstance(x.get("id"), int) and re.fullmatch(r"\w+-\d+", v):
+                        out[(pids[o.path_id], x["id"])] = v
+    return out
+
+
+def story_jobs(idx, effects, localize, sinner, out, lang="en"):
+    """Her voiced story lines -> voice/story/<story>_<line>.wav + transcript.tsv (subtitle in `lang`)."""
+    d = Path(localize) / lang / "StoryData"
+    pre = lang.upper() + "_"
+    lines = {}
+    for f in d.glob(pre + "*.json") if d.is_dir() else []:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8-sig"))
+        except ValueError:
+            continue
+        for x in data.get("dataList", []):
+            if x.get("model") == sinner.speaker and isinstance(x.get("id"), int):
+                lines[(f.stem[len(pre):], x["id"])] = x.get("content", "")
+    want = {v: k for k, v in effects.items() if k in lines}  # clip -> (story, line)
+    where, rows = {}, []
+    for bank, names in idx.items():
+        for c in names:
+            if c in want and c not in where:
+                where[c] = bank
+    per_bank = {}
+    for c, bank in where.items():
+        story, i = want[c]
+        f = os.path.join(out, "voice", "story", f"{story}_{i:03d}.wav")
+        per_bank.setdefault(bank, {})[c] = f
+        rows.append((os.path.basename(f), story, i, c, lines[(story, i)]))
+    if rows:
+        os.makedirs(os.path.join(out, "voice", "story"), exist_ok=True)
+        with open(os.path.join(out, "voice", "story", "transcript.tsv"), "w", encoding="utf-8") as t:
+            t.write("file\tstory\tline\tclip\ttext\n")
+            for r in sorted(rows, key=lambda r: (r[1], r[2])):
+                t.write("\t".join(str(x).replace("\t", " ").replace("\n", " ") for x in r) + "\n")
+    return list(per_bank.items()), len(lines), len(want) - len(where)
+
+
+def run(jobs, procs):
+    if not jobs:
+        return 0
+    with Pool(procs) as p:
+        return sum(p.map(_extract, jobs))

@@ -1,0 +1,81 @@
+import re
+
+import pytest
+
+from limbex import extras, identities, paths, spine
+from limbex.sinners import SINNERS, pick
+
+
+def test_pick():
+    assert [s.key for s in pick("ishmael")] == ["ishmael"]
+    assert [s.key for s in pick("8, 2")] == ["ishmael", "faust"]
+    assert [s.key for s in pick("Hong Lu")] == ["honglu"]
+    assert len(pick("all")) == 12
+    with pytest.raises(ValueError):
+        pick("dante")
+
+
+def test_sinner_table():
+    assert [s.nn for s in SINNERS] == [f"{i:02d}" for i in range(1, 13)]
+    ish = pick("ishmael")[0]
+    names = re.compile("(?i)" + ish.alt)
+    assert names.search("10805_Ishmeal_FairyAppearance") and names.search("WindBladeIshmael")
+    assert not names.search("tsukur_b1_fishmarket_3")  # the old "ishm" false positive
+
+
+def test_paths(tmp_path):
+    game = tmp_path / "Limbus Company"
+    (game / "LimbusCompany_Data").mkdir(parents=True)
+    assert not paths.game_ok(game)
+    (game / "LimbusCompany_Data" / "globalgamemanagers").write_bytes(b"x")
+    assert paths.game_ok(game) and paths.game_ok(game / "LimbusCompany_Data")
+    cache = tmp_path / "ProjectMoon_LimbusCompany"
+    assert not paths.cache_ok(cache)
+    (cache / "a" / "b").mkdir(parents=True)
+    (cache / "a" / "b" / "__data").write_bytes(b"x")
+    assert paths.cache_ok(cache) and paths.find_cache(game) == cache  # copied next to the game folder
+
+
+def test_steam_libraries(tmp_path):
+    (tmp_path / "steamapps").mkdir()
+    (tmp_path / "steamapps" / "libraryfolders.vdf").write_text('"0" { "path" "D:\\\\SteamLibrary" }')
+    assert [str(p).replace("\\", "/") for p in paths.steam_libraries(tmp_path)][1] == "D:/SteamLibrary"
+
+
+def test_plan_identities():
+    ish = pick("ishmael")[0]
+    rows = [("b1", 1, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10801_Ishmael_BaseAppearance.prefab"),
+            ("b1", 2, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/10802_Ishmael_RCorpAppearance.prefab"),
+            ("b2", 3, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/SEASON7/Update/10814_Ishmael_MiddleFinger_DiscipleAppearacne.prefab"),
+            ("b2", 4, "GameObject", "x", "Assets/Resources_moved/Prefab/SD/Personality/Fools_10801_Ishmael_BaseAppearance.prefab"),
+            ("b3", 5, "Sprite", "1080801", ""), ("b9", 6, "GameObject", "x", "Prefab/SD/Personality/10701_Heathcliff_BaseAppearance.prefab")]
+    jobs = {j["id"]: j for j in identities.plan(rows, ish)}
+    assert set(jobs) == {"10801", "10802", "10814"}
+    assert jobs["10801"]["shared"] and not jobs["10814"]["shared"]
+    assert jobs["10814"]["folder"] == "10814_MiddleFinger_Disciple"
+
+
+def test_own_sheet_and_sprite_dir():
+    job = {"id": "10813", "names": "(?i)Ishmael|Ishmeal|Ismael"}
+    assert identities._own("10813_Ishmael_Hanafuda_SDAltas", job)
+    assert identities._own("S2", job) and identities._own("SwordGroup_Common", job)
+    assert not identities._own("CromerS5_SDAtlas", job) and not identities._own("New Sprite Atlas", job)
+    hc = {"id": "10701", "names": "(?i)Heathcliff|Heathclif"}
+    assert identities._own("Heathcliff_cp6_Base_atlas", hc)  # named after the sinner, not the id
+    assert not identities._own("8099_MiddleFinger_Ricardo_MiddleFinger_Ricardo_SDAtlas", hc)
+    assert identities._sprite_dir("skill5_1", "CromerS5_SDAtlas", False, "10808", True) == "other"
+    assert identities._sprite_dir("skill1_1", None, False, "10813", True) == "other"     # Hanafuda's partner
+    assert identities._sprite_dir("skill1_1", None, False, "10814", False) == "poses"    # no sheet of her own
+    assert identities._sprite_dir("10813_gacksung", None, False, "10813", True) == "portraits"
+
+
+def test_route():
+    assert extras._route("Assets/Resources_moved/Sprite/Unit/Profile/Ego/20801_awaken_profile.png", "sprites") == "ego/skill_icons"
+    assert extras._route("Assets/Resources_moved/Buf/WindBladeIshmael.png", "sprites") == "status_icons"
+    assert extras._route("", "spine") == "art/unpathed/spine"
+
+
+def test_spine_shape_ignores_empty_default_skin():
+    d = {"bones": [1, 2], "slots": [1], "skins": [{"name": "on", "attachments": {"a": {}}}], "animations": {"idle": {}}}
+    e = dict(d, skins=[{"name": "default", "attachments": {}}] + d["skins"])
+    assert spine.shape(d) == spine.shape(e)

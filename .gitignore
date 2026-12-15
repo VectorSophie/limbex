@@ -1,0 +1,13 @@
+# never commit game files or anything extracted from them
+LimbusExtract/
+output/
+*.zip
+*.tar
+*.bank
+__data
+# local stuff
+.venv/
+__pycache__/
+*.egg-info/
+tools/bin/
+tools/SpineSkeletonDataConverter/build/

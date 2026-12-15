@@ -1,0 +1,72 @@
+"""UnityPy helpers: version setup, saving any asset to disk, and loading bundles whose sprites point into other bundles."""
+import json
+import os
+import re
+import warnings
+
+import UnityPy
+
+warnings.filterwarnings("ignore", module="UnityPy")
+CAB_MAP = {}  # "cab-<hash>" -> bundle path; filled by use_cab_map() in every process
+
+
+def set_unity_version(game_data_dir):
+    """Cache bundles have their Unity version stripped; read it from the game's globalgamemanagers."""
+    env = UnityPy.load(os.path.join(str(game_data_dir), "globalgamemanagers"))
+    version = next(f.unity_version for f in env.files.values())
+    UnityPy.config.FALLBACK_UNITY_VERSION = version
+    return version
+
+
+def use_cab_map(cab_map, unity_version):
+    """Worker initializer (Windows starts fresh processes, so module state must be set again)."""
+    CAB_MAP.clear(); CAB_MAP.update(cab_map)
+    UnityPy.config.FALLBACK_UNITY_VERSION = unity_version
+
+
+def load(path):
+    return UnityPy.load(str(path))
+
+
+MISSING = re.compile(r"(?i)\b(cab-[0-9a-f]{32})\b")
+
+
+def read(o, fn=lambda o: o.read()):
+    """fn(o), loading the bundle that holds a referenced file if it isn't loaded yet (a few tries)."""
+    for _ in range(4):
+        try:
+            return fn(o)
+        except FileNotFoundError as e:
+            m = MISSING.search(str(e))
+            dep = CAB_MAP.get(m[1].lower()) if m else None
+            if not dep:
+                raise
+            o.assets_file.environment.load_file(dep, is_dependency=True)
+    return fn(o)
+
+
+def save(o, path):
+    """Sprite/Texture2D -> .png, TextAsset -> .atlas / .json / .bin, AnimationClip -> .json. Never overwrites."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    t = o.type.name
+    if t == "TextAsset":
+        data = read(o).m_Script
+        data = data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
+        ext = "" if path.endswith(".atlas") else ".json" if data.lstrip()[:1] == b"{" else ".bin"
+    elif t == "AnimationClip":
+        data, ext = json.dumps(read(o, lambda o: o.read_typetree()), default=str).encode(), ".json"
+    else:
+        data, ext = None, ".png"
+    f = path + ext
+    if os.path.exists(f):  # same name twice in one bundle: keep both
+        f = f"{path}_{o.path_id}{ext}"
+    if data is None:
+        read(o, lambda o: o.read().image).save(f)
+    else:
+        with open(f, "wb") as fh:
+            fh.write(data)
+    return f
+
+
+def safe_name(o):
+    return re.sub(r"[^\w.\-]", "_", o.peek_name() or str(o.path_id))
