@@ -35,7 +35,7 @@ class Server:
         self.out, self.app_dir = out, Path(app_dir)
         self.app_dir.mkdir(parents=True, exist_ok=True)
         self.wlock = threading.Lock()
-        self.pool = ThreadPoolExecutor(4, thread_name_prefix="req")
+        self.pool = ThreadPoolExecutor(16, thread_name_prefix="req")  # previews wait on their pool
         self.jobs = JobManager(self.emit)
         self.cfg_path = self.app_dir / "config.json"
         self.config = dict(DEFAULT_CONFIG)
@@ -46,6 +46,23 @@ class Server:
         self.methods = dict(METHODS, **(DEBUG if os.environ.get("LIMBEX_DEBUG") else {}))
         self._catalog = None
         self.state = {}
+        self._previews = None
+        self.plock = threading.Lock()
+
+    def previews(self):
+        """Persistent pool for thumbnails/animations; workers keep recent bundles open."""
+        with self.plock:
+            if self._previews is None:
+                from concurrent.futures import ProcessPoolExecutor
+                from multiprocessing import get_context
+                from .. import unity
+                from .lifetime import worker_init
+                self._previews = ProcessPoolExecutor(3, mp_context=get_context("spawn"), initializer=worker_init,
+                                                     initargs=(unity.use_cab_map, (self.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+            return self._previews
+
+    def run_preview(self, fn, *a):
+        return self.previews().submit(fn, *a).result()
 
     # ── output
     def emit(self, obj):
@@ -102,6 +119,9 @@ class Server:
                 break
             self.handle(line)
         self.jobs.shutdown()
+        if self._previews:
+            for p in list(getattr(self._previews, "_processes", {}).values()):
+                p.kill()
 
 
 # ── config, presets, cache
@@ -209,6 +229,13 @@ def _rescan(job, s):
     job.progress("entities", 0, 1)
     catalog.rebuild_entities(s.catalog, e["game"])
     s.catalog.meta("game", e["game"])
+    from .. import skin
+    if skin.status(s.app_dir / "skin")["missing"]:
+        job.progress("skin", 0, 1)
+        skin.extract(s.catalog, s.app_dir / "skin", lambda d, t: job.progress("skin", d, t))
+    with s.plock:  # the asset map may have changed: start a fresh preview pool next time
+        if s._previews:
+            s._previews.shutdown(wait=False, cancel_futures=True); s._previews = None
     s.state["ready"] = True
     return dict(r, entities=s.catalog.counts()["entities"])
 
@@ -257,6 +284,46 @@ def entity_detail(s, kind, key):
     if not e:
         raise Failure("not_found", f"No {kind} {key}.")
     return e
+
+
+def _need_ready(s):
+    if not s.state.get("ready"):
+        from .. import paths, unity
+        g = s.catalog.meta("game")
+        if not g or not s.catalog.counts()["bundles"]:
+            raise Failure("not_ready", "The game hasn't been indexed yet.")
+        unity.use_cab_map(s.catalog.cab_map(), unity.set_unity_version(paths.game_data(g)))
+        s.state["ready"] = True
+
+
+@method("preview.thumb")
+def preview_thumb(s, kind, key):
+    from .. import preview
+    _need_ready(s)
+    return {"file": preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview)}
+
+
+@method("preview.anim")
+def preview_anim(s, kind, key):
+    from .. import preview
+    _need_ready(s)
+    return preview.anim(s.catalog, kind, key, s.app_dir, run=s.run_preview)
+
+
+@method("skin.status")
+def skin_status(s):
+    from .. import skin
+    return skin.status(s.app_dir / "skin")
+
+
+@method("skin.extract")
+def skin_extract(s):
+    from .. import skin
+
+    def run(job):
+        _need_ready(s)
+        return skin.extract(s.catalog, s.app_dir / "skin", lambda d, t: job.progress("skin", d, t))
+    return {"job": s.jobs.start(run)}
 
 
 @method("job.cancel")

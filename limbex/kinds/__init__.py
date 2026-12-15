@@ -72,3 +72,9 @@ REGISTRY = {m.KIND: m for m in (identity,)}
 
 def get(kind):
     return REGISTRY[kind]
+
+
+def load(cat, kind, key):
+    """Entity from the catalog, or None."""
+    r = cat.entity(kind, key)
+    return Entity(r["kind"], r["key"], r["names"], tuple(r["sort"]), r["data"]) if r else None

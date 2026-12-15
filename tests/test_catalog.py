@@ -60,3 +60,30 @@ def test_preview_invalidated_on_sig_change(tmp_path, monkeypatch):
         f.write(b"more")
     cat.scan(tmp_path / "cache", None, procs=1)
     assert cat.preview_get("identity", "10813", "thumb") is None
+
+
+def test_scan_plain_assets_file(monkeypatch):
+    """Install .assets files (where the fonts live) list their files with int keys, not cab names."""
+    class O:
+        path_id, type = 5, type("T", (), {"name": "Font"})
+
+        def peek_name(self):
+            return "Mikodacs"
+
+    class Env:
+        file = type("F", (), {"files": {0: object(), 1: object()}})()
+        container = {}
+        objects = [O()]
+
+    monkeypatch.setattr(index.unity, "load", lambda p: Env())
+    rows, cabs = index._scan("/g/resources.assets")
+    assert rows == [("/g/resources.assets", 5, "Font", "Mikodacs", "")] and cabs == []
+
+
+def test_scanner_version_change_rescans_all(tmp_path, monkeypatch):
+    monkeypatch.setattr(index, "_scan", _fake_scan)
+    _bundles(tmp_path, 2)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.scan(tmp_path / "cache", None, procs=1)
+    monkeypatch.setattr(index, "VERSION", index.VERSION + 1)
+    assert cat.scan(tmp_path / "cache", None, procs=1)["changed"] == 2

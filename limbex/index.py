@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import unity
 
+VERSION = 2  # bump when what _scan records changes: the catalog rescans everything once
 KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas", "Font"}
 
 
@@ -14,7 +15,7 @@ def _scan(path):
     rows, cabs = [], []
     try:
         env = unity.load(path)
-        cabs = [k.lower() for k in getattr(env.file, "files", {}) if not k.lower().endswith((".ress", ".resource"))]
+        cabs = [k.lower() for k in getattr(env.file, "files", {}) if isinstance(k, str) and not k.lower().endswith((".ress", ".resource"))]
         cont = {o.path_id: p for p, o in env.container.items()}
         for o in env.objects:
             if o.type.name in KEEP:

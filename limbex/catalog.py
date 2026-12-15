@@ -46,6 +46,9 @@ class Catalog:
     # ── physical assets
     def scan(self, cache_dir, game_dir=None, procs=1, progress=None, unity_version=None):
         files = bundle_files(cache_dir, game_dir)
+        if self.meta("scanner") != str(index.VERSION):
+            with self.lock, self.db:
+                self.db.execute("DELETE FROM bundle")
         with self.lock:
             known = {p: (s, m) for p, s, m in self.db.execute("SELECT path, size, mtime FROM bundle")}
         stat = {}
@@ -79,6 +82,7 @@ class Catalog:
                 for fu in as_completed(futs):
                     store(futs[fu], *fu.result()); done += 1
                     progress and progress(done, len(todo))
+        self.meta("scanner", str(index.VERSION))
         return {"changed": len(todo), "total": len(files)}
 
     def select(self, type=None, name_glob=None, container_glob=None, bundle=None):
