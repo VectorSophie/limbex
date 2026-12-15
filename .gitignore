@@ -19,3 +19,4 @@ prototypes/slint/ui/*.ttf
 prototypes/screenshots/
 prototypes/raylib-game/build/
 .superpowers/
+/build/
