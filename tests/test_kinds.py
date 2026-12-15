@@ -54,3 +54,17 @@ def test_plan_identity_outside_the_1nnxx_scheme():
             ("b2", 2, "Sprite", "40003201", "")]
     (j,) = identities.plan(rows, ish, only_ids={"400032"})
     assert j["folder"] == "400032_Kid" and j["icons"] == [("b2", 2)]
+
+
+def test_jp_labels_from_the_game():
+    loc = {**LOC, "jp": {"Personalities": {10813: {"id": 10813, "title": "定事務所 代表"}},
+                         "Characters": {8: {"id": 8, "name": "イシュメール"}},
+                         "UnitKeyword": {"UnitKeyword_JEONG": {"content": "定事務所"}}},
+           "en": {**LOC["en"], "Characters": {8: {"id": 8, "name": "Ishmael"}}}}
+    mod = kinds.get("identity")
+    (e,) = mod.entities(STATIC, loc)
+    labels = {(f.facet, f.value): f.labels for f in mod.facets(e)}
+    assert labels[("sinner", "8")]["jp"] == "イシュメール" and labels[("sinner", "8")]["en"] == "Ishmael"
+    assert labels[("association", "JEONG")]["jp"] == "定事務所"
+    assert labels[("season", "9107")]["jp"] == "ヴァルプルギスの夜 7"
+    assert "jp" not in labels[("trait", "FAMILY_GA_CANCELED")]  # no JP text: the app falls back to English, not the raw key

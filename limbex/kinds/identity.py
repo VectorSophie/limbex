@@ -8,13 +8,14 @@ from ..sinners import SINNERS
 
 KIND = "identity"
 STATIC = ("personality",)
-LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle")
-NAME = {"en": "Identities", "kr": "인격"}
+LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters")
+NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}
 FACETS = ("sinner", "season", "association", "trait")
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
-CONTENTS = (("poses", {"en": "Poses", "kr": "포즈"}, True), ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘"}, True),
-            ("portraits", {"en": "Portraits", "kr": "초상"}, True), ("fx", {"en": "Effects", "kr": "이펙트"}, False),
-            ("spine", {"en": "Spine", "kr": "스파인"}, True))
+CONTENTS = (("poses", {"en": "Poses", "kr": "포즈", "jp": "ポーズ"}, True),
+            ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
+            ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
+            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
 
 
 def entities(static, loc):
@@ -26,10 +27,12 @@ def entities(static, loc):
         nn = int(p.get("characterId") or str(i)[1:3])
         out.append(Entity(KIND, str(i), names or {"en": str(i)}, (nn, i), dict(
             sinner=nn, rank=p.get("rank"), season=p.get("season"),
-            season_labels={lang: season_label(loc, p.get("season"), lang) for lang in ("en", "kr")},
+            season_labels={lang: season_label(loc, p.get("season"), lang) for lang in ("en", "kr", "jp")},
             associations=p.get("associationList") or [], keywords=p.get("unitKeywordList") or [],
-            labels={k: {lang: label(loc, "UnitKeyword", f"UnitKeyword_{k}", lang) or label(loc, "AssociationName", f"associationName_{k}", lang) or k
-                        for lang in ("en", "kr")}
+            sinner_labels={lang: v for lang in ("en", "kr", "jp") if (v := label(loc, "Characters", nn, lang))},
+            labels={k: {lang: v for lang in ("en", "kr", "jp")
+                        if (v := label(loc, "UnitKeyword", f"UnitKeyword_{k}", lang) or label(loc, "AssociationName", f"associationName_{k}", lang)
+                            or (k if lang == "en" else None))}
                     for k in (p.get("associationList") or []) + (p.get("unitKeywordList") or [])})))
     return out
 
@@ -37,7 +40,7 @@ def entities(static, loc):
 def facets(e):
     d = e.data
     s = SINNERS[d["sinner"] - 1] if 1 <= d["sinner"] <= 12 else None
-    fs = [Facet("sinner", str(d["sinner"]), {"en": s.name, "kr": s.speaker} if s else {"en": str(d["sinner"])}),
+    fs = [Facet("sinner", str(d["sinner"]), {**({"en": s.name, "kr": s.speaker} if s else {"en": str(d["sinner"])}), **d.get("sinner_labels", {})}),
           Facet("season", "unlisted" if d["season"] is None else str(d["season"]), d.get("season_labels", {}))]
     fs += [Facet("association", a, d["labels"][a]) for a in d["associations"]]
     fs += [Facet("trait", k, d["labels"][k]) for k in d["keywords"] if k not in SKIP_KEYWORDS]
@@ -52,9 +55,14 @@ def _sinner(e):
     return SINNERS[e.data["sinner"] - 1]
 
 
+def _prefabs(db, e):
+    """Its prefab root objects. By name (indexed, ~0 ms) rather than container glob (a full scan, 0.6 s); the two agree
+    for all 211 identities (checked 2026-12-15)."""
+    return [r for r in db.select(type="GameObject", name_glob=f"{e.key}_*") if r[4].endswith(".prefab")]
+
+
 def _rows(db, e):
-    return (db.select(type="GameObject", container_glob=f"*/{e.key}_*.prefab")
-            + db.select(type="Sprite", name_glob=f"{e.key}[0-9][0-9]*"))
+    return _prefabs(db, e) + db.select(type="Sprite", name_glob=f"{e.key}[0-9][0-9]*")
 
 
 def plan(db, e, options):
@@ -106,7 +114,7 @@ def thumb_source(db, e):
 
 def anim_source(db, e):
     pre = re.compile(rf"(?:^|/){e.key}_[^/]+Appear\w*\.prefab$")
-    for b, pid, t, n, c in db.select(type="GameObject", container_glob=f"*/{e.key}_*.prefab"):
+    for b, pid, t, n, c in _prefabs(db, e):
         if t == "GameObject" and pre.search(c) and "/Fools_" not in c:
             return b, pid
     return None

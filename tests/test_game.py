@@ -29,6 +29,7 @@ def test_skin_extract_finds_all(game_catalog, tmp_path):
     r = skin.extract(game_catalog, tmp_path)
     assert r["missing"] == []
     assert (tmp_path / "ui" / "tooltip_title.png").is_file() and (tmp_path / "fonts" / "Mikodacs.otf").is_file()
+    assert [f for f in (tmp_path / "fonts").iterdir() if f.stem == "HigashiOme-Gothic-C-1.3"]
 
 
 def test_thumb_10813(game_catalog, tmp_path):

@@ -106,6 +106,16 @@ def default_output():
     return (desk if desk.is_dir() else Path.home()) / "LimbusExtract"
 
 
+def data_dir(base):
+    """The folder limbex keeps its data in: base, unless Settings moved it (cache_dir_override in base/config.json)."""
+    import json
+    try:
+        o = json.loads((Path(base) / "config.json").read_text(encoding="utf-8")).get("cache_dir_override")
+    except (OSError, ValueError):
+        o = None
+    return Path(o) if o else Path(base)
+
+
 def app_dir(config=None):
     """Where limbex keeps its catalog, previews, skin and settings. Overridable (Settings > cache location)."""
     o = (config or {}).get("cache_dir_override")

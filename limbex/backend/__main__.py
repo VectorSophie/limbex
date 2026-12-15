@@ -14,7 +14,8 @@ def main():
     a = ap.parse_args()
     die_with_parent()
     from .. import paths
-    app_dir = paths.Path(a.app_dir) if a.app_dir else paths.app_dir()
+    base = paths.Path(a.app_dir) if a.app_dir else paths.app_dir()
+    app_dir = paths.data_dir(base)
     app_dir.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=str(app_dir / "backend.log"),
                         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -22,7 +23,7 @@ def main():
     stdin = open(sys.stdin.fileno(), "r", encoding="utf-8", errors="replace", closefd=False)
     stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", closefd=False)
     sys.stdout = sys.stderr  # stray prints must never corrupt the protocol
-    Server(stdout, app_dir).run(stdin)
+    Server(stdout, app_dir, base).run(stdin)
 
 
 if __name__ == "__main__":

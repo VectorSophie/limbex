@@ -6,7 +6,7 @@ from . import unity
 
 SPRITES = ("back_frame", "FormationPanel", "FormationPanelBtn", "FormationPanelBtn_hover", "FormationPanelBtn_focused",
            "sub-title", "popup_inner_bg", "checkbox", "icon_check", "tooltip_title", "New_MainUI_PersonalityList_2_39")
-FONTS = ("Mikodacs", "Pretendard-Regular")
+FONTS = ("Mikodacs", "Pretendard-Regular", "HigashiOme-Gothic-C-1.3")  # headings, body + Hangul, kana/kanji (JP)
 
 
 def status(dst):

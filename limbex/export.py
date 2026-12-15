@@ -137,7 +137,10 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
     staging.mkdir()
     try:
         jobs, owner, failed = [], {}, []
-        for it in selection:
+        for i, it in enumerate(selection):
+            if cancelled():
+                raise Cancelled()
+            progress and progress("plan", i, len(selection))
             mod, e = kinds.get(it["kind"]), kinds.load(cat, it["kind"], it["key"])
             if not e:
                 failed.append(dict(it, code="not_found", message="Not in the catalog any more; rescan.")); continue
@@ -152,6 +155,7 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
                 j.args.update(out=str(base), **({"want": o.contents.get(it["kind"])} if "want" in j.args else {}),
                               **({"png": o.png} if "png" in j.args else {}))
                 jobs.append(j); owner[id(j)] = it
+        progress and progress("export", 0, len(jobs))
         res = sched.run(jobs, progress and (lambda d, t: progress("export", d, t)), cancelled)
         if cancelled():
             raise Cancelled()

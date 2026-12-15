@@ -141,3 +141,19 @@ def test_deps_pick_rejects_missing_file(be, tmp_path):
     assert r["error"]["code"] == "not_found"
     r = be.reply(be.call("deps.status"))
     assert set(r["result"]) == {"vgmstream", "converter"}
+
+
+def test_fresh_app_dir_is_not_indexed(be):
+    r = be.reply(be.call("catalog.status"))
+    assert r["result"]["indexed"] is False
+
+
+def test_cache_move_applies_on_restart(tmp_path):
+    base, new = tmp_path / "base", tmp_path / "새 캐시"
+    b = Backend(base)
+    r = b.reply(b.call("cache.move", dir=str(new)))
+    assert r["result"]["restart"] is True
+    b.close()
+    b = Backend(base)
+    assert b.reply(b.call("cache.info"))["result"]["dir"] == str(new)
+    b.close()

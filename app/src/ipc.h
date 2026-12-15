@@ -17,6 +17,7 @@ cJSON *ipc_hello(void);                   // last hello event (protocol, engine,
 const char *ipc_error(void);              // why the backend isn't running, for the user
 const char *ipc_command(void);            // the backend command line, for diagnostics (F1)
 int ipc_shutdown(double secs);            // polite shutdown, kill after secs; 1 = exited cleanly
+void ipc_restart(void);                  // polite shutdown + fresh start (settings that apply at startup)
 void ipc_debug_kill(void);                // selftest only: simulate a crash
 
 // app_run lives in app.c (screens); declared here so main.c needs one header

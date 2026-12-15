@@ -138,3 +138,23 @@ def test_nothing_to_export_is_reported(fake, tmp_path, monkeypatch):
                                                        [Job(e.key, e.data["bundle"], 1, "test_export:fake_unit", {"name": e.key, "out": None})]))
     r = export.run(fake[0], SEL, export.Options(), tmp_path / "out", _sched(), None, lambda: False, "j4")
     assert [(f["key"], f["code"]) for f in r["failed"]] == [("b", "nothing_to_export")]
+
+
+def test_cancel_during_planning_is_prompt(fake, tmp_path, monkeypatch):
+    seen = []
+    def slow_plan(db, e, o):
+        time.sleep(0.3); seen.append(e.key)
+        return [Job(e.key, e.data["bundle"], 1, "test_export:fake_unit", {"name": e.key, "out": None})]
+    monkeypatch.setattr(FakeKind, "plan", staticmethod(slow_plan))
+    stages = []
+    t = time.time()
+    with pytest.raises(export.Cancelled):
+        export.run(fake[0], SEL, export.Options(), tmp_path / "out", _sched(), lambda s, d, n: stages.append(s),
+                   lambda: time.time() - t > 0.4, "j5")
+    assert len(seen) < 3 and stages[0] == "plan" and "export" not in stages
+
+
+def test_export_stage_announced_before_first_unit(fake, tmp_path):
+    stages = []
+    export.run(fake[0], SEL, export.Options(), tmp_path / "out", _sched(), lambda s, d, n: stages.append((s, d)), lambda: False, "j6")
+    assert ("export", 0) in stages

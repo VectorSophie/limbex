@@ -31,8 +31,9 @@ BUILTIN_PRESETS = [{"name": "Slay the Spire 2", "builtin": True,
 
 
 class Server:
-    def __init__(self, out, app_dir):
+    def __init__(self, out, app_dir, base_dir=None):
         self.out, self.app_dir = out, Path(app_dir)
+        self.base_dir = Path(base_dir) if base_dir else None  # where config.json may point elsewhere (cache.move)
         self.app_dir.mkdir(parents=True, exist_ok=True)
         self.wlock = threading.Lock()
         self.pool = ThreadPoolExecutor(16, thread_name_prefix="req")  # previews wait on their pool
@@ -247,7 +248,8 @@ def env_rescan(s):
 
 @method("catalog.status")
 def catalog_status(s):
-    return dict(s.catalog.counts(), ready=bool(s.state.get("ready")))
+    c = s.catalog.counts()
+    return dict(c, ready=bool(s.state.get("ready")), indexed=bool(s.catalog.meta("game") and sum(c["entities"].values())))
 
 
 @method("catalog.kinds")
@@ -412,6 +414,27 @@ def deps_pick(s, path):
     s.save_config()
     from .. import deps
     return deps.status(s.config, s.app_dir)
+
+
+@method("cache.move")
+def cache_move(s, dir):
+    """Point limbex at another data folder (applies when the backend restarts). The old folder is left as is: it is
+    a cache, everything in it is rebuilt from the game; the settings come along."""
+    import json
+    from .. import paths
+    new = paths.Path(dir)
+    try:
+        new.mkdir(parents=True, exist_ok=True)
+        (new / "config.json").write_text(json.dumps({k: v for k, v in s.config.items() if k != "cache_dir_override"},
+                                                    ensure_ascii=False, indent=1), encoding="utf-8")
+        base = s.base_dir or s.app_dir
+        f = base / "config.json"
+        cfg = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+        cfg["cache_dir_override"] = str(new) if new != base else None
+        f.write_text(json.dumps(cfg, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError as e:
+        raise Failure("io_error", f"Couldn't use {dir}: {e.strerror or e}")
+    return {"dir": str(new), "restart": True}
 
 
 @method("job.cancel")

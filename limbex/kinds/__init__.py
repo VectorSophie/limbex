@@ -52,17 +52,18 @@ def label(loc, table, key, lang):
 
 def season_label(loc, season, lang):
     """The game's own season names: SeasonTitle season_title_N (e.g. 1 = ORIENTATION)."""
-    kr = lang == "kr"
+    w = {"kr": ("미분류", "기본", "콜라보", "발푸르기스", "시즌"), "jp": ("未分類", "基本", "コラボ", "ヴァルプルギスの夜", "シーズン")}.get(
+        lang, ("Unlisted", "Base", "Collaboration", "Walpurgis Night", "Season"))
     if season is None:
-        return "미분류" if kr else "Unlisted"
+        return w[0]
     if season == 0:
-        return "기본" if kr else "Base"
+        return w[1]
     if season == 8000:
-        return "콜라보" if kr else "Collaboration"
+        return w[2]
     if season > 9100:
-        return f"발푸르기스 {season - 9100}" if kr else f"Walpurgis Night {season - 9100}"
+        return f"{w[3]} {season - 9100}"
     t = label(loc, "SeasonTitle", f"season_title_{season}", lang)
-    return f"{'시즌' if kr else 'Season'} {season}" + (f" · {t}" if t else "")
+    return f"{w[4]} {season}" + (f" · {t}" if t else "")
 
 
 from . import identity  # noqa: E402

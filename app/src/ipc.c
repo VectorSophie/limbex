@@ -212,4 +212,11 @@ int ipc_shutdown(double secs) {
     return clean;
 }
 
+void ipc_restart(void) {
+    ipc_shutdown(5.0);
+    shutting_down = 0; restarts = 0; last_restart = -1e9;
+    state = IPC_STARTING;
+    start();
+}
+
 void ipc_debug_kill(void) { proc_kill(&P); }

@@ -1,0 +1,72 @@
+// Shared app state. One UI thread; backend replies arrive through ipc_poll() callbacks.
+#pragma once
+#include <stdbool.h>
+#include "cJSON.h"
+#include "ipc.h"
+#include "ui.h"
+
+enum { SCR_CONNECT, SCR_FIX, SCR_FIRST, SCR_MAIN };
+enum { POP_NONE, POP_EXPORT, POP_SETTINGS, POP_CONSENT };
+
+typedef struct {
+    const char *key;      // points into the query JSON
+    cJSON *o;             // {kind, key, names, rank, facets}
+    const char *thumb;    // file, once the backend made it
+    int thumb_state;      // 0 not asked, 1 asked, 2 have / none
+} Card;
+
+typedef struct { char kind[24], key[32], who[64]; } Sel;  // selection survives filtering; who = primary facet label
+
+typedef struct {
+    int screen, popup;
+    bool diag;
+    cJSON *config, *opts, *env, *status, *kinds, *query, *detail, *anim, *deps, *cache, *presets, *consent, *result;
+    int kind;              // index into kinds
+    char filter[64][32]; int nfilter;   // selected values of the kind's first facet
+    int group;             // facet index used for grouping
+    char search[96]; bool search_edit;
+    Card *cards; int ncards;
+    Sel *sel; int nsel, capsel;
+    char inspect[32];
+    char job[16], job_kind[16];          // the running job (rescan / export / fetch) and what it is
+    char stage[24]; double done, total;
+    char note[256];                      // one-line status in the bar (results, errors)
+    char errs[20][256]; int nerrs;
+    bool query_dirty;
+    const char *demo;
+} App;
+extern App A;
+
+// app.c
+void call(const char *method, cJSON *params, ipc_cb cb, void *ud);
+void err_push(const char *where, cJSON *e);
+const char *jstr(cJSON *o, const char *k);
+double jnum(cJSON *o, const char *k, double d);
+const char *jlabel(cJSON *labels);   // labels[lang] or en
+cJSON *kind_obj(void);
+const char *facet_label(const char *facet, const char *value);
+void refresh_query(void);
+void refresh_deps(void);
+void start_rescan(void);
+void inspect_key(const char *key);
+bool is_selected(const char *key);
+void set_selected(Card *c, bool on);
+void config_set(const char *k, cJSON *v);
+void start_export(void);
+void want_thumb(Card *c);
+void env_detect(void);
+bool content_on(const char *name);
+void content_set(const char *name, bool on);
+
+// screens
+void screen_main(void);
+void screen_first(void);
+void popup_export(void);
+void popup_settings(void);
+void popup_consent(void);
+void overlay_diag(void);
+
+// dialogs (dialog_win.c / dialog_posix.c): blocking native pickers; false = cancelled / unavailable
+bool dialog_folder(const char *title, char *out, int cap);
+bool dialog_file(const char *title, char *out, int cap);
+void open_folder(const char *utf8path);
