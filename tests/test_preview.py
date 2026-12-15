@@ -49,3 +49,26 @@ def test_split_layers_body_is_most_varied_renderer():
     frames = [(0, pp(1), 77), (0.1, pp(2), 77), (0.2, pp(3), 77), (0, pp(9), 55), (0.2, pp(9), 55), (0.3, pp(8), 55)]
     body, other = preview.split_layers(frames)
     assert sorted(p["m_PathID"] for p in body) == [1, 2, 3] and sorted(p["m_PathID"] for p in other) == [8, 9]
+
+
+def test_evicted_bundles_are_freed(monkeypatch):
+    import gc
+    import weakref
+    from limbex import preview
+
+    class Env:  # like UnityPy's Environment <-> files: freed only by the cycle collector
+        def __init__(self):
+            self.me = self
+    refs = []
+
+    def load(path):
+        e = Env(); refs.append(weakref.ref(e)); return e
+    monkeypatch.setattr(preview.unity, "load", load)
+    monkeypatch.setattr(preview, "_ENVS", preview.OrderedDict())
+    gc.disable()
+    try:
+        for b in ("a", "b", "c"):
+            preview._env(b)
+        assert refs[0]() is None and refs[1]() is not None
+    finally:
+        gc.enable()

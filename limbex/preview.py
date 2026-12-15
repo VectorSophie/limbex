@@ -63,8 +63,10 @@ def _env(bundle):
         _ENVS.move_to_end(bundle)
     else:
         _ENVS[bundle] = unity.load(bundle)
-        while len(_ENVS) > 2:
-            _ENVS.popitem(last=False)
+        if len(_ENVS) > 2:
+            while len(_ENVS) > 2:
+                _ENVS.popitem(last=False)
+            unity.release_memory()  # evicted environments are cycles: without this they pile up until gc runs
     return _ENVS[bundle]
 
 
