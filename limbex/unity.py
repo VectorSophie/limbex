@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 import warnings
 
 import UnityPy
@@ -32,6 +33,19 @@ def use_cab_map(cab_map, unity_version, png="fast"):
 
 def load(path):
     return UnityPy.load(str(path))
+
+
+def release_memory():
+    """Loaded bundles live in reference cycles (Environment <-> files), freed only by the cycle collector; a reused
+    worker otherwise keeps its last unit's peak (2.5 GB for Hanafuda). Then hand freed heap back to the OS."""
+    import gc
+    gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):  # not glibc
+            pass
 
 
 MISSING = re.compile(r"(?i)\b(cab-[0-9a-f]{32})\b")

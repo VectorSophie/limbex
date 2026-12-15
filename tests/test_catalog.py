@@ -14,8 +14,25 @@ def _bundles(tmp_path, n):
     return out
 
 
-def _fake_scan(path):
-    return [(path, 1, "Sprite", os.path.basename(os.path.dirname(os.path.dirname(path))), "Assets/x.png")], [(f"cab-{hash(path) & 0xffff:x}", path)]
+def _cab(path):
+    return f"cab-{hash(path) & 0xffff:x}"
+
+
+def _fake_scan(path, deps=()):
+    return ([(path, 1, "Sprite", os.path.basename(os.path.dirname(os.path.dirname(path))), "Assets/x.png")],
+            [(_cab(path), path)], [(path, d) for d in deps])
+
+
+def test_dep_bytes_counts_direct_references(tmp_path, monkeypatch):
+    files = _bundles(tmp_path, 4)  # sizes 1, 2, 3, 4 bytes
+    links = {files[0]: [_cab(files[1]), _cab(files[2]), _cab(files[0])], files[1]: [_cab(files[3])], files[2]: ["cab-unknown"]}
+    monkeypatch.setattr(index, "_scan", lambda p: _fake_scan(p, links.get(p, ())))
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.scan(tmp_path / "cache", None, procs=1)
+    # direct references only: a dependency's own dependencies load only if an object points there (measured:
+    # following the chain estimated 5-15 GB for units that peak at 2.5 GB)
+    assert cat.dep_bytes(files[0]) == 2 + 3
+    assert cat.dep_bytes(files[1]) == 4 and cat.dep_bytes(files[3]) == 0
 
 
 def test_scan_incremental(tmp_path, monkeypatch):
@@ -76,8 +93,8 @@ def test_scan_plain_assets_file(monkeypatch):
         objects = [O()]
 
     monkeypatch.setattr(index.unity, "load", lambda p: Env())
-    rows, cabs = index._scan("/g/resources.assets")
-    assert rows == [("/g/resources.assets", 5, "Font", "Mikodacs", "")] and cabs == []
+    rows, cabs, deps = index._scan("/g/resources.assets")
+    assert rows == [("/g/resources.assets", 5, "Font", "Mikodacs", "")] and cabs == [] and deps == []
 
 
 def test_scanner_version_change_rescans_all(tmp_path, monkeypatch):

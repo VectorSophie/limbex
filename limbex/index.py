@@ -7,15 +7,20 @@ from pathlib import Path
 
 from . import unity
 
-VERSION = 2  # bump when what _scan records changes: the catalog rescans everything once
+VERSION = 3  # bump when what _scan records changes: the catalog rescans everything once
 KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas", "Font"}
 
 
 def _scan(path):
-    rows, cabs = [], []
+    """-> (asset rows, [(cab, path)] this bundle provides, [(path, cab)] it references)."""
+    rows, cabs, deps = [], [], set()
     try:
         env = unity.load(path)
-        cabs = [k.lower() for k in getattr(env.file, "files", {}) if isinstance(k, str) and not k.lower().endswith((".ress", ".resource"))]
+        files = getattr(env.file, "files", {})
+        cabs = [k.lower() for k in files if isinstance(k, str) and not k.lower().endswith((".ress", ".resource"))]
+        for f in files.values():
+            for e in getattr(f, "externals", None) or []:
+                deps.add(os.path.basename(getattr(e, "path", "") or "").lower())
         cont = {o.path_id: p for p, o in env.container.items()}
         for o in env.objects:
             if o.type.name in KEEP:
@@ -26,7 +31,10 @@ def _scan(path):
                 rows.append((path, o.path_id, o.type.name, n, cont.get(o.path_id, "")))
     except Exception as e:
         rows.append((path, 0, "ERROR", f"{type(e).__name__}: {e}", ""))
-    return rows, [(c, path) for c in cabs]
+    finally:
+        env = None
+        unity.release_memory()
+    return rows, [(c, path) for c in cabs], [(path, d) for d in sorted(deps - {""} - set(cabs))]
 
 
 def _signature(files):

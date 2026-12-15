@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS asset(bundle TEXT, path_id INT, type TEXT, name TEXT,
 CREATE INDEX IF NOT EXISTS asset_bundle ON asset(bundle);
 CREATE INDEX IF NOT EXISTS asset_type_name ON asset(type, name);
 CREATE TABLE IF NOT EXISTS cab(name TEXT PRIMARY KEY, bundle TEXT);
+CREATE TABLE IF NOT EXISTS dep(bundle TEXT, cab TEXT);
+CREATE INDEX IF NOT EXISTS dep_bundle ON dep(bundle);
 CREATE TABLE IF NOT EXISTS entity(kind TEXT, key TEXT, names TEXT, sort TEXT, data TEXT, search TEXT, PRIMARY KEY(kind, key));
 CREATE TABLE IF NOT EXISTS facet(kind TEXT, key TEXT, facet TEXT, value TEXT, labels TEXT, source TEXT);
 CREATE INDEX IF NOT EXISTS facet_kf ON facet(kind, facet, value);
@@ -61,13 +63,15 @@ class Catalog:
             for p in gone | set(todo):
                 self.db.execute("DELETE FROM asset WHERE bundle=?", (p,))
                 self.db.execute("DELETE FROM cab WHERE bundle=?", (p,))
+                self.db.execute("DELETE FROM dep WHERE bundle=?", (p,))
                 self.db.execute("DELETE FROM bundle WHERE path=?", (p,))
         done = 0
 
-        def store(f, rows, cabs):
+        def store(f, rows, cabs, deps):
             with self.lock, self.db:
                 self.db.executemany("INSERT INTO asset VALUES (?,?,?,?,?)", rows)
                 self.db.executemany("INSERT OR REPLACE INTO cab VALUES (?,?)", cabs)
+                self.db.executemany("INSERT INTO dep VALUES (?,?)", deps)
                 s, m = stat[f]
                 self.db.execute("INSERT OR REPLACE INTO bundle VALUES (?,?,?,?)", (f, s, m, f"{s}:{m}"))
 
@@ -84,6 +88,14 @@ class Catalog:
                     progress and progress(done, len(todo))
         self.meta("scanner", str(index.VERSION))
         return {"changed": len(todo), "total": len(files)}
+
+    def dep_bytes(self, bundle):
+        """Bytes of the other bundles this one references directly: what loading its objects may pull in. Not the
+        whole chain: a dependency's own dependencies load only if a read object points there."""
+        with self.lock:
+            r = self.db.execute("SELECT SUM(b.size) FROM bundle b WHERE b.path != ? AND b.path IN "
+                                "(SELECT c.bundle FROM dep d JOIN cab c ON c.name = d.cab WHERE d.bundle = ?)", (bundle, bundle)).fetchone()
+        return r[0] or 0
 
     def select(self, type=None, name_glob=None, container_glob=None, bundle=None):
         q, a = "SELECT bundle, path_id, type, name, container FROM asset WHERE 1", []

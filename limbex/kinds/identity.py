@@ -68,7 +68,8 @@ def _rows(db, e):
 def plan(db, e, options):
     jobs = identities.plan(_rows(db, e), _sinner(e), only_ids={e.key})
     return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
-                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}) for j in jobs]
+                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
+            for j in jobs]
 
 
 def folder(e, options):

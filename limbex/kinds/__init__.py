@@ -36,6 +36,7 @@ class Job:
     bundle_bytes: int
     fn: str                # "module:function" worker entry point
     args: dict
+    dep_bytes: int = 0     # bundles it pulls in through external references (Catalog.dep_bytes)
 
 
 def plain(text):

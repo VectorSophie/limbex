@@ -94,7 +94,7 @@ def fake(tmp_path, monkeypatch):
         b = tmp_path / "cache" / k / "v" / "__data"
         b.parent.mkdir(parents=True); b.write_bytes(b"x")
         bundles.append(str(b))
-    monkeypatch.setattr(index, "_scan", lambda p: ([(p, 1, "Sprite", "s", "")], []))
+    monkeypatch.setattr(index, "_scan", lambda p: ([(p, 1, "Sprite", "s", "")], [], []))
     cat.scan(tmp_path / "cache", None, procs=1)
     cat.put_entities("fake", [(Entity("fake", k, {"en": k}, (i,), {"bundle": b, "delay": 0.3 if k != "a" else 0}), [Facet("x", "1", {})])
                               for i, (k, b) in enumerate(zip("abc", bundles))])

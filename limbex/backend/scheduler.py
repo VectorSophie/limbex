@@ -13,10 +13,16 @@ from dataclasses import dataclass
 from multiprocessing import get_context
 
 BASE_MB, PER_MB = 95, 29
+DEP_MB = 12   # per MB of dependency bundles: only what the unit references is decoded (fit on Hanafuda/LCB Ishmael)
+SCAN_MB = 700  # peak per indexing process
 
 
-def estimate_mb(bundle_bytes):
-    return BASE_MB + PER_MB * bundle_bytes / 1e6
+def estimate_mb(bundle_bytes, dep_bytes=0):
+    return BASE_MB + PER_MB * bundle_bytes / 1e6 + DEP_MB * dep_bytes / 1e6
+
+
+def scan_procs(workers, budget_mb):
+    return max(1, min(workers, int(budget_mb // SCAN_MB)))
 
 
 def available_mb():
@@ -42,7 +48,11 @@ def default_budget(config_mb="auto"):
 
 def invoke(fn, args):
     mod, name = fn.split(":")
-    return getattr(importlib.import_module(mod), name)(**args)
+    try:
+        return getattr(importlib.import_module(mod), name)(**args)
+    finally:
+        from .. import unity
+        unity.release_memory()
 
 
 @dataclass
@@ -67,12 +77,12 @@ class Scheduler:
         ex = self.executor(self.workers); self.pools.append(ex)
         try:
             while (queue or inflight) and not (cancelled() and not inflight):
-                used = sum(estimate_mb(j.bundle_bytes) for j, _, _ in inflight.values())
+                used = sum(estimate_mb(j.bundle_bytes, j.dep_bytes) for j, _, _ in inflight.values())
                 alone = any(a for _, _, a in inflight.values())
                 i = 0
                 while i < len(queue) and not cancelled() and not alone and len(inflight) < self.workers:
                     j, attempt, solo = queue[i]
-                    need = estimate_mb(j.bundle_bytes)
+                    need = estimate_mb(j.bundle_bytes, j.dep_bytes)
                     lim = self.limits.get(j.args.get("_limit", "decode"))
                     busy = sum(1 for k, _, _ in inflight.values() if k.args.get("_limit", "decode") == j.args.get("_limit", "decode"))
                     giant = solo or need > self.budget

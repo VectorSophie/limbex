@@ -224,7 +224,8 @@ def _rescan(job, s):
         raise Failure(e["status"], e["fix"])
     v = unity.set_unity_version(paths.game_data(e["game"]))
     job.progress("index", 0, 0)
-    r = s.catalog.scan(e["cache"], e["game"], procs=_workers(s), unity_version=v,
+    from .scheduler import default_budget, scan_procs
+    r = s.catalog.scan(e["cache"], e["game"], procs=scan_procs(_workers(s), default_budget(s.config.get("memory_mb", "auto"))), unity_version=v,
                        progress=lambda d, t: (job.check(), job.progress("index", d, t)))
     unity.use_cab_map(s.catalog.cab_map(), v)
     job.progress("entities", 0, 1)

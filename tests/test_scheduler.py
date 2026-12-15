@@ -113,3 +113,44 @@ def test_kill_workers_after_pool_shut_down():
     j = Job(None, "j1")
     j.pools.append(ex)
     j.kill_workers()  # must not raise
+
+
+def test_estimate_counts_dependency_bundles():
+    # Hanafuda 10813: 19 MB bundle + a 160.5 MB dependency peaked at 2,477 MB; the bundle alone estimated 645
+    assert scheduler.estimate_mb(19e6) < 700
+    assert 2300 < scheduler.estimate_mb(19e6, 160.5e6) < 2700
+
+
+def test_admission_uses_dependency_bytes():
+    reset()
+    jobs = [Job(f"j{i}", f"j{i}", 10, "test_scheduler:work", {"mb": scheduler.estimate_mb(10, 200e6), "name": f"j{i}"}, 200e6)
+            for i in range(6)]
+    res = sched(8000).run(jobs, None, lambda: False)
+    assert all(r.ok for r in res) and LIVE["max"] <= 8000
+
+
+def _leaves_a_cycle(box):
+    import weakref
+
+    class Node:
+        pass
+    a, b = Node(), Node()
+    a.b, b.a = b, a  # like UnityPy's Environment <-> files: freed only by the cycle collector
+    box.append(weakref.ref(a))
+
+
+def test_invoke_frees_cycles_after_each_unit():
+    import gc
+    box = []
+    gc.disable()
+    try:
+        scheduler.invoke("test_scheduler:_leaves_a_cycle", {"box": box})
+        assert box[0]() is None
+    finally:
+        gc.enable()
+
+
+def test_scan_procs_bounded_by_memory():
+    assert scheduler.scan_procs(127, 16000) == 16000 // scheduler.SCAN_MB
+    assert scheduler.scan_procs(4, 100000) == 4
+    assert scheduler.scan_procs(8, 10) == 1
