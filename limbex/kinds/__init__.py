@@ -50,6 +50,21 @@ def label(loc, table, key, lang):
     return (s + " (legacy)" if retired else s) if s else None
 
 
+def season_label(loc, season, lang):
+    """The game's own season names: SeasonTitle season_title_N (e.g. 1 = ORIENTATION)."""
+    kr = lang == "kr"
+    if season is None:
+        return "미분류" if kr else "Unlisted"
+    if season == 0:
+        return "기본" if kr else "Base"
+    if season == 8000:
+        return "콜라보" if kr else "Collaboration"
+    if season > 9100:
+        return f"발푸르기스 {season - 9100}" if kr else f"Walpurgis Night {season - 9100}"
+    t = label(loc, "SeasonTitle", f"season_title_{season}", lang)
+    return f"{'시즌' if kr else 'Season'} {season}" + (f" · {t}" if t else "")
+
+
 from . import identity  # noqa: E402
 
 REGISTRY = {m.KIND: m for m in (identity,)}

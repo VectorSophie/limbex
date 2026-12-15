@@ -104,3 +104,13 @@ def localize_dir(game):
 def default_output():
     desk = Path.home() / "Desktop"
     return (desk if desk.is_dir() else Path.home()) / "LimbusExtract"
+
+
+def app_dir(config=None):
+    """Where limbex keeps its catalog, previews, skin and settings. Overridable (Settings > cache location)."""
+    o = (config or {}).get("cache_dir_override")
+    if o:
+        return Path(o)
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "limbex"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "limbex"

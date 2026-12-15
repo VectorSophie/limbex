@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import unity
 
-KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas"}
+KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas", "Font"}
 
 
 def _scan(path):

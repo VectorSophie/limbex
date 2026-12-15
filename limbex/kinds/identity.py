@@ -2,11 +2,13 @@
 import os
 import re
 
-from . import ContentGroup, Entity, Facet, Job, label
+from . import ContentGroup, Entity, Facet, Job, label, season_label
 from .. import identities
 from ..sinners import SINNERS
 
 KIND = "identity"
+STATIC = ("personality",)
+LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle")
 NAME = {"en": "Identities", "kr": "인격"}
 FACETS = ("sinner", "season", "association", "trait")
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
@@ -24,6 +26,7 @@ def entities(static, loc):
         nn = int(p.get("characterId") or str(i)[1:3])
         out.append(Entity(KIND, str(i), names or {"en": str(i)}, (nn, i), dict(
             sinner=nn, rank=p.get("rank"), season=p.get("season"),
+            season_labels={lang: season_label(loc, p.get("season"), lang) for lang in ("en", "kr")},
             associations=p.get("associationList") or [], keywords=p.get("unitKeywordList") or [],
             labels={k: {lang: label(loc, "UnitKeyword", f"UnitKeyword_{k}", lang) or label(loc, "AssociationName", f"associationName_{k}", lang) or k
                         for lang in ("en", "kr")}
@@ -35,7 +38,7 @@ def facets(e):
     d = e.data
     s = SINNERS[d["sinner"] - 1] if 1 <= d["sinner"] <= 12 else None
     fs = [Facet("sinner", str(d["sinner"]), {"en": s.name, "kr": s.speaker} if s else {"en": str(d["sinner"])}),
-          Facet("season", "unlisted" if d["season"] is None else str(d["season"]), {})]
+          Facet("season", "unlisted" if d["season"] is None else str(d["season"]), d.get("season_labels", {}))]
     fs += [Facet("association", a, d["labels"][a]) for a in d["associations"]]
     fs += [Facet("trait", k, d["labels"][k]) for k in d["keywords"] if k not in SKIP_KEYWORDS]
     return fs
@@ -49,8 +52,13 @@ def _sinner(e):
     return SINNERS[e.data["sinner"] - 1]
 
 
-def plan(rows, e, options):
-    jobs = identities.plan(rows, _sinner(e), only_ids={e.key})
+def _rows(db, e):
+    return (db.select(type="GameObject", container_glob=f"*/{e.key}_*.prefab")
+            + db.select(type="Sprite", name_glob=f"{e.key}[0-9][0-9]*"))
+
+
+def plan(db, e, options):
+    jobs = identities.plan(_rows(db, e), _sinner(e), only_ids={e.key})
     return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
                 "limbex.identities:export_one", {"job": j}) for j in jobs]
 
@@ -58,9 +66,9 @@ def plan(rows, e, options):
 THUMB = ("/UnitCgThumbnail/Default/{k}_normal.", "/Unit/CG/{k}_normal.")
 
 
-def thumb_source(rows, e):
+def thumb_source(db, e):
     best = None
-    for b, pid, t, n, c in rows:
+    for b, pid, t, n, c in db.select(type="Sprite", name_glob=f"{e.key}_normal"):
         if t == "Sprite":
             for rank, pat in enumerate(THUMB):
                 if pat.format(k=e.key) in c and (best is None or rank < best[0]):
@@ -68,9 +76,9 @@ def thumb_source(rows, e):
     return best[1:] if best else None
 
 
-def anim_source(rows, e):
+def anim_source(db, e):
     pre = re.compile(rf"(?:^|/){e.key}_[^/]+Appear\w*\.prefab$")
-    for b, pid, t, n, c in rows:
+    for b, pid, t, n, c in db.select(type="GameObject", container_glob=f"*/{e.key}_*.prefab"):
         if t == "GameObject" and pre.search(c) and "/Fools_" not in c:
             return b, pid
     return None
