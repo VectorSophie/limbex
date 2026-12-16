@@ -21,3 +21,17 @@ prototypes/raylib-game/build/
 .superpowers/
 /build/
 /dist/
+# belt and braces: no game art, audio, fonts, Spine data, caches or catalogs (the repo has none of its own)
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.otf
+*.ttf
+*.skel
+*.atlas
+*.wav
+*.ogg
+*.sqlite
+previews/
+skin/
