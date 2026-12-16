@@ -153,3 +153,20 @@ def test_cache_move_applies_on_restart(tmp_path):
     b = Backend(base)
     assert b.reply(b.call("cache.info"))["result"]["dir"] == str(new)
     b.close()
+
+
+def test_backend_never_runs_programs_from_the_current_folder():
+    import os
+    from limbex.backend import __main__ as m
+    m.harden_env()
+    assert os.environ["NoDefaultCurrentDirectoryInExePath"] == "1"
+
+
+def test_workers_capped_at_61_on_windows(monkeypatch):
+    from types import SimpleNamespace as NS
+    from limbex.backend import server
+    monkeypatch.setattr(server.os, "cpu_count", lambda: 128)
+    monkeypatch.setattr(server.sys, "platform", "win32")
+    assert server._workers(NS(config={})) == 61 and server._workers(NS(config={"workers": "100"})) == 61
+    monkeypatch.setattr(server.sys, "platform", "linux")
+    assert server._workers(NS(config={})) == 127

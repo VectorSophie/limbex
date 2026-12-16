@@ -33,13 +33,14 @@ jobs:
       - name: Package
         run: python -I packaging/build.py --target linux64 --exe build/app/limbex
       - name: Smoke-test the unpacked package from a Korean path, clean environment
+        timeout-minutes: 10
         run: |
           D="$RUNNER_TEMP/한글 경로"
           mkdir -p "$D" "$RUNNER_TEMP/app-data"
           tar xzf dist/limbex-*-linux64.tar.gz -C "$D"
           P=$(ls -d "$D"/limbex-*-linux64)
           cd "$RUNNER_TEMP"
-          env -i HOME="$HOME" PATH=/usr/bin:/bin LIMBEX_APPDIR="$RUNNER_TEMP/app-data" "$P/limbex" --selftest
+          timeout 120 env -i HOME="$HOME" PATH=/usr/bin:/bin LIMBEX_APPDIR="$RUNNER_TEMP/app-data" "$P/limbex" --selftest
           python -I "$GITHUB_WORKSPACE/packaging/smoke.py" "$P/runtime/bin/python3"
           ! pgrep -af "$P/runtime/bin/python3"
       - uses: actions/upload-artifact@v7
@@ -67,9 +68,21 @@ jobs:
         run: |
           cmake -S app -B build/app
           cmake --build build/app --config Release
-      - name: Package
-        run: python -I packaging/build.py --target win64 --exe build/app/Release/limbex.exe
+      - name: Package (with Microsoft's VC++ runtime, app-local)
+        timeout-minutes: 10
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { throw "no VC++ redistributable folder under $vs" }
+          foreach ($f in Get-ChildItem $crt.FullName -Filter *.dll) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
+              throw "$($f.Name): not a valid Microsoft signature ($($sig.Status))" }
+          }
+          python -I packaging/build.py --target win64 --exe build/app/Release/limbex.exe --vcredist $crt.FullName
+          if ($LASTEXITCODE -ne 0) { throw "package failed" }
       - name: Smoke-test the unpacked package from a Korean path
+        timeout-minutes: 10
         run: |
           $D = Join-Path $env:RUNNER_TEMP "한글 경로"
           New-Item -ItemType Directory -Force $D, (Join-Path $env:RUNNER_TEMP "app-data") | Out-Null
@@ -78,8 +91,10 @@ jobs:
           $env:LIMBEX_APPDIR = Join-Path $env:RUNNER_TEMP "app-data"
           Set-Location $env:RUNNER_TEMP
           # limbex.exe is a GUI-subsystem program: redirect to see its output and wait for its exit code
-          $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -Wait -PassThru `
+          $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -PassThru `
                  -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
+          # not -Wait: that waits for the whole process tree, so a leaked backend would hang instead of failing
+          if (-not $p.WaitForExit(120000)) { $p.Kill($true); Get-Content selftest.out, selftest.err; throw "selftest hung" }
           Get-Content selftest.out, selftest.err
           if ($p.ExitCode -ne 0) { throw "selftest failed ($($p.ExitCode))" }
           python -I "$env:GITHUB_WORKSPACE/packaging/smoke.py" (Join-Path $P "runtime\python.exe")

@@ -7,12 +7,16 @@ starts; closing stdin ends the backend and the worker (the "closing limbex leave
 """
 import json
 import os
+import queue
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
-IMPORTS = "import limbex, limbex.backend.server, UnityPy, UnityPy.export, PIL.Image, lz4, brotli, etcpak, astc_encoder, texture2ddecoder"
+IMPORTS = ("import limbex, limbex.backend.server, UnityPy, UnityPy.export, UnityPy.UnityPyBoost, PIL.Image, lz4, brotli, "
+           "etcpak, astc_encoder, texture2ddecoder")  # UnityPyBoost: else UnityPy silently falls back to slow Python
+HELLO_S = 20
 
 
 def alive(pid):
@@ -40,13 +44,15 @@ def main(py, need_vgm):
     def step(msg):
         print(f"ok   {msg}", flush=True)
 
-    r = subprocess.run([py, "-I", "-c", IMPORTS], capture_output=True, text=True)
+    r = subprocess.run([py, "-I", "-c", IMPORTS], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, f"imports failed:\n{r.stderr}"
     step("engine and native dependencies import")
     with tempfile.TemporaryDirectory(prefix="limbex-smoke-") as app_dir:
         p = subprocess.Popen([py, "-I", "-m", "limbex.backend", "--app-dir", app_dir], stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE, text=True, encoding="utf-8", env=dict(os.environ, LIMBEX_DEBUG="1"))
         n = [0]
+        lines = queue.Queue()
+        threading.Thread(target=lambda: [lines.put(l) for l in p.stdout] + [lines.put(None)], daemon=True).start()
 
         def call(method, **params):
             n[0] += 1
@@ -56,15 +62,19 @@ def main(py, need_vgm):
 
         def until(pred, what, timeout=60):
             end = time.time() + timeout
-            for line in p.stdout:  # shortcut: no read timeout on a blocked readline; CI's job timeout covers a hang
+            while True:
+                try:
+                    line = lines.get(timeout=max(0.01, end - time.time()))
+                except queue.Empty:
+                    raise AssertionError(f"timed out waiting for {what} ({timeout} s)") from None
+                if line is None:
+                    raise AssertionError(f"backend exited while waiting for {what} (code {p.wait()})")
                 m = json.loads(line)
                 if pred(m):
                     return m
-                assert time.time() < end, f"timed out waiting for {what}"
-            raise AssertionError(f"backend exited while waiting for {what} (code {p.wait()})")
 
         try:
-            hello = until(lambda m: m.get("event") == "hello", "hello", 20)
+            hello = until(lambda m: m.get("event") == "hello", "hello", HELLO_S)
             assert hello["protocol"] == 1, hello
             step(f"hello, protocol 1, engine {hello['engine']}")
             i = call("deps.status")

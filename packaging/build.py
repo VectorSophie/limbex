@@ -122,10 +122,64 @@ def vgmstream(pins, target, dst):
             f.chmod(0o755)
 
 
-def build(target, exe, build_dir, out, dry):
+# Windows system DLLs a package may import without shipping them (api-ms-win-*/ext-ms-* are API sets)
+OS_DLLS = set("""kernel32 user32 gdi32 advapi32 shell32 ole32 oleaut32 ws2_32 winmm comdlg32 shlwapi version bcrypt
+crypt32 secur32 rpcrt4 ntdll opengl32 imm32 setupapi cfgmgr32 dwmapi uxtheme comctl32 iphlpapi psapi dbghelp ucrtbase
+winhttp wintrust normaliz mswsock dnsapi userenv netapi32 powrprof hid propsys shcore mpr wldap32 avrt msacm32 msvcrt
+ksuser mfplat mf mfreadwrite mfuuid d3d11 dxgi d3d9 dsound xinput1_4 cabinet msi""".split())
+VCRT = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "concrt140.dll")
+
+
+def pe_imports(path):
+    """DLL names a PE file (.exe/.dll/.pyd) imports at load time, lowercased. Delay-loaded DLLs aren't included."""
+    import struct
+    b = Path(path).read_bytes()
+    pe = struct.unpack_from("<I", b, 0x3C)[0]
+    nsect, optsize = struct.unpack_from("<H", b, pe + 6)[0], struct.unpack_from("<H", b, pe + 20)[0]
+    opt = pe + 24
+    dirs = opt + (112 if struct.unpack_from("<H", b, opt)[0] == 0x20B else 96)
+    rva = struct.unpack_from("<I", b, dirs + 8)[0]
+    sects = [struct.unpack_from("<IIII", b, opt + optsize + 40 * i + 8) for i in range(nsect)]
+
+    def off(r):
+        for vsize, va, rawsize, raw in sects:
+            if va <= r < va + max(vsize, rawsize):
+                return r - va + raw
+        raise ValueError(f"{path}: RVA {r:#x} outside every section")
+    out, d = [], off(rva) if rva else None
+    while d is not None:
+        name_rva = struct.unpack_from("<I", b, d + 12)[0]
+        if not name_rva:
+            break
+        n = off(name_rva)
+        out.append(b[n:b.index(b"\0", n)].decode("ascii").lower())
+        d += 20
+    return out
+
+
+def unresolved_dlls(root):
+    """{binary: [DLLs it imports that are neither beside it, in runtime/, nor Windows system DLLs]}."""
+    root = Path(root)
+    runtime = {f.name.lower() for f in (root / "runtime").glob("*") if f.is_file()}
+    bad = {}
+    for f in sorted(root.rglob("*")):
+        if f.suffix.lower() not in (".exe", ".dll", ".pyd") or not f.is_file():
+            continue
+        here = {g.name.lower() for g in f.parent.iterdir()}
+        miss = [d for d in pe_imports(f) if d not in here | runtime and d[:-4] not in OS_DLLS
+                and not d.startswith(("api-ms-win-", "ext-ms-"))]
+        if miss:
+            bad[f.relative_to(root).as_posix()] = miss
+    return bad
+
+
+def build(target, exe, build_dir, out, dry, vcredist=None, packaging_test=False):
     pins = json.loads(PINS.read_text(encoding="utf-8"))
     version = next(l.split('"')[1] for l in (ROOT / "pyproject.toml").read_text().splitlines() if l.startswith("version"))
-    name = f"limbex-{version}-{target}"
+    name = f"limbex-{version}-{target}" + ("-packaging-test" if packaging_test else "")
+    if target == "win64" and not vcredist and not packaging_test and not dry:
+        sys.exit("win64 needs the Microsoft Visual C++ runtime DLLs: --vcredist <dir with msvcp140.dll> "
+                 "(e.g. $env:VCToolsRedistDir\\x64\\Microsoft.VC143.CRT), or --packaging-test for a non-release ZIP")
     plan = [("limbex" + (".exe" if target == "win64" else ""), f"frontend {exe}"),
             ("assets/fallback/", "OFL Pretendard (from the frontend build)"),
             ("runtime/", f"CPython {pins['python'][target]['version']} ({pins['python'][target]['url'].rsplit('/', 1)[-1]})"),
@@ -145,6 +199,12 @@ def build(target, exe, build_dir, out, dry):
     if fb.is_dir():
         shutil.copytree(fb, stage / "assets")
     site = python_runtime(pins, target, stage / "runtime")
+    if vcredist:  # app-local VC++ runtime (Microsoft redistributable): UnityPyBoost, astc_encoder and the converter need it
+        got = [n for n in VCRT if (Path(vcredist) / n).is_file()]
+        if "msvcp140.dll" not in got:
+            sys.exit(f"no msvcp140.dll in {vcredist}")
+        for n in got:
+            shutil.copy2(Path(vcredist) / n, stage / "runtime" / n)
     install_wheels(pins, target, site)
     shutil.copytree(ROOT / "limbex", stage / "app" / "limbex", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     vgmstream(pins, target, stage / "tools" / "vgmstream")
@@ -157,6 +217,9 @@ def build(target, exe, build_dir, out, dry):
         shutil.copy2(src, lic / dst)
     shutil.copy2(HERE / "THIRD_PARTY_NOTICES.md", stage)
     shutil.copy2(HERE / "README.txt", stage)
+    if target == "win64" and not packaging_test and (miss := unresolved_dlls(stage)):
+        shutil.rmtree(stage)
+        sys.exit("DLLs the package needs but doesn't ship:\n  " + "\n  ".join(f"{k}: {', '.join(v)}" for k, v in miss.items()))
     bad = forbidden(stage)
     if bad:
         shutil.rmtree(stage)
@@ -179,12 +242,14 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "dist"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--lock", action="store_true")
+    ap.add_argument("--vcredist", help="win64: folder with Microsoft's VC++ runtime DLLs to ship app-locally")
+    ap.add_argument("--packaging-test", action="store_true", help="win64 without --vcredist: a non-release ZIP")
     a = ap.parse_args()
     if a.lock:
         return lock()
     if not a.target or not a.exe:
         ap.error("--target and --exe are required")
-    build(a.target, a.exe, a.build_dir, a.out, a.dry_run)
+    build(a.target, a.exe, a.build_dir, a.out, a.dry_run, a.vcredist, a.packaging_test)
 
 
 if __name__ == "__main__":

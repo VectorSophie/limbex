@@ -83,7 +83,10 @@ def _run(conv, src, dst, *extra):
     if os.path.exists(dst):
         os.remove(dst)
     try:  # the backend's stdin is its request pipe: never hand it to a child
-        r = subprocess.run([*conv, str(src), str(dst), *extra], capture_output=True, stdin=subprocess.DEVNULL, timeout=600)
+        # runtime/ first on PATH: the Windows converter needs the VC++ runtime DLLs shipped there
+        env = dict(os.environ, PATH=os.pathsep.join([os.path.dirname(sys.executable), os.environ.get("PATH", "")]))
+        r = subprocess.run([*conv, str(src), str(dst), *extra], capture_output=True, stdin=subprocess.DEVNULL,
+                           timeout=600, env=env)
     except subprocess.TimeoutExpired:
         return False
     return r.returncode == 0 and os.path.exists(dst) and os.path.getsize(dst) > 0

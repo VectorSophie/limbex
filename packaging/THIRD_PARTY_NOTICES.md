@@ -8,6 +8,7 @@ computer. Limbus Company and its art, fonts, audio and text belong to Project Mo
 | raylib 5.5 | zlib | `limbex(.exe)` | https://github.com/raysan5/raylib — `licenses/raylib-LICENSE.txt` |
 | cJSON 1.7.18 | MIT | `limbex(.exe)` | https://github.com/DaveGamble/cJSON — `licenses/cJSON-LICENSE.txt` |
 | Pretendard 1.3.9 (fallback font until your game's fonts are read) | SIL OFL 1.1 | `assets/fallback/` | https://github.com/orioncactus/pretendard — `assets/fallback/Pretendard-LICENSE.txt` |
+| Microsoft Visual C++ runtime (msvcp140, vcruntime140*, Windows only) | Microsoft Visual C++ Redistributable licence (app-local redistribution of the listed DLLs) | `runtime\` | Copied from Visual Studio's redistributable folder at build time; signature checked |
 | CPython 3.12 | PSF License | `runtime/` | https://www.python.org — `runtime/LICENSE.txt` (Windows) / `runtime/lib/python3.12/LICENSE.txt` (Linux) |
 | python-build-standalone (Linux runtime build) | MIT / component licences | `runtime/` | https://github.com/astral-sh/python-build-standalone |
 | UnityPy | MIT | `runtime/…/site-packages/UnityPy` | https://github.com/K0lb3/UnityPy — licence in its `.dist-info` |

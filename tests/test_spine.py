@@ -52,3 +52,17 @@ def test_convert_tree_handles_non_ascii_folders(tmp_path):
     (sp / "x.json").write_text(json.dumps(NODEFAULT), encoding="utf-8")
     ok, fixed, bad = spine.convert_tree(spine.find_converter(), str(tmp_path))
     assert (ok, bad) == (1, 0) and (sp / "x.skel").stat().st_size > 0
+
+
+def test_converter_runs_with_the_runtime_on_path_and_no_stdin(tmp_path, monkeypatch):
+    import subprocess
+    seen = {}
+
+    def run(argv, **kw):
+        seen.update(kw)
+        open(argv[2], "wb").write(b"x")
+        return subprocess.CompletedProcess(argv, 0)
+    monkeypatch.setattr(spine.subprocess, "run", run)
+    assert spine._run(["conv"], tmp_path / "a.json", tmp_path / "a.skel")
+    assert seen["stdin"] is subprocess.DEVNULL and seen["timeout"]
+    assert seen["env"]["PATH"].split(os.pathsep)[0] == os.path.dirname(spine.sys.executable)

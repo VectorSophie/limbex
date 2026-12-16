@@ -78,3 +78,62 @@ def test_smoke_script_passes_on_this_python(tmp_path):
                        capture_output=True, text=True, timeout=120, cwd=tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "smoke ok" in r.stdout and "worker gone after stdin EOF" in r.stdout
+
+
+def _pe(imports, machine=0x8664):
+    """Minimal PE32+ with one section holding an import table naming `imports`."""
+    import struct
+    sect_rva, sect_off = 0x1000, 0x400
+    names, descs = b"", []
+    base = 20 * (len(imports) + 1)
+    for n in imports:
+        descs.append(struct.pack("<IIIII", 0, 0, 0, sect_rva + base + len(names), 0))
+        names += n.encode() + b"\0"
+    body = b"".join(descs) + b"\0" * 20 + names
+    opt = bytearray(240)
+    struct.pack_into("<H", opt, 0, 0x20B)
+    struct.pack_into("<I", opt, 108, 16)                      # NumberOfRvaAndSizes
+    struct.pack_into("<II", opt, 112 + 8, sect_rva, len(body))  # data directory 1: imports
+    coff = struct.pack("<HHIIIHH", machine, 1, 0, 0, 0, len(opt), 0x22)
+    sect = struct.pack("<8sIIIIIIHHI", b".idata", len(body), sect_rva, len(body), sect_off, 0, 0, 0, 0, 0)
+    head = bytearray(b"MZ" + b"\0" * 0x3A + struct.pack("<I", 0x40)) + b"PE\0\0" + coff + bytes(opt) + sect
+    return bytes(head.ljust(sect_off, b"\0")) + body
+
+
+def test_pe_imports_reads_the_import_table(tmp_path):
+    from build import pe_imports
+    f = tmp_path / "x.pyd"; f.write_bytes(_pe(["python312.dll", "MSVCP140.dll", "KERNEL32.dll"]))
+    assert pe_imports(f) == ["python312.dll", "msvcp140.dll", "kernel32.dll"]
+
+
+def test_unresolved_dlls_are_found(tmp_path):
+    from build import unresolved_dlls
+    (tmp_path / "runtime").mkdir(); (tmp_path / "runtime" / "python312.dll").write_bytes(_pe(["kernel32.dll"]))
+    (tmp_path / "runtime" / "a.pyd").write_bytes(_pe(["python312.dll", "msvcp140.dll", "api-ms-win-crt-heap-l1-1-0.dll"]))
+    (tmp_path / "tools").mkdir(); (tmp_path / "tools" / "v.exe").write_bytes(_pe(["avcodec-61.dll"]))
+    (tmp_path / "tools" / "avcodec-61.dll").write_bytes(_pe(["user32.dll"]))
+    assert unresolved_dlls(tmp_path) == {"runtime/a.pyd": ["msvcp140.dll"]}
+
+
+def test_win64_build_needs_the_msvc_runtime(tmp_path):
+    exe = tmp_path / "limbex.exe"; exe.write_bytes(b"x")
+    r = subprocess.run([sys.executable, str(ROOT / "packaging" / "build.py"), "--target", "win64", "--exe", str(exe),
+                        "--out", str(tmp_path / "out")], capture_output=True, text=True)
+    assert r.returncode != 0 and "--vcredist" in r.stderr
+
+
+def test_smoke_times_out_on_a_silent_backend(tmp_path, monkeypatch):
+    import time
+    import smoke
+    fake = tmp_path / "py"
+    fake.write_text(f"#!{sys.executable}\nimport sys, time\nif '-m' in sys.argv: time.sleep(60)\n")
+    fake.chmod(0o755)
+    monkeypatch.setattr(smoke, "HELLO_S", 1)
+    t = time.time()
+    try:
+        smoke.main(str(fake), False)
+    except AssertionError as e:
+        assert "hello" in str(e)
+    else:
+        raise AssertionError("smoke passed against a backend that never answered")
+    assert time.time() - t < 15

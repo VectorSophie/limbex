@@ -214,7 +214,8 @@ def env_set(s, game_dir=None, cache_dir=None):
 
 def _workers(s):
     w = s.config.get("workers")
-    return int(w) if str(w).isdigit() else max(1, (os.cpu_count() or 2) - 1)
+    n = int(w) if str(w).isdigit() else max(1, (os.cpu_count() or 2) - 1)
+    return min(n, 61) if sys.platform == "win32" else n  # Windows ProcessPoolExecutor refuses more than 61
 
 
 def _rescan(job, s):

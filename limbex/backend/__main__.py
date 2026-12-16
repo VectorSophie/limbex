@@ -1,12 +1,19 @@
 import argparse
 import logging
+import os
 import sys
 
 from .lifetime import die_with_parent
 from .server import Server
 
 
+def harden_env():
+    # Windows: shutil.which / bare names otherwise look in the current folder first (a planted vgmstream-cli.exe)
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+
+
 def main():
+    harden_env()
     import multiprocessing
     multiprocessing.set_start_method("spawn", force=True)
     ap = argparse.ArgumentParser(prog="python -m limbex.backend")
@@ -21,7 +28,7 @@ def main():
                         level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # protocol is UTF-8 regardless of the Windows code page
     stdin = open(sys.stdin.fileno(), "r", encoding="utf-8", errors="replace", closefd=False)
-    stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", closefd=False)
+    stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", newline="\n", closefd=False)
     sys.stdout = sys.stderr  # stray prints must never corrupt the protocol
     Server(stdout, app_dir, base).run(stdin)
 
