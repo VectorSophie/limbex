@@ -1,6 +1,8 @@
 import json
 import re
 import subprocess
+
+import pytest
 import sys
 from pathlib import Path
 
@@ -137,3 +139,44 @@ def test_smoke_times_out_on_a_silent_backend(tmp_path, monkeypatch):
     else:
         raise AssertionError("smoke passed against a backend that never answered")
     assert time.time() - t < 15
+
+
+def test_fmod_standin_is_a_proper_module_and_says_what_it_is():
+    code = ("import sys, importlib.util; sys.modules['fmod_toolkit'] = None; del sys.modules['fmod_toolkit']\n"
+            "import builtins; real = importlib.util.find_spec\n"
+            "importlib.util.find_spec = lambda n, *a: None if n == 'fmod_toolkit' else real(n, *a)\n"
+            "import limbex; importlib.util.find_spec = real\n"
+            "from limbex import voice\n"
+            "assert importlib.util.find_spec('fmod_toolkit') is not None  # no ValueError from a spec-less stand-in\n"
+            "assert not voice.fmod_available()\n")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_voice_without_a_decoder_fails_clearly_and_caches_nothing(tmp_path, monkeypatch):
+    from limbex import deps, voice
+    (tmp_path / "banks").mkdir(); (tmp_path / "banks" / "a.bank").write_bytes(b"x")
+    monkeypatch.setattr(deps, "vgmstream", lambda: None)
+    monkeypatch.setattr(voice, "fmod_available", lambda: False)
+    with pytest.raises(RuntimeError, match="vgmstream"):
+        voice.clip_index([tmp_path / "banks"], tmp_path / "out", 1)
+    assert not (tmp_path / "out" / ".index" / "clips.json").exists()
+
+
+def test_unreadable_banks_are_reported_and_not_cached(tmp_path, monkeypatch):
+    from limbex import deps, voice
+    (tmp_path / "banks").mkdir()
+    for n in ("a", "b"):
+        (tmp_path / "banks" / f"{n}.bank").write_bytes(b"x")
+    monkeypatch.setattr(deps, "vgmstream", lambda: "/bin/true")
+
+    def list_bank(b):
+        if b.endswith("b.bank"):
+            raise OSError("truncated")
+        return ["hello"]
+    monkeypatch.setattr(voice, "list_bank", list_bank)
+    logs = []
+    idx = voice.clip_index([tmp_path / "banks"], tmp_path / "out", 0, log=logs.append)
+    assert idx[str(tmp_path / "banks" / "a.bank")] == ["hello"]
+    assert any("b.bank" in l and "truncated" in l for l in logs)
+    assert not (tmp_path / "out" / ".index" / "clips.json").exists()  # a later run retries the bad bank

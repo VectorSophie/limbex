@@ -54,22 +54,34 @@ def _name(sub):
     return n.decode(errors="replace") if isinstance(n, bytes) else str(n)
 
 
+def fmod_available():
+    """The real fmod_toolkit (the optional fmod extra), not limbex's stand-in."""
+    import importlib.util
+    import sys
+    m = sys.modules.get("fmod_toolkit")
+    return not getattr(m, "LIMBEX_STANDIN", False) and importlib.util.find_spec("fmod_toolkit") is not None
+
+
 def _list(bank):
+    """-> (bank, names, error or None)."""
     try:
         if deps.vgmstream():
-            return bank, list_bank(bank)
+            return bank, list_bank(bank), None
         s = _open(bank)
         if s is None:
-            return bank, []
+            return bank, [], None  # no FSB5 sound data: a bank of events only
         names = [_name(s.get_subsound(k)) for k in range(s.num_subsounds)]
         s.release()
-        return bank, names
-    except Exception:
-        return bank, []
+        return bank, names, None
+    except Exception as e:
+        return bank, [], f"{type(e).__name__}: {e}"
 
 
 def clip_index(bank_dirs, out_dir, procs, log=print):
-    """{bank path: [clip names]}, cached in <out>/.index/clips.json."""
+    """{bank path: [clip names]}, cached in <out>/.index/clips.json once every bank was read."""
+    if not deps.vgmstream() and not fmod_available():
+        raise RuntimeError("Voice lines need vgmstream to decode the game's sound banks, and it wasn't found. "
+                           "Reinstall limbex, or set its path in Settings.")
     banks = sorted(str(p) for d in bank_dirs for p in Path(d).glob("*.bank"))
     sig = f"{'vgmstream' if deps.vgmstream() else 'fmod'}:{len(banks)}:{sum(os.path.getsize(b) for b in banks)}"
     f = Path(out_dir) / ".index" / "clips.json"
@@ -78,10 +90,18 @@ def clip_index(bank_dirs, out_dir, procs, log=print):
         if d.get("sig") == sig:
             return d["banks"]
     log(f"Listing voice clips in {len(banks)} sound banks...")
-    with Pool(procs) as p:
-        idx = dict(p.imap_unordered(_list, banks, chunksize=8))
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"sig": sig, "banks": idx}))
+    if procs:
+        with Pool(procs) as p:
+            res = list(p.imap_unordered(_list, banks, chunksize=8))
+    else:
+        res = [_list(b) for b in banks]
+    bad = [(b, err) for b, _, err in res if err]
+    for b, err in bad:
+        log(f"Couldn't read {os.path.basename(b)}: {err}")
+    idx = {b: names for b, names, _ in res}
+    if not bad:  # an index with holes isn't cached: the next run retries
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"sig": sig, "banks": idx}))
     return idx
 
 

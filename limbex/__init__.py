@@ -5,6 +5,7 @@ __version__ = "0.2.0"
 def _fmod_stub():
     """UnityPy.export imports fmod_toolkit eagerly (for AudioClip); packages never ship FMOD, and limbex decodes audio
     with vgmstream. Without the optional fmod extra, a stand-in keeps textures/sprites importable."""
+    import importlib.machinery
     import importlib.util
     import sys
     import types
@@ -13,7 +14,10 @@ def _fmod_stub():
 
     def raw_to_wav(*_a, **_k):
         raise RuntimeError("FMOD isn't included in limbex; audio is decoded with vgmstream")
-    sys.modules["fmod_toolkit"] = types.SimpleNamespace(__name__="fmod_toolkit", raw_to_wav=raw_to_wav)
+    m = types.ModuleType("fmod_toolkit")
+    m.__spec__ = importlib.machinery.ModuleSpec("fmod_toolkit", None)
+    m.raw_to_wav, m.LIMBEX_STANDIN = raw_to_wav, True  # voice.fmod_available() tells it from the real one
+    sys.modules["fmod_toolkit"] = m
 
 
 _fmod_stub()
