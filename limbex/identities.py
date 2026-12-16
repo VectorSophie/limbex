@@ -116,16 +116,20 @@ def _clip_use(reached):
 def classify(sheet_name, clip_names, own_sheet, chars, me):
     """-> (role, character): "owns" her art, "partner" another character drawn with her (named by its sheet, or by
     every clip it appears in: Hanafuda's Meursault), "shared" a common sheet she borrows from (Base_Common)."""
+    return explain(sheet_name, clip_names, own_sheet, chars, me)[:2]
+
+
+def explain(sheet_name, clip_names, own_sheet, chars, me):
+    """classify, plus (evidence for a partner, ambiguous: some but not all of its clips name another character)."""
     if own_sheet:
-        return "owns", None
+        return "owns", None, {}, False
     who = chars.find(sheet_name, me) if sheet_name else None
-    if who is None and clip_names:
-        named = [chars.find(c, me) for c in clip_names]
-        if all(named) and len({n.get("en") for n in named}) == 1:
-            who = named[0]
     if who:
-        return "partner", who
-    return ("shared" if sheet_name else "owns"), None
+        return "partner", who, {"sheet": sheet_name}, False
+    named = [chars.find(c, me) for c in clip_names]
+    if named and all(named) and len({n.get("en") for n in named}) == 1:
+        return "partner", named[0], {"clips": sorted(clip_names)[:3]}, False
+    return ("shared" if sheet_name else "owns"), None, {}, any(named)
 
 
 def _sheet(o):
@@ -186,7 +190,7 @@ def export_one(job, out, want=None, records=None):
         except Exception as e:  # recorded, not fatal: one bad asset mustn't lose the rest of the identity
             n["failed"] += 1
             failures.append({"path_id": o.path_id, "name": o.peek_name(), "type": o.type.name, "error": f"{type(e).__name__}: {e}"})
-    failures = []
+    failures, excluded = [], []  # excluded: unrelated art in her bundle, for the audit
     env = unity.load(job["bundle"])
     objs = {o.path_id: o for o in env.objects}
     root = next((o for o in objs.values() if o.type.name == "GameObject" and o.peek_name() == job["root"]), None)
@@ -215,10 +219,12 @@ def export_one(job, out, want=None, records=None):
         st, sn = _sheet(o)
         own_sheet = st is not None and _key(st) in own
         if k in use or k in reached:
-            role, who = classify(sn, use[k][1] if k in use else (), own_sheet, chars, me)
+            role, who, why, unsure = explain(sn, use[k][1] if k in use else (), own_sheet, chars, me)
+            if unsure:
+                n["ambiguous"] += 1
             if role == "partner":
                 partners[who.get("en")] = who
-                return "partners/" + re.sub(r'[\\/:*?"<>|.]', "_", who.get("en") or "other"), "partner", who
+                return "partners/" + re.sub(r'[\\/:*?"<>|.]', "_", who.get("en") or "other"), "partner", dict(who, evidence=why)
             return "poses", "shared" if k in theirs else role, None
         if own_sheet:
             return "poses", "owns", None
@@ -238,6 +244,8 @@ def export_one(job, out, want=None, records=None):
             where = sprite(o, k)
             if where is not None:
                 try_save(o, *where)
+            elif len(excluded) < 500:
+                excluded.append({"name": o.peek_name(), "sheet": sheet.get(p, (None, None))[1]})
             continue
         if mine is not None and p not in mine:
             continue
@@ -265,6 +273,8 @@ def export_one(job, out, want=None, records=None):
                 try_save(o, "skill_icons")
     if partners:
         n["partner_names"] = sorted(partners)
+    if excluded:
+        n["excluded"] = excluded
     return job["folder"], dict(n, failures=failures) if failures else dict(n)
 
 

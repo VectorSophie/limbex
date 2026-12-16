@@ -81,8 +81,8 @@ def plan(db, e, options):
     jobs = identities.plan(_rows(db, e), _sinner(e), only_ids={e.key})
     chars = _characters(db.meta("game")) if db.meta("game") else {}
     for j in jobs:  # identities sharing a bundle (Ishmael's 10801-10804) each take only what their own model reaches
-        j["others"] = sorted({os.path.basename(r[4])[:-len(".prefab")] for r in db.select(type="GameObject", bundle=j["bundle"])
-                              if (m := APPEAR.search(r[4])) and m[1] != j["id"]})
+        j["others"] = sorted({os.path.basename(r[4])[:-len(".prefab")] for r in db.select(bundle=j["bundle"])  # by bundle: its index is far narrower than type's
+                              if r[2] == "GameObject" and (m := APPEAR.search(r[4])) and m[1] != j["id"]})
         j["shared"] = bool(j["others"])
         j["characters"] = chars
         j["me"] = [_sinner(e).name, *_sinner(e).spellings, j["folder"].split("_", 1)[-1]]

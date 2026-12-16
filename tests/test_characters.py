@@ -44,3 +44,12 @@ def test_classify_sprites_into_owner_partner_shared():
     assert classify("Base_Common", {"Heathclif_S1"}, False, c, ["Heathcliff"]) == ("shared", None)
     assert classify(None, {"Heathclif_S1"}, False, c, ["Heathcliff"]) == ("owns", None)
     assert classify(None, (), False, c, me) == ("owns", None)
+
+
+def test_explain_gives_the_evidence_and_flags_mixed_clips():
+    from limbex.identities import explain
+    c, me = characters.Characters(NAMES), ["Ishmael"]
+    assert explain("CromerS5_SDAtlas", {"nail_attack"}, False, c, me) == ("partner", NAMES["크로머언니"], {"sheet": "CromerS5_SDAtlas"}, False)
+    r = explain(None, {"Meursault_Cassetti_S1", "Ishmael_S1"}, False, c, me)
+    assert r[0] == "owns" and r[3] is True  # some clips name another character: worth a look
+    assert explain(None, {"Meursault_Cassetti_S1"}, False, c, me)[2] == {"clips": ["Meursault_Cassetti_S1"]}
