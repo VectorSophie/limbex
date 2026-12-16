@@ -1,0 +1,54 @@
+import json
+import os
+import shutil
+
+import pytest
+
+from limbex import spine
+
+NODEFAULT = {"skeleton": {"spine": "4.0.64"}, "bones": [{"name": "root"}], "slots": [{"name": "s", "bone": "root"}],
+             "skins": [{"name": "normal", "attachments": {"s": {"m": {"type": "mesh", "uvs": [0, 0, 1, 0, 1, 1], "triangles": [0, 1, 2],
+                                                                      "vertices": [0, 0, 1, 0, 1, 1], "hull": 3}}}},
+                       {"name": "destroy", "attachments": {"s": {"l": {"type": "linkedmesh", "skin": "normal", "parent": "m"}}}}],
+             "animations": {}}
+
+
+def test_missing_default_skin_becomes_a_non_empty_first_skin():
+    # spine-cpp 4.2 drops an EMPTY default skin while the converter counts it: every later skin index shifts by one
+    d = spine.prepare(json.loads(json.dumps(NODEFAULT)))
+    assert d["skins"][0]["name"] == "default" and d["skins"][0]["attachments"]
+    (att,) = [a for s in d["skins"][0]["attachments"].values() for a in s.values()]
+    assert att["type"] == "point"
+    assert [s["name"] for s in d["skins"][1:]] == ["normal", "destroy"]
+
+
+def test_default_skin_not_first_is_moved_first():
+    d = json.loads(json.dumps(NODEFAULT))
+    d["skins"].append({"name": "default", "attachments": {"s": {"r": {}}}})
+    assert [s["name"] for s in spine.prepare(d)["skins"]] == ["default", "normal", "destroy"]
+
+
+def test_skins_as_dict_or_missing():
+    assert spine.prepare({"skins": {"default": {"s": {"r": {}}}}})["skins"] == [{"name": "default", "attachments": {"s": {"r": {}}}}]
+    assert spine.prepare({"slots": [{"name": "s", "bone": "root"}]})["skins"][0]["name"] == "default"
+
+
+def test_negative_scale_mix_of_absolute_transform_constraints_is_clamped():
+    # 4.0 ignores negative scale mixes on world (non-local, non-relative) constraints; 4.2 applies them
+    d = {"transform": [{"name": "w", "mixScaleX": -0.5}, {"name": "l", "local": True, "mixScaleX": -0.5}],
+         "animations": {"a": {"transform": {"w": [{"time": 0, "mixScaleX": -1, "mixScaleY": 0.5}, {"time": 1}],
+                                            "l": [{"time": 0, "mixScaleX": -1}]}}}}
+    d = spine.prepare(d)
+    assert d["transform"][0]["mixScaleX"] == 0 and d["transform"][0]["mixScaleY"] == 0  # Y defaults to X before clamping
+    assert d["transform"][1]["mixScaleX"] == -0.5
+    k = d["animations"]["a"]["transform"]["w"]
+    assert (k[0]["mixScaleX"], k[0]["mixScaleY"]) == (0, 0.5)
+    assert d["animations"]["a"]["transform"]["l"][0]["mixScaleX"] == -1
+
+
+@pytest.mark.skipif(not spine.find_converter(), reason="needs the converter")
+def test_convert_tree_handles_non_ascii_folders(tmp_path):
+    sp = tmp_path / "한글 경로" / "spine"; sp.mkdir(parents=True)
+    (sp / "x.json").write_text(json.dumps(NODEFAULT), encoding="utf-8")
+    ok, fixed, bad = spine.convert_tree(spine.find_converter(), str(tmp_path))
+    assert (ok, bad) == (1, 0) and (sp / "x.skel").stat().st_size > 0

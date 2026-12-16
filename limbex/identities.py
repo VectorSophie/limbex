@@ -2,11 +2,12 @@
 Some identities share one game bundle (Ishmael's 10801-10804); there each gets only what its own model points at."""
 import collections
 import glob
+import json
 import os
 import re
 import shutil
 
-from . import unity
+from . import rigs, unity
 
 POSE = re.compile(r"(?i)(skill|idle|move|dead|dmg|gud|guard|miss|evade)")
 TYPES = {"Sprite": "poses", "TextAsset": "spine", "Texture2D": "spine", "AnimationClip": "clips"}
@@ -154,13 +155,13 @@ def export_unit(job, out, want=None, png="fast"):
 
 def export_one(job, out, want=None, records=None):
     d, n = os.path.join(out, job["folder"]), collections.Counter()
-    saved = set()
+    saved, paths = set(), {}
 
     def save(o, sub):
         if want is not None and GROUP.get(sub, sub) not in want or _key(o) in saved:
             return
         saved.add(_key(o))
-        f = unity.save(o, os.path.join(d, sub, unity.safe_name(o)))
+        f = paths[_key(o)] = unity.save(o, os.path.join(d, sub, unity.safe_name(o)))
         n[sub] += 1
         if records is not None:
             records.append({"path": f, "bundle": o.assets_file.parent.path if hasattr(getattr(o.assets_file, "parent", None), "path") else job["bundle"],
@@ -216,6 +217,9 @@ def export_one(job, out, want=None, records=None):
                     save(o, sub)
                 except Exception:
                     n["failed"] += 1
+    if want is None or "spine" in want:
+        for r in rigs.find(objs.values(), paths, _target, _key):
+            write_rig(r, records, job["bundle"]); n["rigs"] += 1
     by_bundle = collections.defaultdict(set)
     for b, pid in job["icons"]:
         by_bundle[b].add(pid)
@@ -226,6 +230,128 @@ def export_one(job, out, want=None, records=None):
     return job["folder"], dict(n)
 
 
+PAGE = re.compile(r"^([^:\n]+?)\.png[ \t]*$", re.M)  # atlas page lines; names may contain spaces
+
+
+def relocate(records, src, dst):
+    """Move a file and keep the records pointing at it."""
+    os.replace(src, dst)
+    for r in records or ():
+        if os.path.normpath(r["path"]) == os.path.normpath(src):
+            r["path"] = dst
+
+
+def casefold_unique(base, records=None):
+    """Names that differ only in case (10808 has Ahab_ism.* and ahab_ism.*) overwrite each other on Windows, macOS
+    and in ZIPs opened there. Rename the later one with its siblings (.json/.atlas/.skel/.rig.json) or, for an atlas
+    page, rewrite the atlas that names it."""
+    for here, _, files in os.walk(base):
+        while True:
+            seen, loser = {}, None
+            for f in sorted(os.listdir(here)):
+                if f.casefold() in seen:
+                    loser = f; break
+                seen[f.casefold()] = f
+            if loser is None:
+                break
+            taken = {f.casefold() for f in os.listdir(here)}
+            if loser.lower().endswith(".png"):
+                stem, k = loser[:-4], 2
+                while f"{stem}-{k}.png".casefold() in taken:
+                    k += 1
+                new = f"{stem}-{k}.png"
+                for a in glob.glob(os.path.join(glob.escape(here), "*.atlas")):
+                    t = open(a, encoding="utf-8", errors="surrogateescape").read()
+                    t2 = re.sub(rf"(?m)^{re.escape(loser)}([ \t]*)$", lambda m: new + m.group(1), t)
+                    if t2 != t:
+                        open(a, "w", encoding="utf-8", errors="surrogateescape").write(t2)
+                relocate(records, os.path.join(here, loser), os.path.join(here, new))
+                continue
+            stem = loser.split(".", 1)[0]
+            k = 2
+            while any(f"{stem}-{k}{e}".casefold() in taken for e in (".json", ".atlas", ".skel", ".rig.json")):
+                k += 1
+            for f in os.listdir(here):
+                if f.split(".", 1)[0] == stem and not f.lower().endswith(".png"):
+                    relocate(records, os.path.join(here, f), os.path.join(here, f"{stem}-{k}" + f[len(stem):]))
+            for rj in glob.glob(os.path.join(glob.escape(here), "*.rig.json")):  # rig descriptions name layer files
+                t = open(rj, encoding="utf-8").read()
+                t2 = re.sub(rf'"{re.escape(stem)}(\.(?:json|atlas))"', rf'"{stem}-{k}\1"', t)
+                if t2 != t:
+                    open(rj, "w", encoding="utf-8").write(t2)
+
+
+def combine_rigs(base, records=None):
+    """Every <name>.rig.json under base whose layers share one space -> <name>_combined.json/.atlas with its own
+    page names (linked to the layers' pages), so it stands alone. Otherwise the rig file says why not."""
+    add = records.append if records is not None else (lambda r: None)
+    for rj in glob.glob(os.path.join(glob.escape(base), "**", "*.rig.json"), recursive=True):
+        here, rig = os.path.dirname(rj), json.load(open(rj, encoding="utf-8"))
+        act = [l for l in rig["layers"] if l.get("active", True)]
+        why = None if rig.get("same_space") else "the game draws these layers placed separately (different offsets, scales or renderers)"
+        files = [os.path.join(here, f) for l in act for f in (l["skeleton"], *l["atlas"])]
+        if why is None and len(act) < 2:
+            why = "fewer than two active layers"
+        if why is None and not all(os.path.exists(f) for f in files):
+            why = "a layer's files weren't exported"
+        if why is None:
+            try:
+                layers = [rigs.Layer(os.path.basename(l["skeleton"])[:-5], json.load(open(os.path.join(here, l["skeleton"]), encoding="utf-8-sig")),
+                                     "\n\n".join(open(os.path.join(here, a), encoding="utf-8-sig").read() for a in l["atlas"])) for l in act]
+                starts = [l.get("animation") for l in act]
+                start = None
+                if len({x for x in starts if x}) > 1:  # each layer starts on its own animation: one that plays all of them
+                    start = "start"
+                    while any(start in L.data.get("animations", {}) for L in layers):
+                        start += "_"
+                    for L, a in zip(layers, starts):
+                        if a in (L.data.get("animations") or {}):
+                            L.data["animations"][start] = L.data["animations"][a]
+                d, atlas = rigs.combine(layers)
+                name = rig["name"] + "_combined"
+                pages = [m.group(1) for m in PAGE.finditer(atlas)]
+                if not all(os.path.exists(os.path.join(here, p + ".png")) for p in pages):
+                    raise rigs.Unsupported("an atlas page is missing")
+                for i, p in enumerate(pages):  # own page names: no clash with other skeletons' pages in this folder
+                    new = name + ("" if i == 0 else f"_{i + 1}")
+                    atlas = re.sub(rf"(?m)^{re.escape(p)}\.png([ \t]*)$", lambda m, n=new: n + ".png" + m.group(1), atlas)
+                    dst = os.path.join(here, new + ".png")
+                    if not os.path.exists(dst):
+                        _link(os.path.join(here, p + ".png"), dst)
+                    add({"path": dst, "bundle": "", "path_id": 0, "role": "references", "sources": [os.path.join(here, p + ".png")]})
+                for ext, text in ((".json", rigs.dumps(d)), (".atlas", atlas)):
+                    f = os.path.join(here, name + ext)
+                    with open(f, "w", encoding="utf-8") as fh:
+                        fh.write(text)
+                    add({"path": f, "bundle": "", "path_id": 0, "role": "derived", "sources": files})
+                rig["combined"] = {"skeleton": name + ".json", "atlas": name + ".atlas",
+                                   "animation": start or next((x for x in starts if x), None)}
+            except (rigs.Unsupported, KeyError, ValueError) as e:
+                why = f"can't be folded into one skeleton exactly: {e}"
+        if why:
+            rig["combined"], rig["why"] = None, why
+        with open(rj, "w", encoding="utf-8") as fh:
+            fh.write(rigs.dumps(rig))
+
+
+def write_rig(r, records=None, bundle=""):
+    """<name>.rig.json beside the layers' skeletons: what the game stacks, in draw order (finish() combines it)."""
+    here = os.path.dirname(r["layers"][0]["skeleton"])
+    rel = lambda f: os.path.relpath(f, here).replace(os.sep, "/")  # noqa: E731
+    name, k = r["name"], 1
+    while os.path.exists(os.path.join(here, name + ".rig.json")):
+        k += 1; name = f"{r['name']}_{k}"
+    doc = dict(r, name=name, layers=[dict(l, skeleton=rel(l["skeleton"]), atlas=[rel(a) for a in l["atlas"]]) for l in r["layers"]],
+               combined=None)
+    f = os.path.join(here, name + ".rig.json")
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(rigs.dumps(doc))
+    if records is not None:
+        records.append({"path": f, "bundle": bundle, "path_id": 0, "role": "derived",
+                        "sources": [l["skeleton"] for l in r["layers"]]})
+    return f
+
+
 def _link(src, dst):
     try:
         os.link(src, dst)
@@ -233,14 +359,15 @@ def _link(src, dst):
         shutil.copy2(src, dst)
 
 
-def atlas_pages(base, find_texture):
+def atlas_pages(base, find_texture, records=None):
     """Every .atlas under base needs its page PNGs beside it: fetch pages that live in other bundles, link ones
     exported elsewhere, and move non-page textures out of */spine/. Main process, after the exports.
-    find_texture(name) -> (bundle, path_id) | None."""
+    find_texture(name) -> (bundle, path_id) | None. records: list to add provenance records of new files to."""
+    add = records.append if records is not None else (lambda r: None)
     fixed = missing = 0
     for a in glob.glob(os.path.join(base, "**", "*.atlas"), recursive=True):
         here = os.path.dirname(a)
-        pages = re.findall(r"^(\S+)\.png\s*$", open(a, errors="replace").read(), re.M)
+        pages = PAGE.findall(open(a, encoding="utf-8", errors="replace").read())
         for pg in pages:
             dst = os.path.join(here, pg + ".png")
             if os.path.exists(dst):
@@ -249,17 +376,19 @@ def atlas_pages(base, find_texture):
                          if os.path.exists(f)), None)
             if near:
                 _link(near, dst); fixed += 1
+                add({"path": dst, "bundle": "", "path_id": 0, "role": "references", "sources": [os.path.normpath(near)]})
             elif find_texture(pg):
                 b, pid = find_texture(pg)
-                unity.save(next(o for o in unity.load(b).objects if o.path_id == pid), os.path.join(here, pg)); fixed += 1
+                dst = unity.save(next(o for o in unity.load(b).objects if o.path_id == pid), os.path.join(here, pg)); fixed += 1
+                add({"path": dst, "bundle": b, "path_id": pid, "role": "references"})
             else:
                 missing += 1
     for sp in glob.glob(os.path.join(base, "**", "spine"), recursive=True):  # spine/ = Spine data + its pages only
         pages = {p + ".png" for a in glob.glob(os.path.join(sp, "*.atlas"))
-                 for p in re.findall(r"^(\S+)\.png\s*$", open(a, errors="replace").read(), re.M)}
+                 for p in PAGE.findall(open(a, encoding="utf-8", errors="replace").read())}
         for f in glob.glob(os.path.join(sp, "*.png")):
             if os.path.basename(f) not in pages:
                 dst = os.path.join(os.path.dirname(sp), "other", "textures")
                 os.makedirs(dst, exist_ok=True)
-                os.replace(f, os.path.join(dst, os.path.basename(f)))
+                relocate(records, f, os.path.join(dst, os.path.basename(f)))
     return fixed, missing

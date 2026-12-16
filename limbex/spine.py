@@ -82,47 +82,81 @@ def get_converter(ask, log=print):
 def _run(conv, src, dst, *extra):
     if os.path.exists(dst):
         os.remove(dst)
-    subprocess.run([*conv, str(src), str(dst), *extra], capture_output=True)
-    return os.path.exists(dst) and os.path.getsize(dst) > 0
+    try:  # the backend's stdin is its request pipe: never hand it to a child
+        r = subprocess.run([*conv, str(src), str(dst), *extra], capture_output=True, stdin=subprocess.DEVNULL, timeout=600)
+    except subprocess.TimeoutExpired:
+        return False
+    return r.returncode == 0 and os.path.exists(dst) and os.path.getsize(dst) > 0
+
+
+def _skins(d):
+    s = d.get("skins") or []
+    return s if isinstance(s, list) else [{"name": k, "attachments": v} for k, v in s.items()]
 
 
 def shape(d):
     """What must survive the conversion: counts of bones/slots/constraints, non-empty skins, animation names."""
-    skins = d.get("skins") or []
-    skins = skins if isinstance(skins, list) else [{"name": k, "attachments": v} for k, v in skins.items()]
-    named = sorted((s["name"], len(s.get("attachments", {}))) for s in skins if s.get("attachments"))
+    named = sorted((s["name"], len(s.get("attachments", {}))) for s in _skins(d) if s.get("attachments"))
     return [len(d.get(k) or []) for k in ("bones", "slots", "ik", "transform", "path")], named, sorted(d.get("animations", {}))
 
 
+def prepare(d):
+    """Game JSON -> what the converter gets, so the 4.2 runtime poses it like the game's 4.0 runtime:
+    - the default skin first and never empty: spine-cpp 4.2 drops an empty default skin but the converter counts it
+      in linked-mesh/deform skin indices, which then point one skin too far (crash or missing meshes).
+    - world transform constraints: 4.0 ignores negative scale mixes, 4.2 applies them; clamp them to 0."""
+    skins = _skins(d)
+    default = [s for s in skins if s.get("name") == "default"]
+    rest = [s for s in skins if s.get("name") != "default"]
+    first = default[0] if default else {"name": "default", "attachments": {}}
+    if not first.get("attachments"):
+        slot = next(iter(d.get("slots") or []), None)
+        if slot:  # an inert point nothing names: keeps the skin, draws nothing
+            first["attachments"] = {slot["name"]: {"__limbex_keep_default": {"type": "point"}}}
+    d["skins"] = [first] + rest
+    world = {c["name"] for c in d.get("transform") or [] if not c.get("local") and not c.get("relative")}
+    keys = [c for c in d.get("transform") or [] if c["name"] in world]
+    for a in (d.get("animations") or {}).values():
+        keys += [k for n, ks in (a.get("transform") or {}).items() if n in world for k in ks]
+    for k in keys:
+        if "mixScaleX" in k:
+            k.setdefault("mixScaleY", k["mixScaleX"])
+        for m in ("mixScaleX", "mixScaleY"):
+            if k.get(m, 0) < 0:
+                k[m] = 0
+    return d
+
+
 def convert_tree(conv, root, version=VERSION):
-    """Every Spine skeleton .json under root -> .skel beside it. -> (ok, needed_default_skin, failed)."""
-    ok = fixed = bad = 0
+    """Every Spine skeleton .json under root -> .skel beside it, read back to check. -> (ok, prepared, failed).
+    The converter only sees ASCII temp names (it takes narrow paths: non-ASCII folders fail on Windows)."""
+    ok = changed = bad = 0
     with tempfile.TemporaryDirectory() as tmp:
-        back = os.path.join(tmp, "back.json")
+        src, out, back = (os.path.join(tmp, n) for n in ("in.json", "out.skel", "back.json"))
         for dp, _, fs in os.walk(root):
+            if os.path.basename(dp) != "spine":
+                continue
             for f in fs:
-                src = os.path.join(dp, f)
-                if not f.endswith(".json") or os.path.basename(dp) != "spine":
+                if not f.endswith(".json"):
                     continue
                 try:
-                    d = json.load(open(src, encoding="utf-8-sig"))
+                    d = json.load(open(os.path.join(dp, f), encoding="utf-8-sig"))
                 except ValueError:
                     continue
-                if "skeleton" not in d:
+                if not isinstance(d, dict) or "skeleton" not in d:
                     continue
-                dst = src[:-5] + ".skel"
-                for attempt in (0, 1):
-                    if attempt:  # the converter can't read skeletons with no default skin back: add an empty one
-                        d["skins"].insert(0, {"name": "default", "attachments": {}})
-                        src = os.path.join(tmp, "withdefault.json")
-                        json.dump(d, open(src, "w", encoding="utf-8"), ensure_ascii=False)
-                    if _run(conv, src, dst, "-v", version) and _run(conv, dst, back):
-                        b = json.load(open(back, encoding="utf-8"))
-                        if b.get("skeleton", {}).get("spine") == version and shape(b) == shape(d):
-                            ok += 1; fixed += attempt
-                            break
-                else:
-                    bad += 1
-                    if os.path.exists(dst):
-                        os.remove(dst)
-    return ok, fixed, bad
+                before = json.dumps(d, sort_keys=True)
+                d = prepare(d)
+                changed += json.dumps(d, sort_keys=True) != before
+                json.dump(d, open(src, "w", encoding="utf-8"), ensure_ascii=False)
+                dst = os.path.join(dp, f[:-5] + ".skel")
+                if _run(conv, src, out, "-v", version) and _run(conv, out, back):
+                    b = json.load(open(back, encoding="utf-8"))
+                    if b.get("skeleton", {}).get("spine") == version and shape(b) == shape(d):
+                        shutil.move(out, dst)
+                        ok += 1
+                        continue
+                bad += 1
+                if os.path.exists(dst):
+                    os.remove(dst)
+    return ok, changed, bad

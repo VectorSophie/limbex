@@ -78,26 +78,45 @@ def folder(e, options):
     return {"kind": f"Identities/{s}", "flat": "."}.get(options.layout, s)
 
 
-def finish(db, e, base, options, converter):
-    """After the workers: Spine atlas pages from other bundles, then .skel conversion if asked. -> new file records."""
+def finish(db, e, base, options, converter, records=None):
+    """After the workers: Spine atlas pages from other bundles, case-only name clashes, layered rigs combined into one
+    skeleton, then .skel conversion if asked. Updates `records` for renamed files. -> new file records (provenance:
+    bundle/path_id for game objects, sources for files derived from other exported files)."""
+    import glob as _glob
+    from .. import spine
+    # base is the sinner folder (or the export root): post-pass only this identity's own folder(s), not its siblings
+    roots = {os.path.join(base, os.path.relpath(r["path"], base).split(os.sep)[0]) for r in records or ()}
+    roots = sorted(r for r in roots if os.path.isdir(r)) or [str(base)]
+    new = []
+    for root in roots:
+        new += _finish_one(db, root, options, converter, records)
+    return new
+
+
+def _finish_one(db, base, options, converter, records):
     import glob as _glob
     from .. import spine
     before = set(_glob.glob(os.path.join(base, "**", "*"), recursive=True))
+    new = []
     if options.shared_deps:
         def tex(name):
             r = db.select(type="Texture2D", name_glob=name)
             return r[0][:2] if r else None
-        identities.atlas_pages(str(base), tex)
+        identities.atlas_pages(str(base), tex, new)
+    identities.casefold_unique(str(base), (records or []) + new)
+    if "spine" in (options.contents.get("identity") or ["spine"]):
+        identities.combine_rigs(str(base), new)
     if options.formats != "original" and converter:
         spine.convert_tree(converter, str(base), options.spine_version)
-        if options.formats == "converted" and not options.keep_json:
-            for sk in _glob.glob(os.path.join(base, "**", "spine", "*.skel"), recursive=True):
-                j = sk[:-5] + ".json"
-                if os.path.exists(j):
-                    os.remove(j)
-    new = set(_glob.glob(os.path.join(base, "**", "*"), recursive=True)) - before
-    return [{"path": f, "bundle": "", "path_id": 0, "role": "converted" if f.endswith(".skel") else "references"}
-            for f in sorted(new) if os.path.isfile(f)]
+        for sk in _glob.glob(os.path.join(base, "**", "spine", "*.skel"), recursive=True):
+            new.append({"path": sk, "bundle": "", "path_id": 0, "role": "converted", "sources": [sk[:-5] + ".json"]})
+            if options.formats == "converted" and not options.keep_json and os.path.exists(sk[:-5] + ".json"):
+                os.remove(sk[:-5] + ".json")
+    known = {os.path.normpath(r["path"]) for r in new + (records or [])}
+    new += [{"path": f, "bundle": "", "path_id": 0, "role": "references"}
+            for f in sorted(set(_glob.glob(os.path.join(base, "**", "*"), recursive=True)) - before)
+            if os.path.isfile(f) and os.path.normpath(f) not in known]
+    return new
 
 
 THUMB = ("/UnitCgThumbnail/Default/{k}_normal.", "/Unit/CG/{k}_normal.")

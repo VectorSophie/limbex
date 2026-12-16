@@ -114,6 +114,15 @@ def _stale(cat, bundle):
     return cat.bundle_sig(bundle) != f"{st.st_size}:{st.st_mtime_ns}"
 
 
+def _rel(rec, staging):
+    """Manifest record with paths relative to the export (sources too: derived files name what they came from)."""
+    r = lambda p: Path(os.path.relpath(p, staging)).as_posix()  # noqa: E731
+    out = dict(rec, path=r(rec["path"]))
+    if rec.get("sources"):
+        out["sources"] = [r(x) for x in rec["sources"]]
+    return out
+
+
 def plan(cat, selection, options):
     """What an export would do, before writing anything."""
     o = options if isinstance(options, Options) else Options.from_dict(options)
@@ -169,13 +178,13 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
             mod = kinds.get(it["kind"])
             if hasattr(mod, "finish") and (it["kind"], it["key"]) in records:
                 e = kinds.load(cat, it["kind"], it["key"])
-                records[(it["kind"], it["key"])] += mod.finish(cat, e, staging / mod.folder(e, o), o, converter)
+                rs = records[(it["kind"], it["key"])]
+                rs += mod.finish(cat, e, staging / mod.folder(e, o), o, converter, records=rs)
             if cancelled():
                 raise Cancelled()
         if o.manifest:
             man = {"engine": __version__, "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "options": asdict(o),
-                   "items": [{"kind": k, "key": key, "files": [dict(f, path=Path(f["path"]).relative_to(staging).as_posix())
-                                                             for f in fs if Path(f["path"]).exists()]}
+                   "items": [{"kind": k, "key": key, "files": [_rel(f, staging) for f in fs if Path(f["path"]).exists()]}
                              for (k, key), fs in records.items()],
                    "failed": failed}
             (staging / "limbex-manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")

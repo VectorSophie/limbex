@@ -186,3 +186,38 @@ def test_vgmstream_decode_one(tmp_path):
     voice.decode(str(bank), 1, str(tmp_path / "a.wav"))
     w = wave.open(str(tmp_path / "a.wav"))
     assert w.getnframes() > 1000 and 8000 <= w.getframerate() <= 96000  # voice banks use 28 kHz too
+
+
+RIGS = ["10808", "10106", "10208", "10201"]  # Ahab back hair; WCorp Yi Sang 3 layers; same-name atlas; different start anims
+
+
+def test_layered_rigs_combine_into_one_skeleton(game_catalog, tmp_path):
+    """The game stacks several skeletons per character; each same-space rig gets one combined skeleton that has
+    every layer's slots in the game's draw order, and it converts."""
+    import json as js
+    _, man = _export(game_catalog, RIGS, tmp_path, formats="both")
+    rigs_ = {it["key"]: [f for f in it["files"] if f["path"].endswith(".rig.json")] for it in man["items"]}
+    assert all(rigs_[k] for k in RIGS), rigs_
+    for k in RIGS:
+        for f in rigs_[k]:
+            rj = tmp_path / f["path"]; here = rj.parent
+            rig = js.loads(rj.read_text(encoding="utf-8"))
+            assert rig["combined"], (k, rig.get("why"))
+            comb = js.loads((here / rig["combined"]["skeleton"]).read_text(encoding="utf-8"))
+            names = [s["name"] for s in comb["slots"]]
+            at = 0
+            for lay in [l for l in rig["layers"] if l["active"]]:
+                own = [s["name"] for s in js.loads((here / lay["skeleton"]).read_text(encoding="utf-8-sig"))["slots"]]
+                idx = [names.index(n if n in names and n + "@" + lay["skeleton"][:-5] not in names else n + "@" + lay["skeleton"][:-5]) for n in own]
+                assert idx == sorted(idx) and idx[0] >= at, (k, lay["skeleton"])  # back layers draw first
+                at = idx[-1]
+            assert (here / rig["combined"]["skeleton"]).with_suffix(".skel").exists()
+            if rig["combined"]["animation"]:
+                assert rig["combined"]["animation"] in comb["animations"]
+    ahab = next(f for f in rigs_["10808"])
+    assert '"22"' in (tmp_path / ahab["path"]).parent.joinpath("Ahab_ism_combined.json").read_text(encoding="utf-8")
+    import collections
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert len(paths) == len(set(paths)), [p for p, n in collections.Counter(paths).items() if n > 1][:5]
+    folded = collections.Counter(p.casefold() for p in paths)
+    assert all(n == 1 for n in folded.values()), [p for p, n in folded.items() if n > 1][:5]

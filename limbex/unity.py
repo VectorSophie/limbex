@@ -72,7 +72,10 @@ def save(o, path):
     if t == "TextAsset":
         data = read(o).m_Script
         data = data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
-        ext = "" if path.endswith(".atlas") else ".json" if data.lstrip()[:1] == b"{" else ".bin"
+        if path.endswith(".atlas"):
+            path, ext = path[:-6], ".atlas"
+        else:
+            ext = ".json" if data.lstrip()[:1] == b"{" else ".bin"
     elif t == "AnimationClip":
         data, ext = json.dumps(read(o, lambda o: o.read_typetree()), default=str).encode(), ".json"
     else:
