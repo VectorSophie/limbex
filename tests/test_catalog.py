@@ -39,8 +39,8 @@ def test_scan_incremental(tmp_path, monkeypatch):
     monkeypatch.setattr(index, "_scan", _fake_scan)
     files = _bundles(tmp_path, 3)
     cat = catalog.Catalog(tmp_path / "c.sqlite")
-    assert cat.scan(tmp_path / "cache", None, procs=1) == {"changed": 3, "total": 3}
-    assert cat.scan(tmp_path / "cache", None, procs=1) == {"changed": 0, "total": 3}
+    assert cat.scan(tmp_path / "cache", None, procs=1) == {"changed": 3, "failed": 0, "total": 3}
+    assert cat.scan(tmp_path / "cache", None, procs=1) == {"changed": 0, "failed": 0, "total": 3}
     os.utime(files[0], ns=(1, 1))
     assert cat.scan(tmp_path / "cache", None, procs=1)["changed"] == 1
     os.remove(files[1])
@@ -104,3 +104,94 @@ def test_scanner_version_change_rescans_all(tmp_path, monkeypatch):
     cat.scan(tmp_path / "cache", None, procs=1)
     monkeypatch.setattr(index, "VERSION", index.VERSION + 1)
     assert cat.scan(tmp_path / "cache", None, procs=1)["changed"] == 2
+
+
+# ── simulated game updates and failures (no game needed)
+
+def _assets(cat):
+    return sorted(cat.db.execute("SELECT bundle, name FROM asset"))
+
+
+def test_game_update_with_schema_bump_removes_deleted_bundles(tmp_path, monkeypatch):
+    monkeypatch.setattr(index, "_scan", _fake_scan)
+    files = _bundles(tmp_path, 3)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.scan(tmp_path / "cache", None, procs=1)
+    os.remove(files[1])                                     # the game update deletes a bundle...
+    monkeypatch.setattr(index, "VERSION", index.VERSION + 1)  # ...in the same week limbex's index format changes
+    cat.scan(tmp_path / "cache", None, procs=1)
+    assert [b for b, _ in _assets(cat)] == [files[0], files[2]]
+    assert files[1] not in cat.cab_map().values()
+    assert not cat.db.execute("SELECT 1 FROM dep WHERE bundle=?", (files[1],)).fetchone()
+
+
+def test_renamed_and_modified_bundles(tmp_path, monkeypatch):
+    monkeypatch.setattr(index, "_scan", _fake_scan)
+    files = _bundles(tmp_path, 2)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.scan(tmp_path / "cache", None, procs=1)
+    new = tmp_path / "cache" / "h9" / "v"; new.mkdir(parents=True)
+    os.rename(files[0], new / "__data")                     # renamed (moved to another hash folder)
+    with open(files[1], "ab") as f:
+        f.write(b"more")                                    # modified in place
+    r = cat.scan(tmp_path / "cache", None, procs=1)
+    assert r["changed"] == 2
+    assert {b for b, _ in _assets(cat)} == {str(new / "__data"), files[1]}
+
+
+def test_failed_bundle_is_retried_not_marked_indexed(tmp_path, monkeypatch):
+    files = _bundles(tmp_path, 2)
+    def flaky(p):
+        if p == files[1]:
+            return [(p, 0, "ERROR", "MemoryError: ", "")], [], []
+        return _fake_scan(p)
+    monkeypatch.setattr(index, "_scan", flaky)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    r = cat.scan(tmp_path / "cache", None, procs=1)
+    assert r["failed"] == 1 and cat.state()["complete"] is False
+    assert cat.state()["errors"] == [(files[1], "MemoryError: ")]
+    assert cat.bundle_sig(files[1]) is None and not cat.db.execute("SELECT 1 FROM asset WHERE type='ERROR'").fetchone()
+    monkeypatch.setattr(index, "_scan", _fake_scan)          # memory freed: an ordinary rescan recovers
+    assert cat.scan(tmp_path / "cache", None, procs=1)["changed"] == 1
+    assert cat.state() == {"complete": True, "pending": 0, "errors": []}
+
+
+def test_interrupted_scan_keeps_a_consistent_catalog_and_resumes(tmp_path, monkeypatch):
+    monkeypatch.setattr(index, "_scan", _fake_scan)
+    files = _bundles(tmp_path, 4)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.scan(tmp_path / "cache", None, procs=1)
+    for f in files:
+        with open(f, "ab") as fh:
+            fh.write(b"!")                                  # a game update touches everything
+    seen = []
+
+    def dies(p):
+        if len(seen) == 2:
+            raise KeyboardInterrupt                         # power cut / kill / cancel mid-scan
+        seen.append(p)
+        return _fake_scan(p)
+    monkeypatch.setattr(index, "_scan", dies)
+    try:
+        cat.scan(tmp_path / "cache", None, procs=1)
+    except KeyboardInterrupt:
+        pass
+    cat = catalog.Catalog(tmp_path / "c.sqlite")            # reopened after the crash
+    assert len(_assets(cat)) == 4                            # every bundle still has its (old or new) rows
+    assert cat.state()["complete"] is False and cat.state()["pending"] == 2
+    calls = []
+    monkeypatch.setattr(index, "_scan", lambda p: calls.append(p) or _fake_scan(p))
+    cat.scan(tmp_path / "cache", None, procs=1)
+    assert len(calls) == 2 and cat.state()["complete"] is True   # resumes: only the two not yet rescanned
+
+
+def test_header_loader_refuses_what_it_does_not_cover(tmp_path):
+    import pytest
+    from limbex import bundlehead
+    for name, data in {"empty": b"", "assets": b"\0" * 64, "web": b"UnityWeb\0" + b"\0" * 64,
+                       "short": b"UnityFS\0\0\0\0\x08", "junk": b"UnityFS\0" + os.urandom(4096)}.items():
+        f = tmp_path / name; f.write_bytes(data)
+        with pytest.raises(bundlehead.Unsupported):
+            bundlehead.load(str(f))
+    with pytest.raises(bundlehead.Unsupported):
+        bundlehead.load(str(tmp_path / "missing"))

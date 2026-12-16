@@ -11,11 +11,16 @@ VERSION = 3  # bump when what _scan records changes: the catalog rescans everyth
 KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas", "Font"}
 
 
-def _scan(path):
-    """-> (asset rows, [(cab, path)] this bundle provides, [(path, cab)] it references)."""
+def _scan(path, lazy=True):
+    """-> (asset rows, [(cab, path)] this bundle provides, [(path, cab)] it references). lazy: decompress only the
+    serialized files (bundlehead); a bundle it doesn't support is loaded whole."""
+    from . import bundlehead
     rows, cabs, deps = [], [], set()
     try:
-        env = unity.load(path)
+        try:
+            env = bundlehead.load(path) if lazy else unity.load(path)
+        except bundlehead.Unsupported:
+            env = unity.load(path)
         files = getattr(env.file, "files", {})
         cabs = [k.lower() for k in files if isinstance(k, str) and not k.lower().endswith((".ress", ".resource"))]
         for f in files.values():

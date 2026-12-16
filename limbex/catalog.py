@@ -24,6 +24,7 @@ CREATE INDEX IF NOT EXISTS facet_kf ON facet(kind, facet, value);
 CREATE TABLE IF NOT EXISTS link(kind TEXT, key TEXT, bundle TEXT, path_id INT, role TEXT);
 CREATE TABLE IF NOT EXISTS preview(kind TEXT, key TEXT, what TEXT, file TEXT, bundles TEXT, sig TEXT, PRIMARY KEY(kind, key, what));
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS scan_error(path TEXT PRIMARY KEY, error TEXT);
 """
 
 
@@ -46,48 +47,77 @@ class Catalog:
             self.db.executescript(SCHEMA)
 
     # ── physical assets
-    def scan(self, cache_dir, game_dir=None, procs=1, progress=None, unity_version=None):
+    def plan_scan(self, cache_dir, game_dir=None):
+        """-> {path: (size, mtime_ns)} of bundles to (re)scan. Bundles gone from disk are dropped now; nothing else
+        is deleted until its rescan stores new rows, so an interrupted scan leaves every bundle with rows."""
         files = bundle_files(cache_dir, game_dir)
-        if self.meta("scanner") != str(index.VERSION):
-            with self.lock, self.db:
-                self.db.execute("DELETE FROM bundle")
-        with self.lock:
-            known = {p: (s, m) for p, s, m in self.db.execute("SELECT path, size, mtime FROM bundle")}
         stat = {}
         for f in files:
             st = os.stat(f)
             stat[f] = (st.st_size, st.st_mtime_ns)
-        todo = [f for f in files if known.get(f) != stat[f]]
-        gone = set(known) - set(files)
         with self.lock, self.db:
-            for p in gone | set(todo):
-                self.db.execute("DELETE FROM asset WHERE bundle=?", (p,))
-                self.db.execute("DELETE FROM cab WHERE bundle=?", (p,))
-                self.db.execute("DELETE FROM dep WHERE bundle=?", (p,))
-                self.db.execute("DELETE FROM bundle WHERE path=?", (p,))
-        done = 0
+            if self.meta("scanner") != str(index.VERSION):  # new index format: rescan everything
+                self.db.execute("DELETE FROM bundle")
+                self.meta("scanner", str(index.VERSION))
+            known = {p: (sz, m) for p, sz, m in self.db.execute("SELECT path, size, mtime FROM bundle")}
+            # everything any table still mentions: a format change empties `bundle` but not the rows
+            seen = set(known) | {r[0] for t in ("asset", "cab", "dep") for r in self.db.execute(f"SELECT DISTINCT bundle FROM {t}")}
+            for p in seen - set(files):
+                self._drop(p)
+            self.db.execute("DELETE FROM scan_error WHERE path NOT IN (%s)" % ",".join("?" * len(files)), files) if files \
+                else self.db.execute("DELETE FROM scan_error")
+            todo = {f: stat[f] for f in files if known.get(f) != stat[f]}
+            self.meta("scan_pending", str(len(todo)))
+        return todo
 
-        def store(f, rows, cabs, deps):
-            with self.lock, self.db:
-                self.db.executemany("INSERT INTO asset VALUES (?,?,?,?,?)", rows)
-                self.db.executemany("INSERT OR REPLACE INTO cab VALUES (?,?)", cabs)
-                self.db.executemany("INSERT INTO dep VALUES (?,?)", deps)
-                s, m = stat[f]
-                self.db.execute("INSERT OR REPLACE INTO bundle VALUES (?,?,?,?)", (f, s, m, f"{s}:{m}"))
+    def _drop(self, p):
+        for t, col in (("asset", "bundle"), ("cab", "bundle"), ("dep", "bundle"), ("bundle", "path")):
+            self.db.execute(f"DELETE FROM {t} WHERE {col}=?", (p,))
 
+    def store_scan(self, f, st, rows, cabs, deps):
+        """One bundle's scan result, replacing its old rows in one transaction. A failed scan (ERROR row) keeps the
+        old rows, records the error and stores no signature, so the next rescan tries again. -> ok."""
+        err = next((r[3] for r in rows if r[2] == "ERROR"), None)
+        with self.lock, self.db:
+            if err is not None:
+                self.db.execute("INSERT OR REPLACE INTO scan_error VALUES (?,?)", (f, err))
+                return False
+            self._drop(f)
+            self.db.executemany("INSERT INTO asset VALUES (?,?,?,?,?)", rows)
+            self.db.executemany("INSERT OR REPLACE INTO cab VALUES (?,?)", cabs)
+            self.db.executemany("INSERT INTO dep VALUES (?,?)", deps)
+            self.db.execute("INSERT OR REPLACE INTO bundle VALUES (?,?,?,?)", (f, *st, f"{st[0]}:{st[1]}"))
+            self.db.execute("DELETE FROM scan_error WHERE path=?", (f,))
+            self.db.execute("UPDATE meta SET v = max(0, v - 1) WHERE k = 'scan_pending'")
+        return True
+
+    def state(self):
+        """For diagnostics: is the catalog complete? pending = bundles still to rescan, errors = [(path, error)]."""
+        with self.lock:
+            pending = int(self.meta("scan_pending") or 0)
+            errors = list(self.db.execute("SELECT path, error FROM scan_error ORDER BY path"))
+        return {"complete": not pending and not errors, "pending": pending, "errors": errors}
+
+    def scan(self, cache_dir, game_dir=None, procs=1, progress=None, unity_version=None):
+        """Plan, scan, store in this process or a plain pool (CLI/tests; the app schedules scans as budgeted jobs)."""
+        todo = self.plan_scan(cache_dir, game_dir)
+        done = failed = 0
+
+        def got(f, result):
+            nonlocal done, failed
+            failed += not self.store_scan(f, todo[f], *result)
+            done += 1
+            progress and progress(done, len(todo))
         if procs <= 1:
             for f in todo:
-                store(f, *index._scan(f)); done += 1
-                progress and progress(done, len(todo))
+                got(f, index._scan(f))
         else:
             with ProcessPoolExecutor(procs, mp_context=get_context("spawn"), initializer=unity.use_cab_map,
                                      initargs=({}, unity_version or unity.UnityPy.config.FALLBACK_UNITY_VERSION)) as ex:
                 futs = {ex.submit(index._scan, f): f for f in todo}
                 for fu in as_completed(futs):
-                    store(futs[fu], *fu.result()); done += 1
-                    progress and progress(done, len(todo))
-        self.meta("scanner", str(index.VERSION))
-        return {"changed": len(todo), "total": len(files)}
+                    got(futs[fu], fu.result())
+        return {"changed": len(todo), "failed": failed, "total": len(bundle_files(cache_dir, game_dir))}
 
     def dep_bytes(self, bundle):
         """Bytes of the other bundles this one references directly: what loading its objects may pull in. Not the

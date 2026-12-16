@@ -225,3 +225,35 @@ def test_layered_rigs_combine_into_one_skeleton(game_catalog, tmp_path):
     assert len(paths) == len(set(paths)), [p for p, n in collections.Counter(paths).items() if n > 1][:5]
     folded = collections.Counter(p.casefold() for p in paths)
     assert all(n == 1 for n in folded.values()), [p for p, n in folded.items() if n > 1][:5]
+
+
+def test_header_scan_matches_full_scan_on_a_sample(game_catalog):
+    """The metadata-only scan gives exactly the full scan's rows, cabs and deps (incl. the biggest bundles)."""
+    import random
+    from limbex import index
+    rows = game_catalog.db.execute("SELECT path, size FROM bundle ORDER BY size DESC").fetchall()
+    random.seed(7)
+    sample = [p for p, _ in rows[:3]] + random.sample([p for p, _ in rows[3:]], 25)
+    from limbex import bundlehead
+    for p in sample:
+        bundlehead.load(p)  # supported: the comparison below isn't the fallback against itself
+        assert index._scan(p, lazy=True) == index._scan(p, lazy=False), p
+
+
+def test_header_scan_refuses_damaged_bundles(game_catalog, tmp_path):
+    """Truncated or corrupted copies of a real bundle: Unsupported (then the full loader decides), never a hang,
+    a crash or wrong rows."""
+    from limbex import bundlehead, index
+    p = game_catalog.db.execute("SELECT path FROM bundle WHERE size BETWEEN 2e6 AND 5e6 LIMIT 1").fetchone()[0]
+    data = open(p, "rb").read()
+    good = index._scan(p, lazy=False)[0]
+    cases = {"empty": b"", "header": data[:40], "half": data[:len(data) // 2], "lastbyte": data[:-1],
+             "garbage": b"UnityFS\0" + bytes(range(256)) * 8, "flipped": data[:200] + bytes(b ^ 0xFF for b in data[200:4200]) + data[4200:]}
+    for name, b in cases.items():
+        f = tmp_path / name; f.write_bytes(b)
+        try:
+            env = bundlehead.load(str(f))
+        except bundlehead.Unsupported:
+            continue
+        rows = index._scan(str(f))[0]
+        assert [r[1:] for r in rows] == [r[1:] for r in good] or rows[0][2] == "ERROR", name
