@@ -105,7 +105,7 @@ def _finish_one(db, base, options, converter, records):
         identities.atlas_pages(str(base), tex, new)
     identities.casefold_unique(str(base), (records or []) + new)
     if "spine" in (options.contents.get("identity") or ["spine"]):
-        identities.combine_rigs(str(base), new)
+        identities.combine_rigs(str(base), new, moved=(records or []) + new)
     if options.formats != "original" and converter:
         spine.convert_tree(converter, str(base), options.spine_version)
         for sk in _glob.glob(os.path.join(base, "**", "spine", "*.skel"), recursive=True):

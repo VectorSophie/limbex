@@ -281,10 +281,13 @@ def casefold_unique(base, records=None):
                     open(rj, "w", encoding="utf-8").write(t2)
 
 
-def combine_rigs(base, records=None):
-    """Every <name>.rig.json under base whose layers share one space -> <name>_combined.json/.atlas with its own
-    page names (linked to the layers' pages), so it stands alone. Otherwise the rig file says why not."""
+def combine_rigs(base, records=None, moved=None):
+    """Every <name>.rig.json under base whose layers share one space -> one complete skeleton (.json/.atlas, own page
+    names) under the main layer's name; the game's separate layers move to layers/ as raw assets. Otherwise the rig
+    file says why not and the layers stay where they are. records: list new files go in; moved: every record whose
+    path must follow a move (defaults to records)."""
     add = records.append if records is not None else (lambda r: None)
+    moved = records if moved is None else moved
     for rj in glob.glob(os.path.join(glob.escape(base), "**", "*.rig.json"), recursive=True):
         here, rig = os.path.dirname(rj), json.load(open(rj, encoding="utf-8"))
         act = [l for l in rig["layers"] if l.get("active", True)]
@@ -308,17 +311,38 @@ def combine_rigs(base, records=None):
                         if a in (L.data.get("animations") or {}):
                             L.data["animations"][start] = L.data["animations"][a]
                 d, atlas = rigs.combine(layers)
-                name = rig["name"] + "_combined"
                 pages = [m.group(1) for m in PAGE.finditer(atlas)]
                 if not all(os.path.exists(os.path.join(here, p + ".png")) for p in pages):
                     raise rigs.Unsupported("an atlas page is missing")
-                for i, p in enumerate(pages):  # own page names: no clash with other skeletons' pages in this folder
-                    new = name + ("" if i == 0 else f"_{i + 1}")
-                    atlas = re.sub(rf"(?m)^{re.escape(p)}\.png([ \t]*)$", lambda m, n=new: n + ".png" + m.group(1), atlas)
+                # the complete skeleton takes the main layer's name; the game's own layers move to layers/
+                name = max(layers, key=lambda L: len(L.data.get("slots") or [])).name
+                lay_dir = os.path.join(here, "layers")
+                os.makedirs(lay_dir, exist_ok=True)
+                mine = {os.path.normpath(f) for f in files}
+                others = [a for a in glob.glob(os.path.join(glob.escape(here), "*.atlas")) if os.path.normpath(a) not in mine]
+                keep = {pg for a in others for pg in PAGE.findall(open(a, encoding="utf-8", errors="replace").read())}
+                for pg in dict.fromkeys(pages):  # pages: moved with their layer, or linked if another skeleton uses them
+                    src, dst = os.path.join(here, pg + ".png"), os.path.join(lay_dir, pg + ".png")
+                    if pg in keep:
+                        _link(src, dst)
+                    else:
+                        relocate(moved, src, dst)
+                for f in files:
+                    relocate(moved, f, os.path.join(lay_dir, os.path.basename(f)))
+                for l in act:
+                    l["skeleton"] = "layers/" + os.path.basename(l["skeleton"])
+                    l["atlas"] = ["layers/" + os.path.basename(a) for a in l["atlas"]]
+                files = [os.path.join(lay_dir, os.path.basename(f)) for f in files]
+                rename, k = {}, 1
+                for p in dict.fromkeys(pages):  # names nothing in this folder uses yet (another skeleton may keep a page)
+                    while os.path.exists(os.path.join(here, (n := name + ("" if k == 1 else f"_{k}")) + ".png")):
+                        k += 1
+                    rename[p] = n; k += 1
+                atlas = PAGE.sub(lambda m: rename[m.group(1)] + m.group(0)[len(m.group(1)):], atlas)  # all at once: no chains
+                for p, new in rename.items():
                     dst = os.path.join(here, new + ".png")
-                    if not os.path.exists(dst):
-                        _link(os.path.join(here, p + ".png"), dst)
-                    add({"path": dst, "bundle": "", "path_id": 0, "role": "references", "sources": [os.path.join(here, p + ".png")]})
+                    _link(os.path.join(lay_dir, p + ".png"), dst)
+                    add({"path": dst, "bundle": "", "path_id": 0, "role": "references", "sources": [os.path.join(lay_dir, p + ".png")]})
                 for ext, text in ((".json", rigs.dumps(d)), (".atlas", atlas)):
                     f = os.path.join(here, name + ext)
                     with open(f, "w", encoding="utf-8") as fh:

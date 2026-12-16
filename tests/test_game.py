@@ -192,8 +192,8 @@ RIGS = ["10808", "10106", "10208", "10201"]  # Ahab back hair; WCorp Yi Sang 3 l
 
 
 def test_layered_rigs_combine_into_one_skeleton(game_catalog, tmp_path):
-    """The game stacks several skeletons per character; each same-space rig gets one combined skeleton that has
-    every layer's slots in the game's draw order, and it converts."""
+    """The game stacks several skeletons per character; each same-space rig becomes one complete skeleton (the
+    default, main layer's name) with every layer's slots in the game's draw order; the layers stay in layers/."""
     import json as js
     _, man = _export(game_catalog, RIGS, tmp_path, formats="both")
     rigs_ = {it["key"]: [f for f in it["files"] if f["path"].endswith(".rig.json")] for it in man["items"]}
@@ -208,14 +208,18 @@ def test_layered_rigs_combine_into_one_skeleton(game_catalog, tmp_path):
             at = 0
             for lay in [l for l in rig["layers"] if l["active"]]:
                 own = [s["name"] for s in js.loads((here / lay["skeleton"]).read_text(encoding="utf-8-sig"))["slots"]]
-                idx = [names.index(n if n in names and n + "@" + lay["skeleton"][:-5] not in names else n + "@" + lay["skeleton"][:-5]) for n in own]
+                tag = "@" + os.path.basename(lay["skeleton"])[:-5]
+                idx = [names.index(n if n in names and n + tag not in names else n + tag) for n in own]
                 assert idx == sorted(idx) and idx[0] >= at, (k, lay["skeleton"])  # back layers draw first
                 at = idx[-1]
             assert (here / rig["combined"]["skeleton"]).with_suffix(".skel").exists()
             if rig["combined"]["animation"]:
                 assert rig["combined"]["animation"] in comb["animations"]
     ahab = next(f for f in rigs_["10808"])
-    assert '"22"' in (tmp_path / ahab["path"]).parent.joinpath("Ahab_ism_combined.json").read_text(encoding="utf-8")
+    sp = (tmp_path / ahab["path"]).parent
+    d = js.loads((sp / "Ahab_ism.json").read_text(encoding="utf-8"))  # the default skeleton has her back hair
+    assert [s["name"] for s in d["slots"]][0] == "22" and (sp / "Ahab_ism.skel").exists()
+    assert (sp / "layers" / "Ahab_ism_backhair.json").exists() and (sp / "layers" / "Ahab_ism_backhair.skel").exists()
     import collections
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert len(paths) == len(set(paths)), [p for p, n in collections.Counter(paths).items() if n > 1][:5]

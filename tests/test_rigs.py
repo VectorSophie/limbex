@@ -119,27 +119,38 @@ def test_casefold_collisions_renamed_with_their_atlas_pages(tmp_path):
     assert all(os.path.exists(r["path"]) for r in recs)
 
 
-def test_finish_combines_a_layered_rig_with_its_own_pages(tmp_path):
+def test_finish_combines_a_layered_rig_under_the_main_name(tmp_path):
+    """The complete skeleton is the default (main layer's name); the game's separate layers are kept in layers/."""
     from limbex import identities
     sp = tmp_path / "spine"; sp.mkdir()
     _write(sp, "Ahab_ism_backhair", BACK, atlas("Ahab_ism_backhair.png", ["22"]), ["Ahab_ism_backhair.png"])
     _write(sp, "Ahab_ism", BODY, atlas("Ahab_ism.png", ["0"]), ["Ahab_ism.png"])
+    _write(sp, "other", BODY, atlas("Ahab_ism.png", ["0"]), [])  # not in the rig, shares the body's page
     lay = lambda n: {"skeleton": str(sp / f"{n}.json"), "atlas": [str(sp / f"{n}.atlas")], "active": True}  # noqa: E731
     identities.write_rig({"name": "Ahab_ism", "prefab": "p", "parent": "Pivot", "same_space": True,
                           "layers": [lay("Ahab_ism_backhair"), lay("Ahab_ism")]})
-    recs = []
+    recs = [{"path": str(sp / "Ahab_ism_backhair.json"), "bundle": "b", "path_id": 7, "role": "owns"}]
     identities.combine_rigs(str(tmp_path), recs)
-    d = json.loads((sp / "Ahab_ism_combined.json").read_text(encoding="utf-8"))
-    assert [s["name"] for s in d["slots"]][0] == "22"
-    pages = [b.split("\n")[0] for b in (sp / "Ahab_ism_combined.atlas").read_text().strip().split("\n\n")]
-    assert pages == ["Ahab_ism_combined.png", "Ahab_ism_combined_2.png"]
-    assert (sp / "Ahab_ism_combined.png").read_bytes() == b"png:Ahab_ism_backhair.png"
+    d = json.loads((sp / "Ahab_ism.json").read_text(encoding="utf-8"))
+    assert [s["name"] for s in d["slots"]] == ["22", "0", "22b"]  # hair behind the body
+    pages = [b.split("\n")[0] for b in (sp / "Ahab_ism.atlas").read_text().strip().split("\n\n")]
+    assert pages == ["Ahab_ism_2.png", "Ahab_ism_3.png"]  # Ahab_ism.png stays: "other" still uses it
+    assert (sp / "Ahab_ism.png").read_bytes() == b"png:Ahab_ism.png"
+    assert (sp / "Ahab_ism_2.png").read_bytes() == b"png:Ahab_ism_backhair.png"
+    assert (sp / "Ahab_ism_3.png").read_bytes() == b"png:Ahab_ism.png"
+    L = sp / "layers"
+    assert {p.name for p in L.iterdir()} == {"Ahab_ism_backhair.json", "Ahab_ism_backhair.atlas", "Ahab_ism_backhair.png",
+                                             "Ahab_ism.json", "Ahab_ism.atlas", "Ahab_ism.png"}
+    assert json.loads((L / "Ahab_ism.json").read_text())["slots"] == BODY["slots"]  # the game's own layer, untouched
+    assert not (sp / "Ahab_ism_backhair.json").exists() and (sp / "other.atlas").exists()
     rig = json.loads((sp / "Ahab_ism.rig.json").read_text(encoding="utf-8"))
-    assert rig["combined"] == {"skeleton": "Ahab_ism_combined.json", "atlas": "Ahab_ism_combined.atlas", "animation": None}
-    src = {os.path.basename(r["path"]): r for r in recs}
-    assert src["Ahab_ism_combined.json"]["role"] == "derived"
-    assert {os.path.basename(x) for x in src["Ahab_ism_combined.json"]["sources"]} == {
-        "Ahab_ism_backhair.json", "Ahab_ism_backhair.atlas", "Ahab_ism.json", "Ahab_ism.atlas"}
+    assert rig["combined"] == {"skeleton": "Ahab_ism.json", "atlas": "Ahab_ism.atlas", "animation": None}
+    assert [l["skeleton"] for l in rig["layers"]] == ["layers/Ahab_ism_backhair.json", "layers/Ahab_ism.json"]
+    assert recs[0]["path"] == str(L / "Ahab_ism_backhair.json")  # moved files keep their provenance record
+    src = {os.path.relpath(r["path"], sp): r for r in recs}
+    assert src["Ahab_ism.json"]["role"] == "derived"
+    assert sorted(os.path.relpath(x, sp) for x in src["Ahab_ism.json"]["sources"]) == sorted(
+        f"layers/{n}" for n in ("Ahab_ism_backhair.json", "Ahab_ism_backhair.atlas", "Ahab_ism.json", "Ahab_ism.atlas"))
 
 
 def test_finish_explains_a_rig_it_cannot_combine(tmp_path):
@@ -152,7 +163,7 @@ def test_finish_explains_a_rig_it_cannot_combine(tmp_path):
     identities.combine_rigs(str(tmp_path), [])
     rig = json.loads((sp / "kids.rig.json").read_text(encoding="utf-8"))
     assert rig["combined"] is None and "placed separately" in rig["why"]
-    assert not (sp / "kids_combined.json").exists()
+    assert not (sp / "layers").exists() and (sp / "a.json").exists()
 
 
 def test_atlas_page_names_may_contain_spaces(tmp_path):
@@ -183,7 +194,7 @@ def test_layers_starting_on_different_animations_get_a_start_animation(tmp_path)
     lay = lambda n, a: {"skeleton": f"{n}.json", "atlas": [f"{n}.atlas"], "active": True, "animation": a}  # noqa: E731
     (sp / "r.rig.json").write_text(json.dumps({"name": "r", "same_space": True, "layers": [lay("back", "idle"), lay("front", "animation")]}))
     identities.combine_rigs(str(tmp_path), [])
-    d = json.loads((sp / "r_combined.json").read_text(encoding="utf-8"))
+    d = json.loads((sp / "front.json").read_text(encoding="utf-8"))
     assert set(d["animations"]["start"]["bones"]) == {"hair", "arm"}
     assert json.loads((sp / "r.rig.json").read_text())["combined"]["animation"] == "start"
 
@@ -208,6 +219,21 @@ def test_finish_only_touches_its_own_identity_folder(tmp_path):
             {"skeleton": f"{n}.json", "atlas": [f"{n}.atlas"], "active": True} for n in "ab"]}))
     mine = [{"path": str(tmp_path / "10201_Base" / "spine" / "a.json"), "bundle": "x", "path_id": 1, "role": "owns"}]
     new = identity.finish(None, None, tmp_path, export.Options(shared_deps=False, formats="original"), None, records=mine)
-    assert (tmp_path / "10201_Base" / "spine" / "r_combined.json").exists()
-    assert not (tmp_path / "10208_SwordGroup" / "spine" / "r_combined.json").exists()
+    assert (tmp_path / "10201_Base" / "spine" / "layers").exists()
+    assert not (tmp_path / "10208_SwordGroup" / "spine" / "layers").exists()
     assert all("10208" not in r["path"] for r in new)
+
+
+def test_finish_moves_the_workers_records_with_the_layers(tmp_path):
+    from limbex import export
+    from limbex.kinds import identity
+    sp = tmp_path / "1_X" / "spine"; sp.mkdir(parents=True)
+    _write(sp, "a", BACK, atlas("a.png", ["22"]), ["a.png"])
+    _write(sp, "b", BODY, atlas("b.png", ["0"]), ["b.png"])
+    (sp / "r.rig.json").write_text(json.dumps({"name": "r", "same_space": True, "layers": [
+        {"skeleton": f"{n}.json", "atlas": [f"{n}.atlas"], "active": True} for n in "ab"]}))
+    recs = [{"path": str(sp / f), "bundle": "x", "path_id": i, "role": "owns"} for i, f in enumerate(["a.json", "b.json", "b.png"])]
+    new = identity.finish(None, None, tmp_path, export.Options(shared_deps=False, formats="original"), None, records=recs)
+    assert [os.path.relpath(r["path"], sp) for r in recs] == ["layers/a.json", "layers/b.json", "layers/b.png"]
+    paths = [r["path"] for r in recs + new]
+    assert len(paths) == len(set(paths))
