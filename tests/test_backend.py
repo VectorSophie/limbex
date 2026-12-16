@@ -193,3 +193,13 @@ def test_memory_setting_rebuilds_the_budget(tmp_path):
     s = server.Server(io.StringIO(), tmp_path)
     server.config_set(s, {"memory_mb": "5000"})
     assert s.budget.total == 5000
+
+
+def test_catalog_status_reports_incomplete_scans_and_memory(tmp_path):
+    import io
+    from limbex.backend import server
+    s = server.Server(io.StringIO(), tmp_path)
+    s.catalog.store_scan("/x/__data", (1, 1), [("/x/__data", 0, "ERROR", "MemoryError: ", "")], [], [])
+    st = server.catalog_status(s)
+    assert st["complete"] is False and st["scan_errors"] == [["/x/__data", "MemoryError: "]]
+    assert st["memory"]["budget_mb"] == round(s.budget.total) and st["memory"]["free_mb"] <= s.budget.total

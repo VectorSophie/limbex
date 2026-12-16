@@ -17,6 +17,16 @@ void overlay_diag(void) {
     o += snprintf(rep + o, sizeof rep - o, "app dir  %s\n", jstr(A.cache, "dir"));
     o += snprintf(rep + o, sizeof rep - o, "catalog  %.0f bundles · %.0f assets · %s · skin %s\n", jnum(st, "bundles", 0), jnum(st, "assets", 0),
                   cJSON_IsTrue(cJSON_GetObjectItem(st, "indexed")) ? "indexed" : "not indexed", skin_game ? "game" : "fallback");
+    if (cJSON_IsFalse(cJSON_GetObjectItem(st, "complete"))) {  // an interrupted or partly failed index: rescan retries
+        cJSON *errs = cJSON_GetObjectItem(st, "scan_errors"), *e;
+        o += snprintf(rep + o, sizeof rep - o, "catalog  incomplete: %.0f to rescan · %d unreadable (Rescan retries them)\n",
+                      jnum(st, "pending", 0), cJSON_GetArraySize(errs));
+        cJSON_ArrayForEach(e, errs) o += snprintf(rep + o, sizeof rep - o, "  %s: %s\n",
+                                                  cJSON_GetStringValue(cJSON_GetArrayItem(e, 0)), cJSON_GetStringValue(cJSON_GetArrayItem(e, 1)));
+    }
+    cJSON *mem = cJSON_GetObjectItem(st, "memory");
+    if (mem) o += snprintf(rep + o, sizeof rep - o, "memory   budget %.1f GB · %.1f GB not reserved\n",
+                           jnum(mem, "budget_mb", 0) / 1000, jnum(mem, "free_mb", 0) / 1000);
     o += snprintf(rep + o, sizeof rep - o, "vgmstream %s · converter %s\n", cJSON_IsObject(vgm) ? jstr(vgm, "path") : "missing",
                   cJSON_IsObject(conv) ? jstr(conv, "path") : "missing");
     o += snprintf(rep + o, sizeof rep - o, "recent errors:\n");

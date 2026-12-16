@@ -308,8 +308,10 @@ def env_rescan(s):
 
 @method("catalog.status")
 def catalog_status(s):
-    c = s.catalog.counts()
-    return dict(c, ready=bool(s.state.get("ready")), indexed=bool(s.catalog.meta("game") and sum(c["entities"].values())))
+    c, st = s.catalog.counts(), s.catalog.state()
+    return dict(c, ready=bool(s.state.get("ready")), indexed=bool(s.catalog.meta("game") and sum(c["entities"].values())),
+                complete=st["complete"], pending=st["pending"], scan_errors=[list(e) for e in st["errors"][:10]],
+                memory={"budget_mb": round(s.budget.total), "free_mb": round(s.budget.free()), "held": dict(s.budget.held)})
 
 
 @method("catalog.kinds")
