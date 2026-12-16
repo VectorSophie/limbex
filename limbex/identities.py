@@ -338,8 +338,10 @@ def combine_rigs(base, records=None, moved=None):
     moved = records if moved is None else moved
     for rj in glob.glob(os.path.join(glob.escape(base), "**", "*.rig.json"), recursive=True):
         here, rig = os.path.dirname(rj), json.load(open(rj, encoding="utf-8"))
-        act = [l for l in rig["layers"] if l.get("active", True)]
-        why = None if rig.get("same_space") else "the game draws these layers placed separately (different offsets, scales or renderers)"
+        act = [l for l in rig["layers"] if l.get("active", True) and l.get("enabled", True)]
+        why = None
+        if len(act) < 2 <= len([l for l in rig["layers"] if l.get("active", True)]):
+            why = "the game switches between these skeletons (their renderers are off by default), it doesn't draw them together"
         files = [os.path.join(here, f) for l in act for f in (l["skeleton"], *l["atlas"])]
         if why is None and len(act) < 2:
             why = "fewer than two active layers"
@@ -358,6 +360,13 @@ def combine_rigs(base, records=None, moved=None):
                     for L, a in zip(layers, starts):
                         if a in (L.data.get("animations") or {}):
                             L.data["animations"][start] = L.data["animations"][a]
+                if not rig.get("same_space"):  # placed separately: exact only as a static offset/scale per layer
+                    main = max(range(len(layers)), key=lambda i: len(layers[i].data.get("slots") or []))
+                    try:
+                        for L, pl in zip(layers, rigs.placements(act, main)):
+                            L.place = pl
+                    except (KeyError, TypeError, ZeroDivisionError):
+                        raise rigs.Unsupported("the game draws these layers placed separately (different offsets, scales or renderers)")
                 d, atlas = rigs.combine(layers)
                 pages = [m.group(1) for m in PAGE.finditer(atlas)]
                 if not all(os.path.exists(os.path.join(here, p + ".png")) for p in pages):

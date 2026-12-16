@@ -322,3 +322,11 @@ def test_previews_draw_every_layer_the_clip_animates(game_catalog, tmp_path):
     assert all(abs(f["dx"]) < 1000 and abs(f["dy"]) < 1000 for _, f in shown)  # near the body, in its pixels
     assert len({(f["dx"], f["dy"]) for _, f in shown}) > 3  # the clip moves it
     assert any(not f["on"] for c in clips for l in c.get("layers", []) for f in l["frames"])  # hidden part of the time
+
+
+def test_alternate_skeletons_are_not_combined(game_catalog, tmp_path):
+    """11202 Liu Gregor keeps three skeletons with their renderers off: states the game switches between."""
+    import json as js
+    _, man = _export(game_catalog, ["11202"], tmp_path, contents={"identity": ["spine"]})
+    rigs_ = [js.loads((tmp_path / f["path"]).read_text(encoding="utf-8")) for it in man["items"] for f in it["files"] if f["path"].endswith(".rig.json")]
+    assert rigs_ and all(not r["combined"] and "switches" in r["why"] for r in rigs_)

@@ -237,3 +237,69 @@ def test_finish_moves_the_workers_records_with_the_layers(tmp_path):
     assert [os.path.relpath(r["path"], sp) for r in recs] == ["layers/a.json", "layers/b.json", "layers/b.png"]
     paths = [r["path"] for r in recs + new]
     assert len(paths) == len(set(paths))
+
+
+def test_a_placed_layer_hangs_under_its_own_placement_bone():
+    """A layer the game draws at another offset/scale keeps its own bones, under a bone holding that placement."""
+    L = layers(("Ahab_ism_backhair", BACK, atlas("hair.png", ["22"])), ("Ahab_ism", BODY, atlas("body.png", ["0"])))
+    L[0].place = (10.0, 0.0, 0.5, 0.5)
+    d, _ = rigs.combine(L)
+    by = {b["name"]: b for b in d["bones"]}
+    assert d["bones"][0] == {"name": "limbex_root"}
+    assert by["place@Ahab_ism_backhair"] == {"name": "place@Ahab_ism_backhair", "parent": "limbex_root", "x": 10.0, "y": 0.0,
+                                             "scaleX": 0.5, "scaleY": 0.5}
+    assert by["root@Ahab_ism_backhair"]["parent"] == "place@Ahab_ism_backhair"
+    assert by["hair@Ahab_ism_backhair"]["parent"] == "root@Ahab_ism_backhair" and by["root"]["parent"] == "limbex_root"
+    assert d["slots"][0]["bone"] == "hair@Ahab_ism_backhair"
+    assert "hair@Ahab_ism_backhair" in d["animations"]["idle"]["bones"] and "hair" in d["animations"]["idle"]["bones"]
+
+
+def test_a_placed_layer_must_inherit_its_placement_exactly():
+    L = layers(("a", skel([ROOT, dict(HAIR, transform="noScale")], [], []), ""), ("b", BODY, ""))
+    L[0].place = (1.0, 0.0, 2.0, 2.0)
+    with pytest.raises(rigs.Unsupported, match="noScale"):
+        rigs.combine(L)
+
+
+def test_placements_from_the_prefab():
+    lay = lambda sk, pos, sc, ds=0.002: {"skeleton": sk, "position": [*pos, 0], "scale": [*sc, 1], "data_scale": ds,  # noqa: E731
+                                         "rotation": [0, 0, 0, 1], "anchored": [], "flip": [0, 0], "component": "SkeletonAnimation"}
+    # Maggot Apple: apple and body, both flipped, the apple 0.35 units left
+    p = rigs.placements([lay("apple.json", (-0.04, 0), (-1, 1)), lay("body.json", (-0.39, 0), (-1, 1))], base=1)
+    assert p[1] is None and [round(v, 6) for v in p[0]] == [-175.0, 0.0, 1.0, 1.0]  # x flipped with the base
+    p = rigs.placements([lay("guard.json", (1, 0), (1, 1), 0.004), lay("body.json", (0, 0), (1, 1))], base=1)
+    assert [round(v, 6) for v in p[0]] == [500.0, 0.0, 2.0, 2.0]
+    with pytest.raises(rigs.Unsupported, match="copies"):
+        rigs.placements([lay("pin.json", (-1, 0), (1, 1)), lay("pin.json", (1, 0), (1, 1))], base=0)
+    with pytest.raises(rigs.Unsupported, match="rotation"):
+        rigs.placements([dict(lay("a.json", (0, 0), (1, 1)), rotation=[0, 0, 0.7, 0.7]), lay("b.json", (1, 0), (1, 1))], base=1)
+
+
+def test_finish_combines_separately_placed_layers_with_placement_bones(tmp_path):
+    from limbex import identities
+    sp = tmp_path / "spine"; sp.mkdir()
+    _write(sp, "a", BACK, atlas("a.png", ["22"]), ["a.png"])
+    _write(sp, "b", BODY, atlas("b.png", ["0"]), ["b.png"])
+    lay = lambda n, x: {"skeleton": str(sp / f"{n}.json"), "atlas": [str(sp / f"{n}.atlas")], "active": True,  # noqa: E731
+                        "position": [x, 0, 0], "scale": [1, 1, 1], "data_scale": 0.01, "rotation": [0, 0, 0, 1],
+                        "anchored": [], "flip": [0, 0], "component": "SkeletonAnimation", "animation": "idle"}
+    identities.write_rig({"name": "liu", "prefab": "p", "parent": "x", "same_space": False, "layers": [lay("a", -0.015), lay("b", 0)]})
+    identities.combine_rigs(str(tmp_path), [])
+    rig = json.loads((sp / "liu.rig.json").read_text(encoding="utf-8"))
+    assert rig["combined"], rig.get("why")
+    d = json.loads((sp / rig["combined"]["skeleton"]).read_text(encoding="utf-8"))
+    assert {b["name"]: b for b in d["bones"]}["place@a"]["x"] == -1.5
+
+
+def test_layers_the_game_doesnt_draw_are_not_combined(tmp_path):
+    """[SpineRenderer] rigs keep alternate skeletons with their renderers switched off (10202, 11202): those are
+    states the game switches between, not layers drawn together."""
+    from limbex import identities
+    sp = tmp_path / "spine"; sp.mkdir()
+    _write(sp, "a", BACK, atlas("a.png", ["22"]), ["a.png"])
+    _write(sp, "b", BODY, atlas("b.png", ["0"]), ["b.png"])
+    lay = lambda n, on: {"skeleton": str(sp / f"{n}.json"), "atlas": [str(sp / f"{n}.atlas")], "active": True, "enabled": on}  # noqa: E731
+    identities.write_rig({"name": "alt", "prefab": "p", "parent": "x", "same_space": True, "layers": [lay("a", False), lay("b", True)]})
+    identities.combine_rigs(str(tmp_path), [])
+    rig = json.loads((sp / "alt.rig.json").read_text(encoding="utf-8"))
+    assert rig["combined"] is None and "switches" in rig["why"]

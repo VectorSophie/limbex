@@ -4,6 +4,7 @@
 combine() folds them into one skeleton + atlas that draws the same thing."""
 import copy
 import json
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -20,6 +21,7 @@ class Layer:
     data: dict       # Spine JSON
     atlas: str = ""  # .atlas text
     sources: list = field(default_factory=list)  # [{bundle, path_id}] of the JSON and atlas TextAssets
+    place: tuple = None  # (x, y, scaleX, scaleY) in the combined skeleton's units, if the game draws it elsewhere
 
 
 def _skins(d):
@@ -62,6 +64,25 @@ def _timelines(d, kind, name):
     return {an: a[key][name] for an, a in (d.get("animations") or {}).items() if name in (a.get(key) or {})}
 
 
+def placements(infos, base):
+    """Each layer's static placement relative to infos[base] (rig layer dicts), in that layer's skeleton units:
+    [(x, y, scaleX, scaleY) or None]. Unity draws a vertex v at position + scale * data_scale * v."""
+    for k in ("rotation", "anchored", "flip", "component"):
+        if len({json.dumps(i.get(k)) for i in infos}) > 1:
+            raise Unsupported(f"the layers differ in {k}")
+    names = [os.path.basename(i["skeleton"]) for i in infos]
+    if len(set(names)) < len(names):
+        raise Unsupported("copies of one skeleton placed separately (a group of props, not one character)")
+    B = infos[base]
+    bx, by = B["scale"][0] * B["data_scale"], B["scale"][1] * B["data_scale"]
+    out = []
+    for i in infos:
+        p = ((i["position"][0] - B["position"][0]) / bx, (i["position"][1] - B["position"][1]) / by,
+             i["scale"][0] * i["data_scale"] / bx, i["scale"][1] * i["data_scale"] / by)
+        out.append(None if all(abs(a - b) < 1e-6 for a, b in zip(p, (0, 0, 1, 1))) else p)
+    return out
+
+
 def combine(layers):
     """Layers back to front -> (Spine JSON, atlas text) drawing all of them in one skeleton. Parts that are identical
     (same setup, same timelines) are kept once; anything that would collide gets "@<layer>"."""
@@ -74,16 +95,35 @@ def combine(layers):
            "animations": {}}
     bone_of, bone_tl, cons_of, cons_tl = {}, {}, {}, {}  # merged name -> definition / timelines (for sharing checks)
     maps = []
+    placed = any(L.place for L in layers)
+    if placed:  # placed layers hang under their own placement bone; everything under one new, static root
+        out["bones"].append({"name": "limbex_root"})
+        bone_of["limbex_root"], bone_tl["limbex_root"] = {"name": "limbex_root"}, []
     for li, L in enumerate(layers):
         d = L.data
         bmap, smap, cmap, emap = {}, {}, {}, {}
+        top = "limbex_root"
+        if L.place:
+            x, y, sx, sy = L.place
+            if (sx, sy) != (1, 1):
+                for b in d.get("bones") or []:
+                    if b.get("transform", "normal") != "normal":  # it would ignore the placement's scale
+                        raise Unsupported(f"{L.name}: bone {b['name']} uses {b['transform']}, so it can't be scaled into place")
+            top = f"place@{L.name}"
+            pb = {"name": top, "parent": "limbex_root", "x": x, "y": y, "scaleX": sx, "scaleY": sy}
+            out["bones"].append(pb)
+            bone_of[top], bone_tl[top] = pb, []
         for b in d.get("bones") or []:
             nb = dict(b)
             if "parent" in b:
                 nb["parent"] = bmap[b["parent"]]
+            elif placed:
+                nb["parent"] = top
             tl = _timelines(d, "bone", b["name"])
             name = b["name"]
-            if name in bone_of:
+            if L.place:
+                name = f"{name}@{L.name}"  # never shared: the same-named bone elsewhere sits somewhere else
+            elif name in bone_of:
                 same = {**bone_of[name], "name": None} == {**nb, "name": None} and bone_tl[name] == tl
                 if same:
                     bmap[b["name"]] = name
@@ -274,6 +314,7 @@ def find(objects, saved, target, key):
         groups[(names[-1], tuple(reversed(names[1:])))].append({
             "skeleton": saved[key(js)], "atlas": [saved[key(a)] for a in atl], "game_object": gt["m_Name"],
             "component": "SkeletonGraphic" if graphic else "SkeletonAnimation", "active": bool(gt.get("m_IsActive", 1)),
+            "enabled": bool(t.get("m_Enabled", 1)) and bool(rend.get("m_Enabled", 1)),  # drawn, not just present
             "skin": t.get("initialSkinName") or "default",
             "animation": t.get("startingAnimation" if graphic else "_animationName") or None,
             "loop": bool(t.get("startingLoop" if graphic else "loop", 0)), "time_scale": t.get("timeScale", 1),
@@ -288,7 +329,7 @@ def find(objects, saved, target, key):
             continue
         # UI (SkeletonGraphic) draws in hierarchy order; mesh renderers by sorting layer/order, then hierarchy
         ls.sort(key=lambda l: (l["sorting"], l["sibling"]) if l["component"] == "SkeletonAnimation" else (0, 0, l["sibling"]))
-        act = [l for l in ls if l["active"]]
+        act = [l for l in ls if l["active"] and l["enabled"]]
         space = {json.dumps([l[k] for k in ("position", "anchored", "rotation", "scale", "data_scale", "flip", "component")])
                  for l in act}
         stems = [re.sub(r"\.json$", "", l["skeleton"].replace("\\", "/").rsplit("/", 1)[-1]) for l in act]
