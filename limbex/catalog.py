@@ -37,6 +37,20 @@ def bundle_files(cache_dir, game_dir=None):
     return files
 
 
+SCAN_BASE_MB = 150  # a scan process: interpreter + UnityPy + one parsed file
+
+
+def scan_mb(path):
+    """Memory a scan of this file needs: twice what gets decompressed (the header scan: its serialized files;
+    the full loader, for anything else: all of it)."""
+    from . import bundlehead
+    try:
+        ser, _ = bundlehead.sizes(path)
+    except bundlehead.Unsupported:
+        ser = os.path.getsize(path) if os.path.exists(path) else 0
+    return SCAN_BASE_MB + 2 * ser / 1e6
+
+
 class Catalog:
     def __init__(self, path):
         self.path = str(path)
@@ -117,6 +131,22 @@ class Catalog:
                 futs = {ex.submit(index._scan, f): f for f in todo}
                 for fu in as_completed(futs):
                     got(futs[fu], fu.result())
+        return {"changed": len(todo), "failed": failed, "total": len(bundle_files(cache_dir, game_dir))}
+
+    def scan_with(self, sched, cache_dir, game_dir=None, progress=None, cancelled=lambda: False, warn=None):
+        """Scan as budgeted scheduler jobs (memory admission, retry alone once, cancel); each result is stored when it
+        arrives, so cancel or a crash keeps everything finished so far and the next scan resumes."""
+        from .kinds import Job
+        todo = self.plan_scan(cache_dir, game_dir)
+        jobs = [Job(f, f, st[0], "limbex.index:_scan", {"path": f}, mb=scan_mb(f)) for f, st in todo.items()]
+        failed = 0
+
+        def got(r):
+            nonlocal failed
+            f = r.job.unit
+            res = r.value if r.ok else ([(f, 0, "ERROR", r.error, "")], [], [])
+            failed += not self.store_scan(f, todo[f], *res)
+        sched.run(jobs, progress, cancelled, warn=warn, on_result=got)
         return {"changed": len(todo), "failed": failed, "total": len(bundle_files(cache_dir, game_dir))}
 
     def dep_bytes(self, bundle):

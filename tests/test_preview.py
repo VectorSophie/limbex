@@ -69,6 +69,6 @@ def test_evicted_bundles_are_freed(monkeypatch):
     try:
         for b in ("a", "b", "c"):
             preview._env(b)
-        assert refs[0]() is None and refs[1]() is not None
+        assert refs[0]() is None and refs[1]() is None and refs[2]() is not None  # one bundle held per worker
     finally:
         gc.enable()

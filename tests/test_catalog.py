@@ -195,3 +195,45 @@ def test_header_loader_refuses_what_it_does_not_cover(tmp_path):
             bundlehead.load(str(f))
     with pytest.raises(bundlehead.Unsupported):
         bundlehead.load(str(tmp_path / "missing"))
+
+
+def _sched(budget=8000):
+    from concurrent.futures import ThreadPoolExecutor
+    from limbex.backend import scheduler
+    return scheduler.Scheduler(4, budget, executor=lambda n: ThreadPoolExecutor(n))
+
+
+def test_scheduled_scan_stores_as_it_goes_and_reports_failures(tmp_path, monkeypatch):
+    files = _bundles(tmp_path, 5)
+    stored = []
+    def scan(path):
+        if path == files[2]:
+            raise MemoryError("worker ran out")
+        return _fake_scan(path)
+    monkeypatch.setattr(index, "_scan", scan)
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    real = cat.store_scan
+    monkeypatch.setattr(cat, "store_scan", lambda *a: stored.append(a[0]) or real(*a))
+    prog = []
+    r = cat.scan_with(_sched(), tmp_path / "cache", None, progress=lambda d, t: prog.append((d, t)))
+    assert r == {"changed": 5, "failed": 1, "total": 5}
+    assert sorted(stored) == sorted(files) and prog[-1] == (5, 5)
+    st = cat.state()
+    assert st["errors"][0][0] == files[2] and "MemoryError" in st["errors"][0][1] and not st["complete"]
+
+
+def test_scheduled_scan_cancel_keeps_what_finished(tmp_path, monkeypatch):
+    import time
+    files = _bundles(tmp_path, 12)
+    monkeypatch.setattr(index, "_scan", lambda path: (time.sleep(0.05), _fake_scan(path))[1])
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    done = []
+    cat.scan_with(_sched(), tmp_path / "cache", None, progress=lambda d, t: done.append(d), cancelled=lambda: len(done) >= 5)
+    n = cat.counts()["bundles"]
+    assert 0 < n < 12 and cat.state()["pending"] == 12 - n
+
+
+def test_scan_estimate_comes_from_the_header(tmp_path):
+    from limbex import bundlehead
+    f = tmp_path / "plain.assets"; f.write_bytes(b"\0" * 2_000_000)
+    assert catalog.scan_mb(str(f)) >= 2 * 2  # not a bundle: the full loader, sized by the file

@@ -58,15 +58,13 @@ _ENVS = OrderedDict()
 
 
 def _env(bundle):
-    """Keep the last two bundles open per process: neighbouring cards usually share one."""
-    if bundle in _ENVS:
-        _ENVS.move_to_end(bundle)
-    else:
-        _ENVS[bundle] = unity.load(bundle)
-        if len(_ENVS) > 2:
-            while len(_ENVS) > 2:
-                _ENVS.popitem(last=False)
+    """Keep the last bundle open per process (neighbouring requests usually share it); one, not more: an idle worker
+    holding two big bundles kept ~1 GB."""
+    if bundle not in _ENVS:
+        if _ENVS:
+            _ENVS.clear()
             unity.release_memory()  # evicted environments are cycles: without this they pile up until gc runs
+        _ENVS[bundle] = unity.load(bundle)
     return _ENVS[bundle]
 
 

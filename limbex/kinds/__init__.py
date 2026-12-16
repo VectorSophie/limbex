@@ -37,6 +37,7 @@ class Job:
     fn: str                # "module:function" worker entry point
     args: dict
     dep_bytes: int = 0     # bundles it pulls in through external references (Catalog.dep_bytes)
+    mb: float = 0          # its own memory estimate, if it knows better than the bundle-size formula
 
 
 def plain(text):

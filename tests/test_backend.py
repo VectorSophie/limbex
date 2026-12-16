@@ -170,3 +170,26 @@ def test_workers_capped_at_61_on_windows(monkeypatch):
     assert server._workers(NS(config={})) == 61 and server._workers(NS(config={"workers": "100"})) == 61
     monkeypatch.setattr(server.sys, "platform", "linux")
     assert server._workers(NS(config={})) == 127
+
+
+def test_one_budget_covers_backend_frontend_and_previews(tmp_path, monkeypatch):
+    import io
+    import time
+    from limbex.backend import server
+    monkeypatch.setattr(server, "PREVIEW_IDLE_S", 0.5)
+    s = server.Server(io.StringIO(), tmp_path)
+    s.config["memory_mb"] = "6000"; s.apply_budget()
+    base = s.budget.free()
+    assert base == 6000 - server.BACKEND_MB - server.FRONTEND_MB
+    s.previews()
+    assert s.budget.free() == base - server.PREVIEW_WORKERS * server.PREVIEW_MB
+    time.sleep(2)  # idle: workers shut down and their memory goes back to the budget
+    assert s._previews is None and s.budget.free() == base
+
+
+def test_memory_setting_rebuilds_the_budget(tmp_path):
+    import io
+    from limbex.backend import server
+    s = server.Server(io.StringIO(), tmp_path)
+    server.config_set(s, {"memory_mb": "5000"})
+    assert s.budget.total == 5000

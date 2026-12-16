@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -30,6 +31,13 @@ BUILTIN_PRESETS = [{"name": "Slay the Spire 2", "builtin": True,
                     "options": {"formats": "both", "spine_version": "4.2.11", "layout": "sinner", "container": "folder"}}]
 
 
+BACKEND_MB = 800    # this process: catalog, static game data, skin work (measured 745 MB held)
+FRONTEND_MB = 250   # the raylib window: fonts, game UI textures, previews on screen
+PREVIEW_WORKERS, PREVIEW_MB = 2, 900  # measured 660-1083 MB per worker holding bundles
+PREVIEW_IDLE_S = 90  # unused this long: preview workers exit and give their memory back
+SCAN_PROCS = 8       # more scan processes mostly add start-up cost (32 s at 8 vs 62 s at 4 for the whole cache)
+
+
 class Server:
     def __init__(self, out, app_dir, base_dir=None):
         self.out, self.app_dir = out, Path(app_dir)
@@ -49,6 +57,17 @@ class Server:
         self.state = {}
         self._previews = None
         self.plock = threading.Lock()
+        self.preview_used = 0.0
+        self.apply_budget()
+
+    def apply_budget(self):
+        """One memory ledger shared by indexing, exports, previews and the two processes' own baselines."""
+        from .scheduler import Budget, default_budget
+        self.budget = Budget(default_budget(self.config.get("memory_mb", "auto")))
+        self.budget.force("backend", BACKEND_MB)
+        self.budget.force("frontend", FRONTEND_MB)
+        if self._previews is not None:
+            self.budget.force("previews", PREVIEW_WORKERS * PREVIEW_MB)
 
     def previews(self):
         """Persistent pool for thumbnails/animations; workers keep recent bundles open."""
@@ -58,12 +77,44 @@ class Server:
                 from multiprocessing import get_context
                 from .. import unity
                 from .lifetime import worker_init
-                self._previews = ProcessPoolExecutor(3, mp_context=get_context("spawn"), initializer=worker_init,
+                self._previews = ProcessPoolExecutor(PREVIEW_WORKERS, mp_context=get_context("spawn"), initializer=worker_init,
                                                      initargs=(unity.use_cab_map, (self.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+                self.budget.force("previews", PREVIEW_WORKERS * PREVIEW_MB)
+                threading.Thread(target=self._preview_reaper, daemon=True).start()
+            self.preview_used = time.time()
             return self._previews
 
+    def _preview_reaper(self):
+        while True:
+            time.sleep(min(PREVIEW_IDLE_S / 4, 5))
+            with self.plock:
+                if self._previews is None:
+                    return
+                if time.time() - self.preview_used > PREVIEW_IDLE_S:
+                    self.drop_previews()
+                    return
+
+    def drop_previews(self):
+        """Kill the preview workers (they hold bundles) and give their memory back. Call with plock held."""
+        if self._previews is not None:
+            for p in list((getattr(self._previews, "_processes", None) or {}).values()):
+                p.kill()
+            self._previews.shutdown(wait=False, cancel_futures=True)
+            self._previews = None
+        self.budget.give("previews")
+
     def run_preview(self, fn, *a):
-        return self.previews().submit(fn, *a).result()
+        from concurrent.futures.process import BrokenProcessPool
+        for attempt in (0, 1):  # a crashed worker breaks the pool: start a fresh one once
+            try:
+                r = self.previews().submit(fn, *a).result()
+                self.preview_used = time.time()
+                return r
+            except BrokenProcessPool:
+                with self.plock:
+                    self.drop_previews()
+                if attempt:
+                    raise
 
     # ── output
     def emit(self, obj):
@@ -135,6 +186,8 @@ def config_get(s):
 def config_set(s, values):
     s.config.update(values)
     s.save_config()
+    if "memory_mb" in values:  # running jobs keep their reservations in the old ledger; new work uses the new one
+        s.apply_budget()
     return s.config
 
 
@@ -225,9 +278,15 @@ def _rescan(job, s):
         raise Failure(e["status"], e["fix"])
     v = unity.set_unity_version(paths.game_data(e["game"]))
     job.progress("index", 0, 0)
-    from .scheduler import default_budget, scan_procs
-    r = s.catalog.scan(e["cache"], e["game"], procs=scan_procs(_workers(s), default_budget(s.config.get("memory_mb", "auto"))), unity_version=v,
-                       progress=lambda d, t: (job.check(), job.progress("index", d, t)))
+    from .lifetime import worker_init
+    from .scheduler import Scheduler
+    sched = Scheduler(min(_workers(s), SCAN_PROCS), s.budget, initializer=worker_init, initargs=(unity.use_cab_map, ({}, v)))
+    job.pools = sched.pools  # cancel / shutdown kill these workers
+    r = s.catalog.scan_with(sched, e["cache"], e["game"], progress=lambda d, t: job.progress("index", d, t),
+                            cancelled=job.cancelled.is_set, warn=lambda j, m: job.log(f"{os.path.basename(j.unit)}: {m}", "warn"))
+    job.check()
+    if r["failed"]:
+        job.log(f"{r['failed']} bundle(s) couldn't be read this time; they'll be retried on the next rescan (details: F1)", "warn")
     unity.use_cab_map(s.catalog.cab_map(), v)
     job.progress("entities", 0, 1)
     catalog.rebuild_entities(s.catalog, e["game"])
@@ -237,8 +296,7 @@ def _rescan(job, s):
         job.progress("skin", 0, 1)
         skin.extract(s.catalog, s.app_dir / "skin", lambda d, t: job.progress("skin", d, t))
     with s.plock:  # the asset map may have changed: start a fresh preview pool next time
-        if s._previews:
-            s._previews.shutdown(wait=False, cancel_futures=True); s._previews = None
+        s.drop_previews()
     s.state["ready"] = True
     return dict(r, entities=s.catalog.counts()["entities"])
 
@@ -355,9 +413,10 @@ def _export_job(job, s, selection, o, out_dir):
         conv = deps.converter(s.config, s.app_dir)[0]
         if not conv:
             raise Failure("converter_missing", "Converting to .skel needs the Spine converter. Get it in Settings, or export the original files only.")
-    sched = Scheduler(_workers(s), default_budget(s.config.get("memory_mb", "auto")), {}, initializer=worker_init,
+    sched = Scheduler(_workers(s), s.budget, {}, initializer=worker_init,
                       initargs=(unity.use_cab_map, (s.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
     job.pools = sched.pools  # cancel / shutdown kill these workers
+    sched.warn = lambda j, m: job.log(f"{j.unit}: {m}", "warn")
     try:
         return export.run(s.catalog, selection, o, out_dir, sched, lambda st, d, t: job.progress(st, d, t),
                           job.cancelled.is_set, job.id, conv)

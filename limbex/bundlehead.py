@@ -103,3 +103,24 @@ def load(path):
     except Exception as e:  # malformed: a header field pointing outside the file, a bad block, ...
         raise Unsupported(f"{type(e).__name__}: {e}") from e
     return env
+
+
+class _Sizes(HeaderBundle):
+    def read_fs(self, reader):
+        nodes, data = super().read_fs(reader)
+        self.sizes = (sum(n.size for n in nodes), data.size)
+        return [], data  # read nothing
+
+
+def sizes(path):
+    """-> (bytes of serialized files, bytes of all uncompressed data) from the header alone. Raises Unsupported."""
+    try:
+        with open(path, "rb") as fh:
+            if fh.read(8) != b"UnityFS\0":
+                raise Unsupported("not a UnityFS bundle")
+            mm = mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ)
+        return _Sizes(EndianBinaryReader(memoryview(mm)), UnityPy.Environment(), name=os.path.basename(path)).sizes
+    except Unsupported:
+        raise
+    except Exception as e:
+        raise Unsupported(f"{type(e).__name__}: {e}") from e

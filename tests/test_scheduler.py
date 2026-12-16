@@ -55,10 +55,14 @@ def test_admission_never_exceeds_budget():
     assert LIVE["max"] <= 8000
 
 
-def test_giant_runs_alone():
+def test_giant_runs_alone(monkeypatch):
     reset()
-    res = sched(8000).run([job("a", 10), job("giant", 400), job("b", 10), job("c", 10)], None, lambda: False)
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 64000)  # the machine has room, the budget doesn't
+    warned = []
+    res = sched(8000).run([job("a", 10), job("giant", 400), job("b", 10), job("c", 10)], None, lambda: False,
+                          warn=lambda j, m: warned.append((j.unit, m)))
     assert all(r.ok for r in res) and not LIVE["giant_shared"]
+    assert [u for u, _ in warned] == ["giant"] and "budget" in warned[0][1]
 
 
 def test_retry_once_alone_then_fail():
@@ -154,3 +158,66 @@ def test_scan_procs_bounded_by_memory():
     assert scheduler.scan_procs(127, 16000) == 16000 // scheduler.SCAN_MB
     assert scheduler.scan_procs(4, 100000) == 4
     assert scheduler.scan_procs(8, 10) == 1
+
+
+def test_unit_bigger_than_budget_and_free_memory_fails_with_a_reason(monkeypatch):
+    reset()
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 3000)
+    res = {r.job.unit: r for r in sched(8000).run([job("giant", 400), job("a", 10)], None, lambda: False)}
+    assert res["a"].ok and not res["giant"].ok
+    assert "about 11" in res["giant"].error and "free" in res["giant"].error  # needs ~11.7 GB, says so
+    assert res["giant"].attempts == 0 and LIVE["max"] < 3000                   # never started
+
+
+def test_schedulers_share_one_budget():
+    reset()
+    b = scheduler.Budget(3000)
+    outs = []
+    ts = [threading.Thread(target=lambda k=k: outs.append(sched(b).run([job(f"{k}{i}", 50) for i in range(12)], None, lambda: False)))
+          for k in "xyz"]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert all(r.ok for o in outs for r in o) and LIVE["max"] <= 3000 and b.free() == 3000
+
+
+def test_reservations_by_others_count():
+    reset()
+    b = scheduler.Budget(3000)
+    b.force("previews", 2000)
+    sched(b).run([job(f"j{i}", 20) for i in range(10)], None, lambda: False)
+    assert LIVE["max"] <= 1000
+
+
+def test_explicit_estimate_and_streamed_results():
+    reset()
+    j = Job("s", "s", 10**9, "test_scheduler:work", {"mb": 300, "name": "s"}, mb=300)
+    got = []
+    res = sched(1000).run([j], None, lambda: False, on_result=got.append)
+    assert res[0].ok and got == res  # 1 GB bundle, but its own estimate (300 MB) fits: not a giant
+
+
+def test_long_held_reservations_do_not_deadlock(monkeypatch):
+    reset()
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 64000)
+    b = scheduler.Budget(3000)
+    b.force("previews", 2500)  # held for the whole run
+    t = time.time()
+    res = sched(b).run([job("j", 20)], None, lambda: False)  # ~675 MB: fits the total, not what's left
+    assert res[0].ok and time.time() - t < 10
+
+
+def test_scheduler_level_warn_is_used(monkeypatch):
+    reset()
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 64000)
+    s = sched(8000); got = []
+    s.warn = lambda j, m: got.append(j.unit)
+    s.run([job("giant", 400)], None, lambda: False)
+    assert got == ["giant"]
+
+
+def test_available_memory_respects_a_cgroup_limit(tmp_path):
+    (tmp_path / "proc").mkdir(); (tmp_path / "proc" / "cgroup").write_text("0::/user.slice/limbex.scope\n")
+    cg = tmp_path / "cg" / "user.slice" / "limbex.scope"; cg.mkdir(parents=True)
+    (cg / "memory.max").write_text(str(8 * 2**30) + "\n"); (cg / "memory.current").write_text(str(2 * 2**30) + "\n")
+    assert scheduler._cgroup_free_mb(str(tmp_path / "cg"), str(tmp_path / "proc" / "cgroup")) == 6 * 1024
+    (cg / "memory.max").write_text("max\n")
+    assert scheduler._cgroup_free_mb(str(tmp_path / "cg"), str(tmp_path / "proc" / "cgroup")) is None
