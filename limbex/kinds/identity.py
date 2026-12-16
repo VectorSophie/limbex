@@ -1,4 +1,5 @@
 """Identities: one per personality entry in the game's static data."""
+import functools
 import os
 import re
 
@@ -15,7 +16,9 @@ SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 CONTENTS = (("poses", {"en": "Poses", "kr": "포즈", "jp": "ポーズ"}, True),
             ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
-            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
+            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True),
+            # other characters drawn in her animations (Hanafuda's Meursault): off unless asked for; the UI names them
+            ("partners", {"en": "Partners", "kr": "파트너", "jp": "パートナー"}, False))
 
 
 def entities(static, loc):
@@ -65,11 +68,33 @@ def _rows(db, e):
     return _prefabs(db, e) + db.select(type="Sprite", name_glob=f"{e.key}[0-9][0-9]*")
 
 
+APPEAR = re.compile(r"(?:^|/)(\d+)_[^_/]+_\w+?Appear\w*\.prefab$")
+
+
+@functools.lru_cache(maxsize=2)
+def _characters(game):
+    from .. import catalog, characters
+    return characters.names(catalog.load_loc(game, ["ScenarioModelCodes"]))
+
+
 def plan(db, e, options):
     jobs = identities.plan(_rows(db, e), _sinner(e), only_ids={e.key})
+    chars = _characters(db.meta("game")) if db.meta("game") else {}
+    for j in jobs:  # identities sharing a bundle (Ishmael's 10801-10804) each take only what their own model reaches
+        j["others"] = sorted({os.path.basename(r[4])[:-len(".prefab")] for r in db.select(type="GameObject", bundle=j["bundle"])
+                              if (m := APPEAR.search(r[4])) and m[1] != j["id"]})
+        j["shared"] = bool(j["others"])
+        j["characters"] = chars
+        j["me"] = [_sinner(e).name, *_sinner(e).spellings, j["folder"].split("_", 1)[-1]]
     return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
                 "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
             for j in jobs]
+
+
+def partners_context(db, e):
+    """(characters table, her own names) for telling partners apart."""
+    jobs = plan(db, e, None)
+    return (jobs[0].args["job"]["characters"], jobs[0].args["job"]["me"]) if jobs else ({}, [])
 
 
 def folder(e, options):

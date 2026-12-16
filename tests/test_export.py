@@ -158,3 +158,54 @@ def test_export_stage_announced_before_first_unit(fake, tmp_path):
     stages = []
     export.run(fake[0], SEL, export.Options(), tmp_path / "out", _sched(), lambda s, d, n: stages.append((s, d)), lambda: False, "j6")
     assert ("export", 0) in stages
+
+
+def test_asset_failures_reach_the_result_and_manifest(tmp_path, monkeypatch):
+    """A unit that exported most files but lost some reports each lost asset, instead of a bare count."""
+    import json
+    from limbex import export
+    from limbex.backend.scheduler import Result
+
+    class Kind:
+        CONTENTS = ()
+        def plan(self, cat, e, o):
+            from limbex.kinds import Job
+            return [Job("b", "b", 1, "x:y", {"out": None})]
+        def folder(self, e, o):
+            return "unit"
+    k = Kind()
+    monkeypatch.setattr(export.kinds, "get", lambda kind: k)
+    monkeypatch.setattr(export.kinds, "load", lambda cat, kind, key: object())
+    monkeypatch.setattr(export, "_stale", lambda cat, b: False)
+    lost = {"path_id": 7, "name": "skill1_3", "type": "Sprite", "error": "ValueError: bad"}
+
+    class Sched:
+        def run(self, jobs, progress, cancelled, **kw):
+            (tmp_path / "staging-out").mkdir(exist_ok=True)
+            return [Result(jobs[0], True, {"files": [], "counts": {"poses": 3, "failed": 1, "failures": [lost]}}, None, 1)]
+    r = export.run(None, [{"kind": "identity", "key": "1"}], export.Options(), tmp_path / "out", Sched(), None, lambda: False, "t")
+    assert any(f.get("code") == "asset_failed" and f.get("asset") == lost for f in r["failed"]), r["failed"]
+    man = json.loads((tmp_path / "out" / "limbex-manifest.json").read_text(encoding="utf-8"))
+    assert any(f.get("asset") == lost for f in man["failed"])
+
+
+def test_unspecified_contents_mean_the_kinds_defaults(tmp_path, monkeypatch):
+    from limbex import export
+    from limbex.kinds import Job
+    seen = []
+
+    class Kind:
+        CONTENTS = (("poses", {}, True), ("partners", {}, False))
+        def plan(self, cat, e, o):
+            return [Job("b", "b", 1, "x:y", {"out": None, "want": None})]
+        def folder(self, e, o):
+            return "unit"
+    monkeypatch.setattr(export.kinds, "get", lambda kind: Kind())
+    monkeypatch.setattr(export.kinds, "load", lambda cat, kind, key: object())
+    monkeypatch.setattr(export, "_stale", lambda cat, b: False)
+
+    class Sched:
+        def run(self, jobs, progress, cancelled, **kw):
+            seen.append(jobs[0].args["want"]); return []
+    export.run(None, [{"kind": "identity", "key": "1"}], export.Options(), tmp_path / "out", Sched(), None, lambda: False, "t")
+    assert seen == [["poses"]]

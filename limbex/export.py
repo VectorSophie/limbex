@@ -161,7 +161,7 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
                 if _stale(cat, j.bundle):
                     failed.append(dict(it, code="stale_bundle", message="The game updated since the last scan; rescan and try again."))
                     continue
-                j.args.update(out=str(base), **({"want": o.contents.get(it["kind"])} if "want" in j.args else {}),
+                j.args.update(out=str(base), **({"want": o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])} if "want" in j.args else {}),
                               **({"png": o.png} if "png" in j.args else {}))
                 jobs.append(j); owner[id(j)] = it
         progress and progress("export", 0, len(jobs))
@@ -174,6 +174,8 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
             if not r.ok:
                 failed.append(dict(it, code="unit_failed", message=r.error)); continue
             records.setdefault((it["kind"], it["key"]), []).extend(r.value.get("files", []))
+            failed += [dict(it, code="asset_failed", message=f"{a['name']}: {a['error']}", asset=a)
+                       for a in (r.value.get("counts") or {}).get("failures", [])]
         for it in selection:  # post passes per kind (Spine atlas pages, conversion)
             mod = kinds.get(it["kind"])
             if hasattr(mod, "finish") and (it["kind"], it["key"]) in records:

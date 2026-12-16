@@ -6,9 +6,9 @@ import struct
 from collections import OrderedDict
 from pathlib import Path
 
-from . import identities, kinds, unity
+from . import characters, identities, kinds, unity
 
-VERSION = 2  # bump when preview output changes: old cached previews are then ignored
+VERSION = 3  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -83,13 +83,20 @@ def make_thumb(bundle, path_id, dst, size):
     return dst
 
 
-def make_anim(bundle, path_id, dst_dir):
+def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
+    """Clips of the body renderer, plus the other characters drawn in them (partners: [{lang: name}])."""
     root = _obj(bundle, path_id)
     if root is None:
-        return {"clips": [], "bundles": [bundle]}
+        return {"clips": [], "bundles": [bundle], "partners": []}
     d = Path(dst_dir); d.mkdir(parents=True, exist_ok=True)
     clips, bundles = [], {bundle}
-    for o in identities._reachable(root).values():
+    reached = identities._reachable(root)
+    c, partners = characters.Characters(chars or {}), {}
+    for s, names in identities._clip_use(reached).values():
+        role, who = identities.classify(identities._sheet(s)[1], names, False, c, me)
+        if role == "partner":
+            partners[who["en"]] = who
+    for o in reached.values():
         if o.type.name != "AnimationClip":
             continue
         try:
@@ -107,7 +114,7 @@ def make_anim(bundle, path_id, dst_dir):
             s = identities._target(o, p["m_FileID"], p["m_PathID"])
             if s is None:
                 frames.append({"t": round(t, 4), "file": None, "px": 0, "py": 0, "w": 0, "h": 0}); continue
-            bundles.add(s.assets_file.parent.path if getattr(s.assets_file, "parent", None) is not None and hasattr(s.assets_file.parent, "path") else bundle)
+            bundles.add(unity.CAB_MAP.get(s.assets_file.name.lower(), bundle))
             sd = s.read()
             f = d / f"{s.path_id & 0xffffffffffff:x}.png"
             if not f.exists():
@@ -120,7 +127,7 @@ def make_anim(bundle, path_id, dst_dir):
                            "py": round((1 - sd.m_Pivot.y) * h, 1), "w": int(w), "h": int(h)})
         clips.append({"name": o.peek_name(), "frames": frames})
     clips.sort(key=lambda c: clip_rank(c["name"]))
-    return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str))}
+    return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
 
 
 def _direct(fn, *a):
@@ -152,8 +159,9 @@ def anim(cat, kind, key, app_dir, run=_direct):
     if not src:
         return {"clips": []}
     d = Path(app_dir) / "previews" / kind / key / "anim"
-    r = run(make_anim, src[0], src[1], str(d))
-    out = {"clips": r["clips"]}
+    chars, me = kinds.get(kind).partners_context(cat, e) if hasattr(kinds.get(kind), "partners_context") else ({}, [])
+    r = run(make_anim, src[0], src[1], str(d), chars, me)
+    out = {"clips": r["clips"], "partners": r.get("partners", [])}
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])
     return out

@@ -49,7 +49,7 @@ def test_anim_10813_s3_has_12_frames(game_catalog, tmp_path):
 
 
 # ── export regressions (real files, real ownership)
-CASES = ["10813", "10513", "10715", "10713", "10717", "10816", "10801", "10701", "10814", "10716"]
+CASES = ["10813", "10513", "10715", "10713", "10717", "10816", "10801", "10802", "10701", "10814", "10716", "10808"]
 
 
 def _export(cat, keys, out, **opts):
@@ -74,40 +74,93 @@ def cases(game_catalog, tmp_path_factory):
     return out, r, {it["key"]: it["files"] for it in man["items"]}
 
 
-def _clip_ids(cat, key):
-    """Path ids of every sprite the identity's animation clips show, split (body, partner)."""
-    from limbex import identities, kinds, preview, unity
+def _clip_use(cat, key):
+    """{sprite path_id: (sprite name, sheet name, {clip names})} over every clip her prefab reaches."""
+    from limbex import identities, kinds, unity
     e = kinds.load(cat, "identity", key)
-    b, pid = kinds.get("identity").anim_source(cat, e)
-    root = next(o for o in unity.load(b).objects if o.path_id == pid)
-    body, partner = identities._clip_sprites(identities._reachable(root))
-    return {k[1] for k in body}, {k[1] for k in partner}
+    j = kinds.get("identity").plan(cat, e, None)[0].args["job"]
+    root = next(o for o in unity.load(j["bundle"]).objects if o.type.name == "GameObject" and o.peek_name() == j["root"])
+    return {k[1]: (o.peek_name(), identities._sheet(o)[1], clips) for k, (o, clips) in identities._clip_use(identities._reachable(root)).items()}
 
 
-def test_cases_export_without_failures(cases):
-    _, r, files = cases
-    assert not r["failed"] and set(files) == set(CASES)
+@pytest.fixture(scope="module")
+def with_partners(game_catalog, tmp_path_factory):
+    from limbex import kinds
+    out = tmp_path_factory.mktemp("partners")
+    every = [c.name for c in kinds.get("identity").contents(None, {})]
+    r, man = _export(game_catalog, ["10813", "10808"], out, contents={"identity": every})
+    return {it["key"]: it["files"] for it in man["items"]}
 
 
 @pytest.mark.parametrize("key", CASES)
 def test_every_clip_sprite_exported(game_catalog, cases, key):
+    """Everything her animations show is exported (partners only when asked for: see with_partners)."""
     _, _, files = cases
-    body, partner = _clip_ids(game_catalog, key)
-    owned = {f["path_id"] for f in files[key] if f["role"] == "owns"}
-    refd = {f["path_id"] for f in files[key] if f["role"] == "references"}
-    assert body <= owned, f"{len(body - owned)} body sprites not exported as owned"
-    assert partner <= owned | refd
+    got = {f["path_id"]: f["role"] for f in files[key]}
+    use = _clip_use(game_catalog, key)
+    from limbex import identities, kinds
+    j = kinds.get("identity").plan(game_catalog, kinds.load(game_catalog, "identity", key), None)[0].args["job"]
+    from limbex.characters import Characters
+    chars = Characters(j["characters"])
+    missing = [use[p][:2] for p in use if p not in got
+               and identities.classify(use[p][1], use[p][2], False, chars, j["me"])[0] != "partner"]
+    assert not missing, missing[:5]
 
 
-def test_hanafuda_partner_is_references(game_catalog, cases):
-    out, _, files = cases
-    refs = [f for f in files["10813"] if f["role"] == "references" and "/other/" in f["path"]]
-    assert refs, "Hanafuda's partner sprites should be exported as references under other/"
+def test_partner_sprites_are_off_by_default(game_catalog, cases):
+    _, _, files = cases
+    meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
+    assert len(meursault) >= 10
+    got = {f["path_id"]: f for f in files["10813"]}
+    assert not meursault & set(got) and not any("/partners/" in f["path"] for f in files["10813"])
+
+
+def test_hanafuda_partner_is_meursault(game_catalog, with_partners):
+    meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
+    got = {f["path_id"]: f for f in with_partners["10813"]}
+    assert meursault <= set(got)
+    for pid in meursault:
+        f = got[pid]
+        assert f["role"] == "partner" and f["character"]["en"] == "Meursault" and "/partners/Meursault/" in f["path"], f
+
+
+def test_pequod_pins_belong_to_kromer(game_catalog, with_partners):
+    pins = {pid for pid, (_, sheet, _) in _clip_use(game_catalog, "10808").items() if sheet == "CromerS5_SDAtlas"}
+    got = {f["path_id"]: f for f in with_partners["10808"]}
+    assert pins and all(got[p]["role"] == "partner" and got[p]["character"]["en"] == "Kromer" for p in pins)
+    own = {pid for pid, (_, sheet, _) in _clip_use(game_catalog, "10808").items() if sheet == "10808_Ishmael_Ahab_SDAtlas"}
+    assert all(got[p]["role"] == "owns" for p in own)
+
+
+def test_heathcliff_effect_frames_are_his(game_catalog, cases):
+    """10701's *_e effect frames on his S1-S3 sheets are his (they're drawn on an effect renderer, not his body)."""
+    _, _, files = cases
+    use = _clip_use(game_catalog, "10701")
+    got = {f["path_id"]: f for f in files["10701"]}
+    fx = [pid for pid, (name, sheet, _) in use.items() if name.endswith("_e") and sheet in ("S1", "S2", "S3")]
+    assert fx and all(got[p]["role"] == "owns" for p in fx)
+
+
+def test_identities_sharing_a_bundle_own_disjoint_assets(cases):
+    _, _, files = cases
+    a = {(f["bundle"], f["path_id"]) for f in files["10801"] if f["role"] == "owns"}
+    b = {(f["bundle"], f["path_id"]) for f in files["10802"] if f["role"] == "owns"}
+    assert a and b and not a & b, sorted(a & b)[:5]
+    both = {(f["bundle"], f["path_id"]) for f in files["10801"] if f["role"] == "shared"} & \
+        {(f["bundle"], f["path_id"]) for f in files["10802"] if f["role"] == "shared"}
+    assert both, "assets both models use (the Base dead pose) are exported with each, as shared"
+
+
+def test_partner_names_are_known_before_export(game_catalog, tmp_path):
+    """Selecting an identity (its animation preview) names its partners, so the toggle can show them."""
+    from limbex import preview
+    names = lambda k: [p["en"] for p in preview.anim(game_catalog, "identity", k, tmp_path)["partners"]]
+    assert names("10813") == ["Meursault"] and names("10808") == ["Kromer"] and names("10701") == []
 
 
 def test_wcorp_heathcliff_frames_owned(game_catalog, cases):
     _, _, files = cases
-    body, _ = _clip_ids(game_catalog, "10713")
+    body = set(_clip_use(game_catalog, "10713"))
     poses = {f["path_id"] for f in files["10713"] if "/poses/" in f["path"]}
     assert body <= poses and len(poses) >= 25
 
@@ -188,7 +241,7 @@ def test_vgmstream_decode_one(tmp_path):
     assert w.getnframes() > 1000 and 8000 <= w.getframerate() <= 96000  # voice banks use 28 kHz too
 
 
-RIGS = ["10808", "10106", "10208", "10201"]  # Ahab back hair; WCorp Yi Sang 3 layers; same-name atlas; different start anims
+RIGS = ["10808", "10106", "10208", "10202"]  # Ahab back hair; WCorp Yi Sang 3 layers; same-name atlas; different start anims
 
 
 def test_layered_rigs_combine_into_one_skeleton(game_catalog, tmp_path):

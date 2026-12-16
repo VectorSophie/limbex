@@ -345,8 +345,22 @@ static void export_bar(int W, int H, float PAD, float BOT) {
     }
     cJSON *c; cJSON_ArrayForEach(c, cJSON_GetObjectItem(kind_obj(), "contents")) {
         const char *n = jstr(c, "name"), *l = jlabel(cJSON_GetObjectItem(c, "label"));
+        if (!strcmp(n, "partners")) continue;  // contextual: shown below, by name, only when she has any
         bool on = content_on(n);
         if (checkbox(ex, by + 3, l, &on)) content_set(n, on);
+        ex += twidth(F_BODY, l, 14) + 38;
+    }
+    cJSON *ps = cJSON_GetObjectItem(A.anim, "partners");
+    if (cJSON_GetArraySize(ps) > 0) {  // other characters in her animations (Hanafuda's Meursault): off by default
+        char names[96] = "", l[128]; cJSON *pn;
+        cJSON_ArrayForEach(pn, ps) {
+            size_t k = strlen(names);
+            snprintf(names + k, sizeof names - k, "%s%s", k ? ", " : "", jlabel(pn));
+        }
+        snprintf(l, sizeof l, "%s%s%s", T("With ", "", ""), names, T("", " 포함", "も含める"));
+        ui_need(l);
+        bool on = content_on("partners");
+        if (checkbox(ex, by + 3, l, &on)) content_set("partners", on);
         ex += twidth(F_BODY, l, 14) + 38;
     }
     ex += 6;
