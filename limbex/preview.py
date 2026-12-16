@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 4  # bump when preview output changes: old cached previews are then ignored
+VERSION = 5  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -177,7 +177,7 @@ def _nodes(animator):
     return dict(out)
 
 
-def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
+def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None):
     """Clips of the body renderer, plus the other characters drawn in them (partners: [{lang: name}])."""
     root = _obj(bundle, path_id)
     if root is None:
@@ -187,7 +187,7 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
     reached = identities._reachable(root)
     c, partners = characters.Characters(chars or {}), {}
     for s, names in identities._clip_use(reached).values():
-        role, who = identities.classify(identities._sheet(s)[1], names, False, c, me)
+        role, who = identities.explain(identities._sheet(s)[1], names, False, c, me, sinners, nn)[:2]
         if role == "partner":
             partners[who["en"]] = who
     trees = []
@@ -294,8 +294,8 @@ def anim(cat, kind, key, app_dir, run=_direct):
     if not src:
         return {"clips": []}
     d = Path(app_dir) / "previews" / kind / key / "anim"
-    chars, me = kinds.get(kind).partners_context(cat, e) if hasattr(kinds.get(kind), "partners_context") else ({}, [])
-    r = run(make_anim, src[0], src[1], str(d), chars, me)
+    ctx = kinds.get(kind).partners_context(cat, e) if hasattr(kinds.get(kind), "partners_context") else ()
+    r = run(make_anim, src[0], src[1], str(d), *ctx)
     out = {"clips": r["clips"], "partners": r.get("partners", [])}
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])

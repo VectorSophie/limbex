@@ -85,6 +85,8 @@ def plan(db, e, options):
                               if r[2] == "GameObject" and (m := APPEAR.search(r[4])) and m[1] != j["id"]})
         j["shared"] = bool(j["others"])
         j["characters"] = chars
+        j["sinners"] = {x.nn: next((n for n in chars.values() if n.get("en") == x.name), {"en": x.name}) for x in SINNERS}
+        j["nn"] = _sinner(e).nn
         j["me"] = [_sinner(e).name, *_sinner(e).spellings, j["folder"].split("_", 1)[-1]]
     return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
                 "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
@@ -92,9 +94,10 @@ def plan(db, e, options):
 
 
 def partners_context(db, e):
-    """(characters table, her own names) for telling partners apart."""
+    """(characters table, her own names, sinners by number, her sinner number) for telling partners apart."""
     jobs = plan(db, e, None)
-    return (jobs[0].args["job"]["characters"], jobs[0].args["job"]["me"]) if jobs else ({}, [])
+    j = jobs[0].args["job"] if jobs else {}
+    return (j.get("characters", {}), j.get("me", []), j.get("sinners"), j.get("nn"))
 
 
 def folder(e, options):

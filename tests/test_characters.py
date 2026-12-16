@@ -53,3 +53,18 @@ def test_explain_gives_the_evidence_and_flags_mixed_clips():
     r = explain(None, {"Meursault_Cassetti_S1", "Ishmael_S1"}, False, c, me)
     assert r[0] == "owns" and r[3] is True  # some clips name another character: worth a look
     assert explain(None, {"Meursault_Cassetti_S1"}, False, c, me)[2] == {"clips": ["Meursault_Cassetti_S1"]}
+
+
+def test_spelling_tolerance_only_for_long_single_words():
+    c = characters.Characters(dict(NAMES, a={"en": "Pilot"}, b={"en": "Mother"}, d={"en": "Palette"}, e={"en": "Pamela"}))
+    assert c.find("Pivot_Root") is None and c.find("Other_Effect") is None and c.find("F_Palette") is None
+    assert c.find("Pamely_S1")["en"] == "Pamela" and c.find("CromerS5_SDAtlas")["en"] == "Kromer"
+
+
+def test_a_sheet_named_with_an_identity_id_is_decided_by_that_id():
+    from limbex.identities import explain
+    c = characters.Characters(NAMES)
+    r = explain("10707_Heathclif_Queequeg_SDAtlas", (), False, c, ["Ishmael"], sinners={"07": NAMES["히스클리프"], "08": {"en": "Ishmael"}})
+    assert r[:2] == ("partner", NAMES["히스클리프"]) and r[2] == {"sheet": "10707_Heathclif_Queequeg_SDAtlas", "identity": "10707"}
+    # her own sinner's other identity: borrowed art, not a partner
+    assert explain("10813_Ishmael_Hanafuda_SDAltas", (), False, c, ["Ishmael"], sinners={"08": {"en": "Ishmael"}}, nn="08")[0] == "shared"

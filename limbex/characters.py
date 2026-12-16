@@ -60,6 +60,7 @@ class Characters:
             return None
         for h in reversed(heads):  # the longer head first: "donquixote" before "don"
             for k, n in self.index.items():
-                if _close(h, k):
+                # a letter off only for one long word (Cromer/Kromer); "pivot"/"Pilot", "f"+"palette" are not names
+                if h == k or h == words[0] and len(h) >= 6 and _close(h, k):
                     return n
         return None

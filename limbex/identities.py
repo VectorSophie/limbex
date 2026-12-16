@@ -119,10 +119,19 @@ def classify(sheet_name, clip_names, own_sheet, chars, me):
     return explain(sheet_name, clip_names, own_sheet, chars, me)[:2]
 
 
-def explain(sheet_name, clip_names, own_sheet, chars, me):
-    """classify, plus (evidence for a partner, ambiguous: some but not all of its clips name another character)."""
+IDSHEET = re.compile(r"^1(\d\d)\d\d_")  # a sheet named with an identity id: 10707_Heathclif_Queequeg_SDAtlas
+
+
+def explain(sheet_name, clip_names, own_sheet, chars, me, sinners=None, nn=None):
+    """classify, plus (evidence for a partner, ambiguous: some but not all of its clips name another character).
+    sinners: {"07": {lang: name}}; nn: her sinner's number. An identity id in the sheet name decides over names."""
     if own_sheet:
         return "owns", None, {}, False
+    m = IDSHEET.match(sheet_name or "")
+    if m and sinners and m[1] in sinners:
+        if m[1] == nn:
+            return "shared", None, {}, False  # her own sinner's other identity
+        return "partner", sinners[m[1]], {"sheet": sheet_name, "identity": sheet_name[:5]}, False
     who = chars.find(sheet_name, me) if sheet_name else None
     if who:
         return "partner", who, {"sheet": sheet_name}, False
@@ -219,7 +228,7 @@ def export_one(job, out, want=None, records=None):
         st, sn = _sheet(o)
         own_sheet = st is not None and _key(st) in own
         if k in use or k in reached:
-            role, who, why, unsure = explain(sn, use[k][1] if k in use else (), own_sheet, chars, me)
+            role, who, why, unsure = explain(sn, use[k][1] if k in use else (), own_sheet, chars, me, job.get("sinners"), job.get("nn"))
             if unsure:
                 n["ambiguous"] += 1
             if role == "partner":
