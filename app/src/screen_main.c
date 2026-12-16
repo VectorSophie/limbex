@@ -52,6 +52,16 @@ void content_set(const char *name, bool on) {
     cJSON_AddItemToObject(cs, k, list);
 }
 
+// one preview sprite: its pivot at (mid, base) plus the layer's offset (dx, dy: game pixels, y up) and scale
+static void draw_sprite(cJSON *f, float mid, float base, float sc, float dx, float dy, float sx, float sy) {
+    Texture2D *t = tex_file(jstr(f, "file"));
+    if (!t) return;
+    float w = jnum(f, "w", 0) * sc * fabsf(sx), h = jnum(f, "h", 0) * sc * fabsf(sy);
+    DrawTexturePro(*t, (Rectangle){0, 0, sx < 0 ? -t->width : t->width, sy < 0 ? -t->height : t->height},
+                   (Rectangle){mid + dx * sc - jnum(f, "px", 0) * sc * fabsf(sx), base - dy * sc - jnum(f, "py", 0) * sc * fabsf(sy), w, h},
+                   (Vector2){0}, 0, WHITE);
+}
+
 // ── grouping: rows of (header | run of cards). An identity in two associations appears under both.
 typedef struct { bool header; char value[48]; int count, first, n; } GRow;
 static GRow *grows; static int ngrows, *order, norder;
@@ -262,6 +272,7 @@ static void inspector(Rectangle R) {
     if (A.anim && !ncorder) order_clips();
     if (!A.anim) { text(F_BODY, T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
     if (!ncorder) { text(F_BODY, T("no battle animation", "전투 애니메이션 없음", "戦闘アニメーションなし"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
+    if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !clip_i) clip_i = atoi(getenv("LIMBEX_DEMO_CLIP"));  // screenshots
     if (clip_i >= ncorder) clip_i = 0;
     cJSON *cl = cJSON_GetArrayItem(clips, corder[clip_i]), *fr = cJSON_GetObjectItem(cl, "frames");
     int nf = cJSON_GetArraySize(fr);
@@ -278,13 +289,19 @@ static void inspector(Rectangle R) {
     cJSON *f = cJSON_GetArrayItem(fr, k);
     float sc = fminf((stg.height - 70) / maxh, 1), base = stg.y + stg.height - 42, mid = stg.x + stg.width / 2;
     DrawEllipse(mid, base, 70, 9, (Color){0, 0, 0, 120});
-    Texture2D *t = tex_file(jstr(f, "file"));
-    if (t) {
-        BeginScissorMode((int)stg.x + 2, (int)stg.y + 2, (int)stg.width - 4, (int)stg.height - 4);
-        DrawTexturePro(*t, (Rectangle){0, 0, t->width, t->height},
-                       (Rectangle){mid - jnum(f, "px", 0) * sc, base - jnum(f, "py", 0) * sc, jnum(f, "w", 0) * sc, jnum(f, "h", 0) * sc}, (Vector2){0}, 0, WHITE);
-        EndScissorMode();
+    BeginScissorMode((int)stg.x + 2, (int)stg.y + 2, (int)stg.width - 4, (int)stg.height - 4);
+    cJSON *lays = cJSON_GetObjectItem(cl, "layers");
+    for (int pass = 0; pass < 3; pass++) {  // layers behind the body, the body, layers in front (the game's sort order)
+        if (pass == 1) { draw_sprite(f, mid, base, sc, 0, 0, 1, 1); continue; }
+        cJSON *ly; cJSON_ArrayForEach(ly, lays) {
+            if (cJSON_IsTrue(cJSON_GetObjectItem(ly, "front")) != (pass == 2)) continue;
+            cJSON *lf = cJSON_GetObjectItem(ly, "frames"), *g = NULL, *q;
+            cJSON_ArrayForEach(q, lf) { if (jnum(q, "t", 0) <= anim_t) g = q; else break; }
+            if (g && cJSON_IsTrue(cJSON_GetObjectItem(g, "on")))
+                draw_sprite(g, mid, base, sc, jnum(g, "dx", 0), jnum(g, "dy", 0), jnum(g, "sx", 1), jnum(g, "sy", 1));
+        }
     }
+    EndScissorMode();
     const char *nm = jstr(cl, "name");
     bool partner = !(rig_len(nm) == own_len && !strncmp(nm, own_rig, own_len));
     char cn[128];

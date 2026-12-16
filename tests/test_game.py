@@ -310,3 +310,15 @@ def test_header_scan_refuses_damaged_bundles(game_catalog, tmp_path):
             continue
         rows = index._scan(str(f))[0]
         assert [r[1:] for r in rows] == [r[1:] for r in good] or rows[0][2] == "ERROR", name
+
+
+def test_previews_draw_every_layer_the_clip_animates(game_catalog, tmp_path):
+    """LCB Heathcliff's skill clips also drive an effect renderer above his body: the preview carries it, placed
+    from the prefab's transforms and the clip's curves, and shown only while the clip enables it."""
+    from limbex import preview
+    clips = preview.anim(game_catalog, "identity", "10701", tmp_path)["clips"]
+    shown = [(c["name"], f) for c in clips for l in c.get("layers", []) for f in l["frames"] if f["on"] and f["file"]]
+    assert shown, [c["name"] for c in clips]
+    assert all(abs(f["dx"]) < 1000 and abs(f["dy"]) < 1000 for _, f in shown)  # near the body, in its pixels
+    assert len({(f["dx"], f["dy"]) for _, f in shown}) > 3  # the clip moves it
+    assert any(not f["on"] for c in clips for l in c.get("layers", []) for f in l["frames"])  # hidden part of the time

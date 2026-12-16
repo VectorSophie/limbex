@@ -2,13 +2,15 @@
 game's compiled AnimationClips, with the sprites it shows). Cached under <app_dir>/previews and tied to the bundles
 they came from, so a game update re-makes only what changed."""
 import json
+import math
 import struct
+import zlib
 from collections import OrderedDict
 from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 3  # bump when preview output changes: old cached previews are then ignored
+VERSION = 4  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -19,27 +21,75 @@ def clip_rank(name):
     return (RANK.index(tail) if tail in RANK else len(RANK), name)
 
 
-def clip_frames(clip):
-    """Sprite-swap timeline of a compiled AnimationClip: [(time, sprite pptr, renderer path hash)]."""
-    tt = clip.read_typetree()
+SIZES = {1: 3, 2: 4, 3: 3, 4: 3}  # Transform attributes: position, rotation (quaternion), scale, euler
+
+
+def clip_tracks(tt):
+    """A compiled AnimationClip's curves: ({(path hash, typeID, attribute): [f(t) per component]}, sprite swaps
+    [(time, sprite pptr, renderer path hash)]). Curve indices run over every binding in order (AssetStudio's
+    FindBinding): streamed floats, dense, constant, then the discrete sprite curves stored with the streamed keys."""
     b = tt["m_ClipBindingConstant"]
-    sc = tt["m_MuscleClip"]["m_Clip"]["data"]["m_StreamedClip"]
-    pptr = [g for g in b["genericBindings"] if g["isPPtrCurve"] and g["typeID"] == 212 and g["attribute"] == 0]
-    if not pptr:
-        return []
+    slots = []  # curve index -> (binding, component)
+    for g in b["genericBindings"]:
+        n = SIZES.get(g["attribute"], 1) if g["typeID"] == 4 and not g["isPPtrCurve"] else 1
+        slots += [(g, c) for c in range(n)]
+    data = tt["m_MuscleClip"]["m_Clip"]["data"]
+    sc = data["m_StreamedClip"]
+    keys = {}  # curve index -> [(t, a, b, c, v)]
     raw = struct.pack(f"<{len(sc['data'])}I", *sc["data"])
-    first = sc.get("curveCount", 0)  # discrete curves come after the continuous streamed ones
-    i, keys, pre, mapping = 0, {}, {}, b["pptrCurveMapping"]
+    i = 0
     while i + 8 <= len(raw):
         t, n = struct.unpack_from("<fI", raw, i); i += 8
         for _ in range(n):
-            idx, _a, _b, _c, v = struct.unpack_from("<I4f", raw, i); i += 20
-            j = idx - first
-            if 0 <= j < len(pptr) and t != float("inf") and 0 <= int(v) < len(mapping):
-                (pre if t < -1e30 else keys)[(max(t, 0.0), j)] = (mapping[int(v)], pptr[j]["path"])
-    curves = {j for _, j in keys}
-    keys.update({k: v for k, v in pre.items() if k[1] not in curves})  # single-pose clips: the pre-roll key is the pose
-    return [(t, p, path) for (t, _), (p, path) in sorted(keys.items(), key=lambda kv: kv[0])]
+            idx, a, bb, c, v = struct.unpack_from("<I4f", raw, i); i += 20
+            if t != float("inf"):
+                keys.setdefault(idx, []).append((max(t, 0.0) if t < -1e30 else t, a, bb, c, v, t < -1e30))
+    floats, sprites, pre = {}, {}, {}
+
+    def add(idx, f):
+        if idx < len(slots) and not slots[idx][0]["isPPtrCurve"]:
+            g, comp = slots[idx]
+            fs = floats.setdefault((g["path"], g["typeID"], g["attribute"]), [None] * SIZES.get(g["attribute"], 1) if g["typeID"] == 4 else [None])
+            fs[comp] = f
+    mapping = b["pptrCurveMapping"]
+    for idx, ks in keys.items():
+        g = slots[idx][0] if idx < len(slots) else None
+        if g is not None and g["isPPtrCurve"]:
+            if g["typeID"] == 212 and g["attribute"] == 0:
+                for t, *_, v, is_pre in ks:
+                    if 0 <= int(v) < len(mapping):
+                        (pre if is_pre else sprites)[(t, idx)] = (mapping[int(v)], g["path"])
+            continue
+        real = sorted(k[:5] for k in ks if not k[5]) or sorted(k[:5] for k in ks)
+
+        def hermite(t, real=real):
+            k = real[0]
+            for x in real:
+                if x[0] <= t:
+                    k = x
+            dt = max(t - k[0], 0.0)
+            return ((k[1] * dt + k[2]) * dt + k[3]) * dt + k[4]
+        add(idx, hermite)
+    first = sc.get("curveCount", 0)
+    dc = data.get("m_DenseClip") or {}
+    nc, arr = dc.get("m_CurveCount", 0), dc.get("m_SampleArray") or []
+    for k in range(nc):
+        def dense(t, k=k):
+            f = (t - dc["m_BeginTime"]) * dc["m_SampleRate"]
+            n = dc["m_FrameCount"]
+            a = min(max(int(f), 0), n - 1); b2 = min(a + 1, n - 1); w = min(max(f - a, 0.0), 1.0)
+            return arr[a * nc + k] * (1 - w) + arr[b2 * nc + k] * w
+        add(first + k, dense)
+    for k, v in enumerate((data.get("m_ConstantClip") or {}).get("data") or []):
+        add(first + nc + k, lambda t, v=v: v)
+    curves = {j for _, j in sprites}
+    sprites.update({k: v for k, v in pre.items() if k[1] not in curves})  # single-pose clips: the pre-roll key is the pose
+    return floats, [(t, p, path) for (t, _), (p, path) in sorted(sprites.items(), key=lambda kv: kv[0])]
+
+
+def clip_frames(clip):
+    """Sprite-swap timeline of a compiled AnimationClip: [(time, sprite pptr, renderer path hash)]."""
+    return clip_tracks(clip.read_typetree())[1]
 
 
 def split_layers(frames):
@@ -83,6 +133,50 @@ def make_thumb(bundle, path_id, dst, size):
     return dst
 
 
+ENABLED, ACTIVE = 3305885265, 2086281974  # crc32 of m_Enabled, m_IsActive
+
+
+def place(chain, t, floats):
+    """World position, scale and visibility of chain[0] relative to the animator (chain: node, parent, ... below the
+    animator's own transform; each {hash, pos, scale, rot (degrees), active}); curves override the prefab's values."""
+    def cur(h, typ, attr, comp, default):
+        fs = floats.get((h, typ, attr))
+        return fs[comp](t) if fs and comp < len(fs) and fs[comp] else default
+    x = y = 0.0
+    sx = sy = 1.0
+    on = True
+    for n in chain:
+        h = n["hash"]
+        lx, ly = cur(h, 4, 1, 0, n["pos"][0]), cur(h, 4, 1, 1, n["pos"][1])
+        ax, ay = cur(h, 4, 3, 0, n["scale"][0]), cur(h, 4, 3, 1, n["scale"][1])
+        a = math.radians(cur(h, 4, 4, 2, n["rot"]))
+        x, y = lx + math.cos(a) * ax * x - math.sin(a) * ay * y, ly + math.sin(a) * ax * x + math.cos(a) * ay * y
+        sx, sy = sx * ax, sy * ay
+        on = on and cur(h, 1, ACTIVE, 0, 1.0 if n["active"] else 0.0) > 0.5
+    return (x, y), (sx, sy), on
+
+
+def _nodes(animator):
+    """{path hash: (chain for place(), SpriteRenderer or None, depth-first index)} under an Animator's GameObject."""
+    go = animator.m_GameObject.read()
+    top = next(c.component.read() for c in go.m_Component if c.component.type.name == "Transform")
+    out = []
+
+    def walk(tr, rel, chain):
+        for ch in tr.m_Children:
+            ct = ch.read(); g = ct.m_GameObject.read()
+            path = f"{rel}/{g.m_Name}" if rel else g.m_Name
+            q = ct.m_LocalRotation
+            node = {"hash": zlib.crc32(path.encode()), "pos": (ct.m_LocalPosition.x, ct.m_LocalPosition.y),
+                    "scale": (ct.m_LocalScale.x, ct.m_LocalScale.y), "rot": math.degrees(2 * math.atan2(q.z, q.w)),
+                    "active": bool(g.m_IsActive)}
+            sr = next((c.component.read() for c in g.m_Component if c.component.type.name == "SpriteRenderer"), None)
+            out.append((node["hash"], ([node] + chain, sr, len(out))))
+            walk(ct, path, [node] + chain)
+    walk(top, "", [])
+    return dict(out)
+
+
 def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
     """Clips of the body renderer, plus the other characters drawn in them (partners: [{lang: name}])."""
     root = _obj(bundle, path_id)
@@ -96,11 +190,35 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
         role, who = identities.classify(identities._sheet(s)[1], names, False, c, me)
         if role == "partner":
             partners[who["en"]] = who
+    trees = []
+    for o in reached.values():
+        if o.type.name == "Animator":
+            try:
+                trees.append(_nodes(o.read()))
+            except Exception:
+                pass
+
+    def sprite_png(o, p):
+        s = identities._target(o, p["m_FileID"], p["m_PathID"])
+        if s is None:
+            return None
+        bundles.add(unity.CAB_MAP.get(s.assets_file.name.lower(), bundle))
+        sd = s.read()
+        f = d / f"{s.path_id & 0xffffffffffff:x}.png"
+        if not f.exists():
+            try:
+                sd.image.save(f, compress_level=1)
+            except Exception:
+                return None
+        w, h = sd.m_Rect.width, sd.m_Rect.height
+        return {"file": str(f), "px": round(sd.m_Pivot.x * w, 1), "py": round((1 - sd.m_Pivot.y) * h, 1), "w": int(w), "h": int(h),
+                "ppu": sd.m_PixelsToUnits or 100}
+    blank = {"file": None, "px": 0, "py": 0, "w": 0, "h": 0}
     for o in reached.values():
         if o.type.name != "AnimationClip":
             continue
         try:
-            fr = clip_frames(o)
+            floats, fr = clip_tracks(o.read_typetree())
         except Exception:
             continue
         layers = {}
@@ -108,24 +226,41 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=()):
             layers.setdefault(path, []).append((t, p))
         if not layers:
             continue
-        main = max(layers.values(), key=lambda v: len({x[1]["m_PathID"] for x in v}))  # the body renderer
-        frames = []
-        for t, p in sorted(main, key=lambda x: x[0]):
-            s = identities._target(o, p["m_FileID"], p["m_PathID"])
-            if s is None:
-                frames.append({"t": round(t, 4), "file": None, "px": 0, "py": 0, "w": 0, "h": 0}); continue
-            bundles.add(unity.CAB_MAP.get(s.assets_file.name.lower(), bundle))
-            sd = s.read()
-            f = d / f"{s.path_id & 0xffffffffffff:x}.png"
-            if not f.exists():
-                try:
-                    sd.image.save(f, compress_level=1)
-                except Exception:
-                    frames.append({"t": round(t, 4), "file": None, "px": 0, "py": 0, "w": 0, "h": 0}); continue
-            w, h = sd.m_Rect.width, sd.m_Rect.height
-            frames.append({"t": round(t, 4), "file": str(f), "px": round(sd.m_Pivot.x * w, 1),
-                           "py": round((1 - sd.m_Pivot.y) * h, 1), "w": int(w), "h": int(h)})
-        clips.append({"name": o.peek_name(), "frames": frames})
+        main = max(layers, key=lambda k: len({x[1]["m_PathID"] for x in layers[k]}))  # the body renderer
+        frames, ppu = [], 100
+        for t, p in sorted(layers[main], key=lambda x: x[0]):
+            im = sprite_png(o, p)
+            if im:
+                ppu = im.pop("ppu")
+            frames.append(dict(im or blank, t=round(t, 4)))
+        clip = {"name": o.peek_name(), "frames": frames}
+        tree = max(trees, key=lambda tr: sum(k in tr for k in layers), default={})
+        if main in tree and len(layers) > 1:  # every other renderer the clip drives, placed relative to the body
+            end = max([x[0] for x in fr] + [0.0]) + 0.15
+            body_chain, body_sr, body_i = tree[main]
+            extra = []
+            for path, keys in layers.items():
+                if path == main or path not in tree:
+                    continue
+                chain, sr, i = tree[path]
+                keys = sorted(keys, key=lambda x: x[0])
+                ims = [sprite_png(o, p) for _, p in keys]
+                lf = []
+                for step in range(int(end * 30) + 1):  # 30 fps: positions move between sprite swaps
+                    t = step / 30
+                    k = max((j for j, (kt, _) in enumerate(keys) if kt <= t), default=0)
+                    (lx, ly), (lsx, lsy), on = place(chain, t, floats)
+                    (bx, by), (bsx, bsy), _ = place(body_chain, t, floats)
+                    en = floats.get((path, 212, ENABLED))
+                    on = on and (en[0](t) > 0.5 if en and en[0] else bool(sr is None or sr.m_Enabled))
+                    im = dict(ims[k] or blank); im.pop("ppu", None)
+                    lf.append(dict(im, t=round(t, 4), on=on, dx=round((lx - bx) * ppu, 1), dy=round((ly - by) * ppu, 1),
+                                   sx=round(lsx / (bsx or 1), 3), sy=round(lsy / (bsy or 1), 3)))
+                order = (sr.m_SortingOrder if sr else 0, i)
+                extra.append((order, lf))
+            body_order = (body_sr.m_SortingOrder if body_sr else 0, body_i)
+            clip["layers"] = [{"front": order > body_order, "frames": lf} for order, lf in sorted(extra, key=lambda x: x[0])]
+        clips.append(clip)
     clips.sort(key=lambda c: clip_rank(c["name"]))
     return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
 

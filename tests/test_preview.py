@@ -4,7 +4,7 @@ from limbex import preview
 
 
 class FakeClip:
-    def __init__(self, keys, curve_count=1):
+    def __init__(self, keys, curve_count=3):
         words = []
         for t, curve, v in keys:
             words += list(struct.unpack("<2I", struct.pack("<fI", t, 1)))
@@ -21,7 +21,7 @@ class FakeClip:
 
 
 def test_clip_frames_decodes_synthetic():
-    clip = FakeClip([(-3.4e38, 1, 0), (0.0, 1, 0), (0.25, 1, 1), (float("inf"), 1, 1)])
+    clip = FakeClip([(-3.4e38, 3, 0), (0.0, 3, 0), (0.25, 3, 1), (float("inf"), 3, 1)])
     out = preview.clip_frames(clip)
     assert [(t, p["m_PathID"], path) for t, p, path in out] == [(0.0, 10, 77), (0.25, 11, 77)]
 
@@ -34,12 +34,12 @@ def test_clip_rank_order():
 
 def test_single_pose_clip_keeps_its_only_key():
     """Idle clips with one sprite store it only in the pre-roll frame (t = -3.4e38)."""
-    out = preview.clip_frames(FakeClip([(-3.4e38, 1, 1), (float("inf"), 1, 1)]))
+    out = preview.clip_frames(FakeClip([(-3.4e38, 3, 1), (float("inf"), 3, 1)]))
     assert [(t, p["m_PathID"]) for t, p, _ in out] == [(0.0, 11)]
 
 
 def test_preroll_ignored_when_real_keys_exist():
-    out = preview.clip_frames(FakeClip([(-3.4e38, 1, 0), (0.0167, 1, 0), (0.2, 1, 1), (float("inf"), 1, 1)]))
+    out = preview.clip_frames(FakeClip([(-3.4e38, 3, 0), (0.0167, 3, 0), (0.2, 3, 1), (float("inf"), 3, 1)]))
     assert [(round(t, 4), p["m_PathID"]) for t, p, _ in out] == [(0.0167, 10), (0.2, 11)]
 
 
@@ -72,3 +72,48 @@ def test_evicted_bundles_are_freed(monkeypatch):
         assert refs[0]() is None and refs[1]() is None and refs[2]() is not None  # one bundle held per worker
     finally:
         gc.enable()
+
+
+def _words(frames):
+    """Streamed clip words: [(time, [(curve, a, b, c, v)])]."""
+    w = []
+    for t, keys in frames:
+        w += list(struct.unpack("<2I", struct.pack("<fI", t, len(keys))))
+        for k in keys:
+            w += list(struct.unpack("<5I", struct.pack("<I4f", *k)))
+    return w
+
+
+def test_clip_tracks_reads_streamed_dense_and_constant_curves_by_global_index():
+    """Curve indices run over every binding in order (streamed, then dense, then constant floats, sprite swaps last)."""
+    en, alpha = 3305885265, 304273561  # crc32 of m_Enabled, m_Color.a
+    tt = {"m_ClipBindingConstant": {
+        "genericBindings": [{"isPPtrCurve": False, "typeID": 4, "attribute": 1, "path": 1},       # curves 0-2
+                            {"isPPtrCurve": False, "typeID": 212, "attribute": en, "path": 2},    # 3 (dense)
+                            {"isPPtrCurve": False, "typeID": 212, "attribute": alpha, "path": 2},  # 4 (constant)
+                            {"isPPtrCurve": True, "typeID": 212, "attribute": 0, "path": 2}],     # 5 (sprite)
+        "pptrCurveMapping": [{"m_FileID": 0, "m_PathID": 10}]},
+        "m_MuscleClip": {"m_Clip": {"data": {
+            "m_StreamedClip": {"curveCount": 3, "data": _words([(0.0, [(0, 0, 0, 2, 1), (1, 0, 0, 0, 5), (2, 0, 0, 0, 0), (5, 0, 0, 0, 0)]),
+                                                                (float("inf"), [])])},
+            "m_DenseClip": {"m_FrameCount": 2, "m_CurveCount": 1, "m_SampleRate": 2.0, "m_BeginTime": 0.0, "m_SampleArray": [0.0, 1.0]},
+            "m_ConstantClip": {"data": [0.75]}}}}}
+    floats, frames = preview.clip_tracks(tt)
+    pos = floats[(1, 4, 1)]
+    assert pos[0](0.5) == 2.0 and pos[1](0.5) == 5.0 and pos[2](0.5) == 0.0  # hermite: 2*dt + 1
+    assert floats[(2, 212, en)][0](0.25) == 0.5 and floats[(2, 212, en)][0](3) == 1.0
+    assert floats[(2, 212, alpha)][0](9) == 0.75
+    assert [(t, p["m_PathID"], path) for t, p, path in frames] == [(0.0, 10, 2)]
+
+
+def test_place_composes_the_transform_chain_with_animated_curves():
+    """Child-to-root: local position/scale/rotation per node, animated values winning over the prefab's."""
+    chain = [{"hash": 2, "pos": (1.0, 0.0), "scale": (1.0, 1.0), "rot": 0.0, "active": True},
+             {"hash": 1, "pos": (10.0, 0.0), "scale": (2.0, 2.0), "rot": 90.0, "active": True}]
+    (x, y), (sx, sy), on = preview.place(chain, 0.0, {})
+    assert (round(x, 6), round(y, 6), sx, sy, on) == (10.0, 2.0, 2.0, 2.0, True)
+    floats = {(1, 4, 1): [lambda t: 0.0, lambda t: 5.0, lambda t: 0.0],  # parent animated to (0, 5)
+              (2, 1, 2086281974): [lambda t: 0.0 if t < 1 else 1.0]}     # child GameObject inactive until t=1
+    (x, y), _, on = preview.place(chain, 0.5, floats)
+    assert (round(x, 6), round(y, 6), on) == (0.0, 7.0, False)
+    assert preview.place(chain, 1.5, floats)[2] is True

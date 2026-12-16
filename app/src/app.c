@@ -287,6 +287,7 @@ static void on_hello(cJSON *ev, void *ud) {
 }
 
 // ── demo states for screenshots (LIMBEX_DEMO=main|kr|export|settings|diag; first = a fresh LIMBEX_APPDIR)
+// LIMBEX_DEMO_KEY: entity to inspect (default 10813); LIMBEX_DEMO_CLIP: animation clip index
 static void apply_demo(void) {
     if (!A.demo || demo_applied || A.screen != SCR_MAIN || !A.ncards) return;
     demo_applied = true; demo_t = now_s();
@@ -298,7 +299,7 @@ static void apply_demo(void) {
     const char *pick[] = {"10813", "10808", "10715", "10716", "10106", "10117", "10814", "10703"};
     for (int k = 0; k < 8; k++)
         for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, pick[k])) set_selected(&A.cards[i], true);
-    inspect_key("10813");
+    inspect_key(getenv("LIMBEX_DEMO_KEY") ? getenv("LIMBEX_DEMO_KEY") : "10813");
     A.popup = !strcmp(A.demo, "export") ? POP_EXPORT : !strcmp(A.demo, "settings") ? POP_SETTINGS : POP_NONE;
     A.diag = !strcmp(A.demo, "diag");
 }
