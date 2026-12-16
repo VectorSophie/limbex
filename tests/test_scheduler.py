@@ -221,3 +221,22 @@ def test_available_memory_respects_a_cgroup_limit(tmp_path):
     assert scheduler._cgroup_free_mb(str(tmp_path / "cg"), str(tmp_path / "proc" / "cgroup")) == 6 * 1024
     (cg / "memory.max").write_text("max\n")
     assert scheduler._cgroup_free_mb(str(tmp_path / "cg"), str(tmp_path / "proc" / "cgroup")) is None
+
+
+def test_cancel_and_failures_give_back_every_reservation_while_others_run():
+    """Browsing (a held preview reservation), a scan and an export share one budget: cancelling the export and an
+    out-of-memory unit both return what they reserved, and the next operation starts normally."""
+    reset()
+    b = scheduler.Budget(4000)
+    b.force("previews", 900)
+    started, outs = [], {}
+    scan = threading.Thread(target=lambda: outs.__setitem__("scan", sched(b).run([job(f"s{i}", 30) for i in range(20)], None, lambda: False)))
+    export = threading.Thread(target=lambda: outs.__setitem__("export", sched(b).run(
+        [job("oom", 30, fail=2)] + [job(f"e{i}", 30) for i in range(30)], lambda d, t: started.append(d), lambda: len(started) >= 5)))
+    scan.start(); export.start(); scan.join(); export.join()
+    assert all(r.ok for r in outs["scan"]) and len(outs["export"]) < 31
+    assert b.free() == 4000 - 900 and set(b.held) == {"previews"}, b.held
+    again = sched(b).run([job(f"n{i}", 30) for i in range(5)], None, lambda: False)
+    assert all(r.ok for r in again) and b.free() == 3100
+    b.give("previews")
+    assert b.free() == 4000
