@@ -79,3 +79,18 @@ def test_spine_shape_ignores_empty_default_skin():
     d = {"bones": [1, 2], "slots": [1], "skins": [{"name": "on", "attachments": {"a": {}}}], "animations": {"idle": {}}}
     e = dict(d, skins=[{"name": "default", "attachments": {}}] + d["skins"])
     assert spine.shape(d) == spine.shape(e)
+
+
+def _fake_scan(path, lazy=True):
+    return [(path, 1, "Sprite", "s", "")], [("cab-" + path[-12:-7], path)], []
+
+
+def test_cli_index_reads_what_the_scanner_returns(tmp_path, monkeypatch):
+    """The CLI's index.build (not the GUI's scheduled scan) broke when _scan started returning dependencies too."""
+    from limbex import index
+    for k in ("aa/11", "bb/22"):
+        (tmp_path / "cache" / k).mkdir(parents=True); (tmp_path / "cache" / k / "__data").write_bytes(b"x")
+    monkeypatch.setattr(index, "_scan", _fake_scan)
+    rows, cabs = index.build(str(tmp_path / "cache"), str(tmp_path / "out"), "2022.3", 1, log=lambda *a: None)
+    assert len(rows) == 2 and len(cabs) == 2 and all(v.endswith("__data") for v in cabs.values())
+    assert index.build(str(tmp_path / "cache"), str(tmp_path / "out"), "2022.3", 1, log=lambda *a: None)[1] == cabs  # cached

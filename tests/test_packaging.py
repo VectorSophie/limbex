@@ -180,3 +180,21 @@ def test_unreadable_banks_are_reported_and_not_cached(tmp_path, monkeypatch):
     assert idx[str(tmp_path / "banks" / "a.bank")] == ["hello"]
     assert any("b.bank" in l and "truncated" in l for l in logs)
     assert not (tmp_path / "out" / ".index" / "clips.json").exists()  # a later run retries the bad bank
+
+
+def test_the_wheel_carries_every_engine_module(tmp_path):
+    """A normal (non-editable) install must have every subpackage: packages=["limbex"] once dropped backend/ and kinds/."""
+    import subprocess, sys, zipfile
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    import shutil
+    src = tmp_path / "src"; src.mkdir()  # a copy: building in place leaves build/ and egg-info in the repo
+    shutil.copy(root / "pyproject.toml", src)
+    shutil.copytree(root / "limbex", src / "limbex", ignore=shutil.ignore_patterns("__pycache__"))
+    r = subprocess.run([sys.executable, "-c", f"import setuptools.build_meta as b; b.build_wheel({str(tmp_path)!r})"],
+                       cwd=src, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-2000:]
+    (whl,) = tmp_path.glob("limbex-*.whl")
+    inside = set(zipfile.ZipFile(whl).namelist())
+    want = {p.relative_to(root).as_posix() for p in (root / "limbex").rglob("*.py")}
+    assert want <= inside, sorted(want - inside)[:5]

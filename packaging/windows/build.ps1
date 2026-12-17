@@ -37,9 +37,21 @@ if ($missing) { throw "missing: $($missing -join ', ') (install lines above)" }
 $py = { $exe, $rest = $script:PyCmd; & $exe $rest @args }
 
 if (-not $SkipTests) {
-  & $py -m venv .venv-win; .\.venv-win\Scripts\python -m pip install -q -e . pytest
+  & $py -m venv .venv-win; .\.venv-win\Scripts\python -m pip install -q -e . pytest "setuptools>=61"
   .\.venv-win\Scripts\python -m pytest -q tests; if ($LASTEXITCODE) { throw "unit tests failed" }
 }
+
+# Non-editable install in a fresh venv, run from outside the checkout: an editable install hides modules the wheel drops
+$W = Join-Path $env:TEMP "limbex-wheel"; Remove-Item -Recurse -Force $W -ErrorAction SilentlyContinue
+& $py -m pip wheel --no-deps -q -w "$W\whl" .; if ($LASTEXITCODE) { throw "wheel build failed" }
+& $py -m venv "$W\env"
+& "$W\env\Scripts\python" -m pip install -q (Get-Item "$W\whl\limbex-*.whl").FullName; if ($LASTEXITCODE) { throw "wheel install failed" }
+Push-Location $W
+try {
+  & "$W\env\Scripts\python" -I (Join-Path $Root "packaging\smoke.py") "$W\env\Scripts\python.exe" --require-vgmstream=no
+  if ($LASTEXITCODE) { throw "smoke failed on the wheel install" }
+  & "$W\env\Scripts\limbex.exe" --help | Out-Null; if ($LASTEXITCODE) { throw "CLI failed on the wheel install" }
+} finally { Pop-Location }
 
 cmake -S app -B build/app; if ($LASTEXITCODE) { throw "cmake configure failed" }
 cmake --build build/app --config Release; if ($LASTEXITCODE) { throw "build failed" }

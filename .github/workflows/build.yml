@@ -24,8 +24,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
       - name: Unit tests
         run: |
-          python -m pip install -e . pytest
+          python -m pip install -e . pytest "setuptools>=61"
           python -m pytest -q tests
+      - name: Non-editable install (an editable one hides modules the wheel leaves out)
+        run: |
+          python -m pip wheel --no-deps -w "$RUNNER_TEMP/whl" .
+          python -m venv "$RUNNER_TEMP/wenv"
+          "$RUNNER_TEMP/wenv/bin/python" -m pip install -q "$RUNNER_TEMP"/whl/limbex-*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wenv/bin/python" -I "$GITHUB_WORKSPACE/packaging/smoke.py" "$RUNNER_TEMP/wenv/bin/python" --require-vgmstream=no
+          "$RUNNER_TEMP/wenv/bin/limbex" --help > /dev/null
       - name: Build the app
         run: |
           cmake -S app -B build/app -DCMAKE_BUILD_TYPE=Release

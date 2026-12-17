@@ -59,8 +59,8 @@ def build(cache_dir, out_dir, unity_version, procs, log=print):
     d.mkdir(parents=True, exist_ok=True)
     rows, cab_map, done = [], {}, 0
     with Pool(procs, initializer=unity.use_cab_map, initargs=({}, unity_version)) as p:
-        for r, c in p.imap_unordered(_scan, files, chunksize=8):
-            rows += r; cab_map.update(c); done += 1
+        for r, c, _ in p.imap_unordered(_scan, files, chunksize=8):
+            rows += r; cab_map.update(dict(c)); done += 1
             if done % 200 == 0:
                 log(f"  {done}/{len(files)}")
     with open(d / "assets.tsv", "w", encoding="utf-8") as f:
