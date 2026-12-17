@@ -87,32 +87,26 @@ def _clip_use(cat, key):
 def with_partners(game_catalog, tmp_path_factory):
     from limbex import kinds
     out = tmp_path_factory.mktemp("partners")
-    every = [c.name for c in kinds.get("identity").contents(None, {})]
-    r, man = _export(game_catalog, ["10813", "10808"], out, contents={"identity": every})
+    r, man = _export(game_catalog, ["10813", "10808"], out)
     return {it["key"]: it["files"] for it in man["items"]}
 
 
 @pytest.mark.parametrize("key", CASES)
 def test_every_clip_sprite_exported(game_catalog, cases, key):
-    """Everything her animations show is exported (partners only when asked for: see with_partners)."""
+    """Everything her animations show is exported with the default contents, other characters' art included."""
     _, _, files = cases
-    got = {f["path_id"]: f["role"] for f in files[key]}
-    use = _clip_use(game_catalog, key)
-    from limbex import identities, kinds
-    j = kinds.get("identity").plan(game_catalog, kinds.load(game_catalog, "identity", key), None)[0].args["job"]
-    from limbex.characters import Characters
-    chars = Characters(j["characters"])
-    missing = [use[p][:2] for p in use if p not in got
-               and identities.classify(use[p][1], use[p][2], False, chars, j["me"])[0] != "partner"]
+    got = {f["path_id"] for f in files[key]}
+    missing = [v[:2] for p, v in _clip_use(game_catalog, key).items() if p not in got]
     assert not missing, missing[:5]
 
 
-def test_partner_sprites_are_off_by_default(game_catalog, cases):
+def test_other_characters_in_her_animation_are_always_included(game_catalog, cases):
+    """Hanafuda's S1/S2 frames draw Meursault: the animation is incomplete without him, so no toggle decides it."""
     _, _, files = cases
     meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
     assert len(meursault) >= 10
     got = {f["path_id"]: f for f in files["10813"]}
-    assert not meursault & set(got) and not any("/partners/" in f["path"] for f in files["10813"])
+    assert meursault <= set(got) and all(got[p]["character"]["en"] == "Meursault" for p in meursault)
 
 
 def test_hanafuda_partner_is_meursault(game_catalog, with_partners):

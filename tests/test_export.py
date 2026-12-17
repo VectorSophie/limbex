@@ -195,7 +195,7 @@ def test_unspecified_contents_mean_the_kinds_defaults(tmp_path, monkeypatch):
     seen = []
 
     class Kind:
-        CONTENTS = (("poses", {}, True), ("partners", {}, False))
+        CONTENTS = (("poses", {}, True), ("extras", {}, False))
         def plan(self, cat, e, o):
             return [Job("b", "b", 1, "x:y", {"out": None, "want": None})]
         def folder(self, e, o):

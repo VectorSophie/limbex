@@ -167,7 +167,7 @@ def _sprite_dir(name, sheet_name, own_sheet, iid, has_own_sheet):
 
 
 GROUP = {"poses": "poses", "other": "poses", "clips": "poses", "spine": "spine", "portraits": "portraits", "fx": "fx",
-         "skill_icons": "skill_icons", "partners": "partners"}  # output folder -> content group the user picks
+         "skill_icons": "skill_icons", "partners": "poses"}  # her frames draw them: no animation without them  # output folder -> content group the user picks
 ROLE = {"other": "references"}  # other characters' sprites her animations use (Hanafuda's partner); all else she owns
 
 

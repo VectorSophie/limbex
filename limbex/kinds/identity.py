@@ -16,9 +16,7 @@ SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 CONTENTS = (("poses", {"en": "Poses", "kr": "포즈", "jp": "ポーズ"}, True),
             ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
-            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True),
-            # other characters drawn in her animations (Hanafuda's Meursault): off unless asked for; the UI names them
-            ("partners", {"en": "Partners", "kr": "파트너", "jp": "パートナー"}, False))
+            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
 
 
 def entities(static, loc):
