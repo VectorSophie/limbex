@@ -163,3 +163,37 @@ def convert_tree(conv, root, version=VERSION):
                 if os.path.exists(dst):
                     os.remove(dst)
     return ok, changed, bad
+
+
+def _atlas(text):
+    """-> (pages, regions): unindented lines without a colon; a page line names an image."""
+    names = [l.strip() for l in text.splitlines() if l.strip() and ":" not in l and not l[0].isspace()]
+    return {n for n in names if n.lower().endswith((".png", ".jpg"))}, {n for n in names if not n.lower().endswith((".png", ".jpg"))}
+
+
+def check(root):
+    """Every skeleton .json in a spine/ folder under root against the atlas of its name, the way a runtime's atlas
+    attachment loader resolves it: region/mesh/linkedmesh path (or name) in any skin -> atlas region; atlas pages ->
+    files beside it. -> [{"skeleton", "missing", "missing_pages", "no_atlas"}] for the incomplete ones."""
+    out = []
+    for dp, _, fs in os.walk(root):
+        if "spine" not in Path(dp).parts:
+            continue
+        for f in sorted(fs):
+            if not f.endswith(".json"):
+                continue
+            try:
+                d = json.load(open(os.path.join(dp, f), encoding="utf-8-sig"))
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or "skeleton" not in d:
+                continue
+            need = {a.get("path") or a.get("name") or n for s in _skins(d) for atts in (s.get("attachments") or {}).values()
+                    for n, a in atts.items() if a.get("type", "region") in ("region", "mesh", "linkedmesh")}
+            atlas = os.path.join(dp, f[:-5] + ".atlas")
+            pages, regions = _atlas(open(atlas, encoding="utf-8-sig").read()) if os.path.exists(atlas) else (set(), set())
+            p = {"skeleton": os.path.relpath(os.path.join(dp, f), root), "missing": sorted(need - regions),
+                 "missing_pages": sorted(pg for pg in pages if not os.path.exists(os.path.join(dp, pg))), "no_atlas": not os.path.exists(atlas)}
+            if p["missing"] and not p["no_atlas"] or p["missing_pages"] or p["no_atlas"] and need:
+                out.append(p)
+    return out

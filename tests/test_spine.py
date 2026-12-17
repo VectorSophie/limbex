@@ -66,3 +66,37 @@ def test_converter_runs_with_the_runtime_on_path_and_no_stdin(tmp_path, monkeypa
     assert spine._run(["conv"], tmp_path / "a.json", tmp_path / "a.skel")
     assert seen["stdin"] is subprocess.DEVNULL and seen["timeout"]
     assert seen["env"]["PATH"].split(os.pathsep)[0] == os.path.dirname(spine.sys.executable)
+
+
+HANAFUDA = {"skeleton": {"spine": "4.0.64"}, "bones": [{"name": "root"}],
+            "slots": [{"name": s, "bone": "root"} for s in ("back_hair", "belt1", "eye")],
+            "skins": [{"name": "default", "attachments": {"back_hair": {"back_hair": {}}, "belt1": {"belt1": {"type": "mesh"}}}},
+                      {"name": "angry", "attachments": {"eye": {"e": {"type": "linkedmesh", "path": "eye_angry", "parent": "x"}},
+                                                        "belt1": {"bb": {"type": "boundingbox"}}}}],
+            "animations": {}}
+
+
+def _spine_dir(tmp_path, atlas, pages=("x.png",)):
+    sp = tmp_path / "Ishmael" / "spine"; sp.mkdir(parents=True)
+    (sp / "x.json").write_text(json.dumps(HANAFUDA), encoding="utf-8")
+    if atlas is not None:
+        (sp / "x.atlas").write_text(atlas, encoding="utf-8")
+    for p in pages:
+        (sp / p).write_bytes(b"png")
+    return tmp_path
+
+
+def test_check_lists_every_region_its_atlas_lacks_in_every_skin(tmp_path):
+    # the Hanafuda report: the illustration skeleton opened with the SD atlas, which names its hair "backhair"
+    root = _spine_dir(tmp_path, "x.png\nsize:4,4\nbackhair\nbounds:0,0,1,1\neye_angry\nbounds:0,0,1,1\n")
+    (p,) = spine.check(str(root))
+    assert p["skeleton"] == os.path.join("Ishmael", "spine", "x.json") and p["missing"] == ["back_hair", "belt1"]
+
+
+def test_check_accepts_a_complete_pair_and_flags_missing_atlas_or_pages(tmp_path):
+    ok = "x.png\nsize:4,4\nback_hair\nbounds:0,0,1,1\nbelt1\nbounds:0,0,1,1\neye_angry\nbounds:0,0,1,1\n"
+    assert spine.check(str(_spine_dir(tmp_path / "a", ok))) == []
+    (p,) = spine.check(str(_spine_dir(tmp_path / "b", ok, pages=())))
+    assert p["missing_pages"] == ["x.png"]
+    (p,) = spine.check(str(_spine_dir(tmp_path / "c", None)))
+    assert p["no_atlas"]

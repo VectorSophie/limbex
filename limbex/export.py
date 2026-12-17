@@ -181,7 +181,14 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
             if hasattr(mod, "finish") and (it["kind"], it["key"]) in records:
                 e = kinds.load(cat, it["kind"], it["key"])
                 rs = records[(it["kind"], it["key"])]
-                rs += mod.finish(cat, e, staging / mod.folder(e, o), o, converter, records=rs)
+                for r in mod.finish(cat, e, staging / mod.folder(e, o), o, converter, records=rs):
+                    if "problem" not in r:
+                        rs.append(r); continue
+                    pb = r["problem"]  # a skeleton a runtime would refuse: say so instead of looking successful
+                    what = (["no atlas of its name"] if pb.get("no_atlas") else []) + \
+                        ([f"atlas lacks {', '.join(pb['missing'][:5])}"] if pb.get("missing") and not pb.get("no_atlas") else []) + \
+                        ([f"missing page {', '.join(pb['missing_pages'])}"] if pb.get("missing_pages") else [])
+                    failed.append(dict(it, code="spine_incomplete", message=f"{pb['skeleton']}: {'; '.join(what)}", problem=pb))
             if cancelled():
                 raise Cancelled()
         if o.manifest:

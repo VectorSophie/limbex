@@ -72,10 +72,12 @@ def save(o, path):
     if t == "TextAsset":
         data = read(o).m_Script
         data = data.encode("utf-8", "surrogateescape") if isinstance(data, str) else data
-        if path.endswith(".atlas"):
-            path, ext = path[:-6], ".atlas"
+        head = data.lstrip()[:400].splitlines()
+        if path.endswith(".atlas") or len(head) > 1 and head[0].strip().lower().endswith((b".png", b".jpg")) and head[1].startswith(b"size:"):
+            path, ext = path.removesuffix(".atlas"), ".atlas"  # some atlases are named without the extension
         else:
             ext = ".json" if data.lstrip()[:1] == b"{" else ".bin"
+            path = path.removesuffix(ext)
     elif t == "AnimationClip":
         data, ext = json.dumps(read(o, lambda o: o.read_typetree()), default=str).encode(), ".json"
     else:

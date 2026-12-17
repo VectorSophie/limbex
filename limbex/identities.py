@@ -271,6 +271,7 @@ def export_one(job, out, want=None, records=None):
         if k not in saved:
             try_save(o, *sprite(o, k))
     if want is None or "spine" in want:
+        pair_atlases(objs.values(), paths, records if records is not None else [])
         for r in rigs.find(objs.values(), paths, _target, _key):
             write_rig(r, records, job["bundle"]); n["rigs"] += 1
     by_bundle = collections.defaultdict(set)
@@ -398,6 +399,12 @@ def combine_rigs(base, records=None, moved=None):
                 for l in act:
                     l["skeleton"] = "layers/" + os.path.basename(l["skeleton"])
                     l["atlas"] = ["layers/" + os.path.basename(a) for a in l["atlas"]]
+                    own = l["skeleton"][:-5] + ".atlas"  # runtimes pair by name: a layer opened on its own needs one
+                    if len(l["atlas"]) == 1 and l["atlas"][0] != own and not os.path.exists(os.path.join(here, own)):
+                        shutil.copyfile(os.path.join(here, l["atlas"][0]), os.path.join(here, own))
+                        add({"path": os.path.join(here, own), "bundle": "", "path_id": 0, "role": "references",
+                             "sources": [os.path.join(here, l["atlas"][0])]})
+                        l["atlas"] = [own]
                 files = [os.path.join(lay_dir, os.path.basename(f)) for f in files]
                 rename, k = {}, 1
                 for p in dict.fromkeys(pages):  # names nothing in this folder uses yet (another skeleton may keep a page)
@@ -422,6 +429,43 @@ def combine_rigs(base, records=None, moved=None):
             rig["combined"], rig["why"] = None, why
         with open(rj, "w", encoding="utf-8") as fh:
             fh.write(rigs.dumps(rig))
+
+
+def pair_atlases(objects, paths, records):
+    """Files pair a skeleton with its atlas by name (runtimes, Godot users, our converter); the game pairs them in a
+    SkeletonDataAsset, 149 of them under different names ("skeleton" + "04_seven_ryoshu.atlas"). The skeleton takes its
+    atlas's name; an atlas that dresses several skeletons (or a name already taken) is copied under the skeleton's."""
+    pairs = []
+    for o in objects:
+        if o.type.name != "MonoBehaviour":
+            continue
+        try:
+            t = o.read_typetree()
+            if "skeletonJSON" not in t or len(t.get("atlasAssets") or []) != 1:
+                continue
+            js, aa = _target(o, *rigs._pp(t["skeletonJSON"])), _target(o, *rigs._pp(t["atlasAssets"][0]))
+            at = _target(aa, *rigs._pp(aa.read_typetree().get("atlasFile"))) if aa is not None else None
+        except Exception:
+            continue
+        if js is not None and at is not None and _key(js) in paths and _key(at) in paths:
+            pairs.append((_key(js), paths[_key(at)]))
+    users = collections.Counter(a for _, a in pairs)
+    stem = lambda p: os.path.basename(p).rsplit(".", 1)[0]  # noqa: E731
+    for k, atlas in pairs:
+        js = paths[k]
+        if stem(js) == stem(atlas) or not os.path.exists(js):
+            continue
+        new = os.path.join(os.path.dirname(js), stem(atlas) + ".json")
+        rec = next((r for r in records if r["path"] == js), None)
+        if users[atlas] == 1 and not os.path.exists(new):
+            os.replace(js, new)
+            paths[k] = new
+            if rec:
+                rec["path"] = new
+        elif not os.path.exists(js[:-5] + ".atlas"):
+            shutil.copyfile(atlas, js[:-5] + ".atlas")
+            src = next((r for r in records if r["path"] == atlas), {})
+            records.append(dict(src, path=js[:-5] + ".atlas"))
 
 
 def write_rig(r, records=None, bundle=""):

@@ -140,6 +140,7 @@ def _finish_one(db, base, options, converter, records):
             new.append({"path": sk, "bundle": "", "path_id": 0, "role": "converted", "sources": [sk[:-5] + ".json"]})
             if options.formats == "converted" and not options.keep_json and os.path.exists(sk[:-5] + ".json"):
                 os.remove(sk[:-5] + ".json")
+    new += [{"path": os.path.join(base, p["skeleton"]), "problem": p} for p in spine.check(str(base))]
     known = {os.path.normpath(r["path"]) for r in new + (records or [])}
     new += [{"path": f, "bundle": "", "path_id": 0, "role": "references"}
             for f in sorted(set(_glob.glob(os.path.join(base, "**", "*"), recursive=True)) - before)

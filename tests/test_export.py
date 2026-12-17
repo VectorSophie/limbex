@@ -209,3 +209,27 @@ def test_unspecified_contents_mean_the_kinds_defaults(tmp_path, monkeypatch):
             seen.append(jobs[0].args["want"]); return []
     export.run(None, [{"kind": "identity", "key": "1"}], export.Options(), tmp_path / "out", Sched(), None, lambda: False, "t")
     assert seen == [["poses"]]
+
+
+def test_incomplete_skeletons_from_the_post_pass_are_reported_not_listed_as_files(tmp_path, monkeypatch):
+    from limbex.backend.scheduler import Result
+    prob = {"skeleton": "spine/x.json", "missing": ["belt1"], "missing_pages": [], "no_atlas": False}
+
+    class Kind:
+        CONTENTS = ()
+        def plan(self, cat, e, o):
+            return [Job("b", "b", 1, "x:y", {"out": None})]
+        def folder(self, e, o):
+            return "unit"
+        def finish(self, cat, e, base, o, conv, records=None):
+            return [{"path": str(base / "spine" / "x.json"), "problem": prob}]
+    monkeypatch.setattr(export.kinds, "get", lambda kind: Kind())
+    monkeypatch.setattr(export.kinds, "load", lambda cat, kind, key: object())
+    monkeypatch.setattr(export, "_stale", lambda cat, b: False)
+
+    class Sched:
+        def run(self, jobs, progress, cancelled, **kw):
+            return [Result(jobs[0], True, {"files": [{"path": "x"}], "counts": {}}, None, 1)]
+    r = export.run(None, [{"kind": "identity", "key": "1"}], export.Options(), tmp_path / "out", Sched(), None, lambda: False, "t")
+    (f,) = [f for f in r["failed"] if f.get("code") == "spine_incomplete"]
+    assert f["problem"] == prob and "belt1" in f["message"]

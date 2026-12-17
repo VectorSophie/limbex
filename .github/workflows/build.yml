@@ -60,48 +60,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Unit tests
-        run: |
-          python -m pip install -e . pytest
-          python -m pytest -q tests
-      - name: Build the app (MSVC)
-        run: |
-          cmake -S app -B build/app
-          cmake --build build/app --config Release
-      - name: Package (with Microsoft's VC++ runtime, app-local)
-        timeout-minutes: 10
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
-          if (-not $crt) { throw "no VC++ redistributable folder under $vs" }
-          foreach ($f in Get-ChildItem $crt.FullName -Filter *.dll) {
-            $sig = Get-AuthenticodeSignature $f.FullName
-            if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "O=Microsoft Corporation") {
-              throw "$($f.Name): not a valid Microsoft signature ($($sig.Status))" }
-          }
-          python -I packaging/build.py --target win64 --exe build/app/Release/limbex.exe --vcredist $crt.FullName
-          if ($LASTEXITCODE -ne 0) { throw "package failed" }
-      - name: Smoke-test the unpacked package from a Korean path
-        timeout-minutes: 10
-        run: |
-          $D = Join-Path $env:RUNNER_TEMP "한글 경로"
-          New-Item -ItemType Directory -Force $D, (Join-Path $env:RUNNER_TEMP "app-data") | Out-Null
-          Expand-Archive (Get-Item dist/limbex-*-win64.zip).FullName -DestinationPath $D
-          $P = (Get-ChildItem $D -Directory -Filter "limbex-*-win64").FullName
-          $env:LIMBEX_APPDIR = Join-Path $env:RUNNER_TEMP "app-data"
-          Set-Location $env:RUNNER_TEMP
-          # limbex.exe is a GUI-subsystem program: redirect to see its output and wait for its exit code
-          $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -PassThru `
-                 -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
-          # not -Wait: that waits for the whole process tree, so a leaked backend would hang instead of failing
-          if (-not $p.WaitForExit(120000)) { $p.Kill($true); Get-Content selftest.out, selftest.err; throw "selftest hung" }
-          Get-Content selftest.out, selftest.err
-          if ($p.ExitCode -ne 0) { throw "selftest failed ($($p.ExitCode))" }
-          python -I "$env:GITHUB_WORKSPACE/packaging/smoke.py" (Join-Path $P "runtime\python.exe")
-          if ($LASTEXITCODE -ne 0) { throw "smoke failed" }
-          Start-Sleep 2
-          $left = Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$P*" }
-          if ($left) { $left | Format-Table Id, Path; throw "packaged python.exe still running" }
+      - name: Test, build, package, smoke (same script as a local Windows build)
+        timeout-minutes: 35
+        run: ./packaging/windows/build.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: limbex-win64

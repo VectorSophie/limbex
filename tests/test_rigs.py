@@ -303,3 +303,75 @@ def test_layers_the_game_doesnt_draw_are_not_combined(tmp_path):
     identities.combine_rigs(str(tmp_path), [])
     rig = json.loads((sp / "alt.rig.json").read_text(encoding="utf-8"))
     assert rig["combined"] is None and "switches" in rig["why"]
+
+
+def test_finish_reports_skeletons_their_atlas_cannot_dress(tmp_path):
+    from limbex import export
+    from limbex.kinds import identity
+    sp = tmp_path / "10813_Hanafuda" / "spine"; sp.mkdir(parents=True)
+    _write(sp, "a", BACK, atlas("a.png", ["nothing"]), ["a.png"])
+    _write(sp, "b", BODY, atlas("b.png", ["0"]), ["b.png"])
+    mine = [{"path": str(sp / "a.json"), "bundle": "x", "path_id": 1, "role": "owns"}]
+    new = identity.finish(None, None, tmp_path, export.Options(shared_deps=False, formats="original"), None, records=mine)
+    (p,) = [r["problem"] for r in new if "problem" in r]
+    assert p["skeleton"].endswith(os.path.join("spine", "a.json")) and p["missing"]
+
+
+class _SF:
+    def __init__(self):
+        self.objects, self.externals = {}, []
+
+
+class _O:
+    def __init__(self, sf, pid, tname, tree=None):
+        import types
+        self.assets_file, self.path_id, self.type, self._t = sf, pid, types.SimpleNamespace(name=tname), tree or {}
+        sf.objects[pid] = self
+
+    def read_typetree(self):
+        return self._t
+
+
+def _sda(sf, pid, skel_pid, atlas_pid):
+    _O(sf, pid + 1, "MonoBehaviour", {"atlasFile": {"m_FileID": 0, "m_PathID": atlas_pid}})
+    return _O(sf, pid, "MonoBehaviour", {"skeletonJSON": {"m_FileID": 0, "m_PathID": skel_pid},
+                                         "atlasAssets": [{"m_FileID": 0, "m_PathID": pid + 1}]})
+
+
+def test_skeletons_take_the_name_of_the_atlas_the_game_pairs_them_with(tmp_path):
+    from limbex import identities
+    sf, sp = _SF(), tmp_path / "spine"; sp.mkdir()
+    for pid, f in ((2, "skeleton.json"), (4, "04_seven_ryoshu.atlas"), (6, "idle.json"), (7, "chick.atlas"), (8, "chick.json")):
+        _O(sf, pid, "TextAsset"); (sp / f).write_text("{}")
+    _sda(sf, 10, 2, 4); _sda(sf, 20, 6, 7); _sda(sf, 30, 8, 7)  # chick.atlas dresses two skeletons
+    paths = {(id(sf), pid): str(sp / f) for pid, f in ((2, "skeleton.json"), (4, "04_seven_ryoshu.atlas"), (6, "idle.json"), (7, "chick.atlas"), (8, "chick.json"))}
+    records = [{"path": p, "bundle": "b", "path_id": k[1], "role": "owns"} for k, p in paths.items()]
+    identities.pair_atlases(list(sf.objects.values()), paths, records)
+    assert sorted(os.listdir(sp)) == ["04_seven_ryoshu.atlas", "04_seven_ryoshu.json", "chick.atlas", "chick.json", "idle.atlas", "idle.json"]
+    assert paths[(id(sf), 2)] == str(sp / "04_seven_ryoshu.json")
+    assert {r["path"] for r in records} == {str(sp / f) for f in os.listdir(sp)}
+    assert next(r for r in records if r["path"].endswith("idle.atlas"))["path_id"] == 7  # the copy keeps its source
+
+
+def test_text_assets_are_typed_by_content_when_their_name_has_no_extension(tmp_path):
+    """10516: the game names the atlas "blacksa_meursault_idle_atlas" and the skeleton "blacksa_meursault_idle.json"."""
+    from types import SimpleNamespace as NS
+    from limbex import unity
+    o = lambda pid, text: NS(type=NS(name="TextAsset"), path_id=pid, read=lambda: NS(m_Script=text))  # noqa: E731
+    a = unity.save(o(1, "\r\nb_idle.png\r\nsize:1971,1761\r\n"), str(tmp_path / "spine" / "b_idle_atlas"))
+    j = unity.save(o(2, '{"skeleton": {}}'), str(tmp_path / "spine" / "b_idle.json"))
+    assert os.path.basename(a) == "b_idle_atlas.atlas" and os.path.basename(j) == "b_idle.json"
+
+
+def test_each_moved_layer_keeps_an_atlas_of_its_own_name(tmp_path):
+    """10506: two skeletons named Rcorp_meur; the layer saved as Rcorp_meur_<id>.json is dressed by Rcorp_meur.atlas."""
+    from limbex import identities, spine
+    sp = tmp_path / "spine"; sp.mkdir()
+    _write(sp, "a_77", BACK, atlas("a.png", ["22"]), ["a.png"])
+    (sp / "a_77.atlas").rename(sp / "a.atlas")
+    _write(sp, "b", BODY, atlas("b.png", ["0"]), ["b.png"])
+    identities.write_rig({"name": "r", "prefab": "p", "parent": "x", "same_space": True, "layers": [
+        {"skeleton": str(sp / "a_77.json"), "atlas": [str(sp / "a.atlas")], "active": True},
+        {"skeleton": str(sp / "b.json"), "atlas": [str(sp / "b.atlas")], "active": True}]})
+    identities.combine_rigs(str(tmp_path), [])
+    assert (sp / "layers" / "a_77.atlas").exists() and spine.check(str(tmp_path)) == []
