@@ -324,3 +324,13 @@ def test_alternate_skeletons_are_not_combined(game_catalog, tmp_path):
     _, man = _export(game_catalog, ["11202"], tmp_path, contents={"identity": ["spine"]})
     rigs_ = [js.loads((tmp_path / f["path"]).read_text(encoding="utf-8")) for it in man["items"] for f in it["files"] if f["path"].endswith(".rig.json")]
     assert rigs_ and all(not r["combined"] and "switches" in r["why"] for r in rigs_)
+
+
+def test_hanafuda_skeletons_each_have_their_complete_atlas(game_catalog, tmp_path):
+    """The StS2 report: the illustration skeleton (back_hair, belt1-3) opened with the SD idle atlas (backhair)."""
+    from limbex import spine
+    _export(game_catalog, ["10813"], tmp_path, contents={"identity": ["spine"]})
+    sp = next(tmp_path.rglob("10813_*/spine"))
+    assert {"hanafuda_ishmael.json", "hanafuda_ishmael_idle.json"} <= {p.name for p in sp.iterdir()}
+    assert spine.check(str(tmp_path)) == []
+    assert "belt1" in (sp / "hanafuda_ishmael.atlas").read_text(encoding="utf-8") and "belt1" not in (sp / "hanafuda_ishmael_idle.atlas").read_text(encoding="utf-8")
