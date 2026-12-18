@@ -23,12 +23,18 @@ experimental.
 - Portable mode (`portable.txt`), game and download-cache folders changeable in Settings, a command-line launcher
   in the packages (`limbex-cli`).
 - MegaDot + spine-godot compatibility tests (local runtime) covering the whole Spine roster.
+- MIT licence for limbex's own code.
+- `tools/demo_data.py`: a demonstration data folder (invented characters, art drawn in code) to try the window
+  without the game; the README screenshots come from it.
+- Benchmark script measures Windows memory and busy cores, warm start, cache sizes and an animation export.
 
 ### Fixed
 
 - Worker processes could outlive a killed backend (one plain pool skipped the lifetime initializer), and could be
   killed while the backend lived (the parent-death signal was tied to the spawning thread). Workers now watch their
   parent process.
+- On a busy machine the automatic memory budget could fall below limbex's own fixed reservations and indexing
+  crawled; it now has a floor of min(25 % of RAM, 4 GB).
 - A first index listed no sound banks until the next rescan.
 - Mutually exclusive timeline groups played together (two forms at once); markers-only branches were ignored.
 - Export bar contents ran under the folder controls when a category had many content groups.
