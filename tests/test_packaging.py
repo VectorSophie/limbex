@@ -48,7 +48,7 @@ def test_dry_run_lists_layout(tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "packaging" / "build.py"), "--target", "linux64", "--exe", str(exe),
                         "--dry-run"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    for part in ("runtime/", "app/limbex/", "tools/vgmstream/", "THIRD_PARTY_NOTICES.md", "README.txt", "limbex"):
+    for part in ("runtime/", "app/limbex/", "tools/vgmstream/", "THIRD_PARTY_NOTICES.md", "README.txt", "limbex-cli", "limbex"):
         assert part in r.stdout, part
 
 

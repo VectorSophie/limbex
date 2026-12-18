@@ -1,6 +1,6 @@
 [project]
 name = "limbex"
-version = "0.2.0"
+version = "0.3.0"
 description = "Extract a Limbus Company sinner's art, animations and voice from your own game install"
 requires-python = ">=3.9"
 dependencies = ["UnityPy>=1.20", "Pillow"]

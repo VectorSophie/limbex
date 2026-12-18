@@ -641,13 +641,20 @@ static void export_bar(int W, int H, float PAD, float BOT) {
         }
         return;
     }
-    cJSON *c; cJSON_ArrayForEach(c, cJSON_GetObjectItem(kind_obj(), "contents")) {
+    // contents wrap onto a second row instead of running under the folder / archive controls
+    float ex0 = ex, limit = btn.x - 44 - 330, row_y = by - 6, widest = ex;
+    cJSON *c; int nct = cJSON_GetArraySize(cJSON_GetObjectItem(kind_obj(), "contents"));
+    float total = 0; cJSON_ArrayForEach(c, cJSON_GetObjectItem(kind_obj(), "contents")) total += twidth(F_BODY, jlabel(cJSON_GetObjectItem(c, "label")), 14) + 38;
+    if (ex0 + total <= limit || nct < 2) row_y = by + 3;  // one row fits: keep it centred as before
+    cJSON_ArrayForEach(c, cJSON_GetObjectItem(kind_obj(), "contents")) {
         const char *n = jstr(c, "name"), *l = jlabel(cJSON_GetObjectItem(c, "label"));
+        float w = twidth(F_BODY, l, 14) + 38;
+        if (ex + w > limit && ex > ex0) { ex = ex0; row_y += 20; }
         bool on = content_on(n);
-        if (checkbox(ex, by + 3, l, &on)) content_set(n, on);
-        ex += twidth(F_BODY, l, 14) + 38;
+        if (checkbox(ex, row_y, l, &on)) content_set(n, on);
+        ex += w; if (ex > widest) widest = ex;
     }
-    ex += 6;
+    ex = widest + 6;
     const char *ct = jstr(A.opts, "container");
     const char *fm[3] = {T("Folder", "폴더", "フォルダ"), "ZIP", "TAR.GZ"};
     int cur = !strcmp(ct, "zip") ? 1 : !strcmp(ct, "targz") ? 2 : 0;

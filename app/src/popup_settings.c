@@ -47,6 +47,13 @@ static int pick_num(float x, float y, const char *key, const char *const *labels
     return ni;
 }
 
+static void on_env_changed(cJSON *res, cJSON *err, void *ud) {  // a folder chosen in Settings: re-detect, then re-index
+    (void)res; (void)ud;
+    if (err) { err_push("env.set", err); return; }
+    env_detect();
+    start_rescan();
+}
+
 void popup_settings(void) {
     int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
@@ -117,10 +124,24 @@ void popup_settings(void) {
     y += 44;
 
     y = section(x, y, T("GAME", "게임", "ゲーム"));
-    const char *g = jstr(A.env, "game"); ui_need(g);
-    text_clip(F_BODY, g, x, y + 4, 14, 450, C_TEXT);
-    if (button((Rectangle){bx, y, 170, 26}, T("Rescan", "다시 읽기", "再スキャン"), !*A.job, false)) { start_rescan(); A.popup = POP_NONE; asked = false; }
-    y += 30;
+    {   // the install and the game's download cache: found automatically, either can be chosen by hand
+        const char *keys[2] = {"game_dir", "cache_dir"}, *paths[2] = {jstr(A.env, "game"), jstr(A.env, "cache")};
+        const char *titles[2] = {T("Limbus Company folder", "림버스 컴퍼니 폴더", "Limbus Company フォルダ"),
+                                 T("Game data (download cache) folder", "게임 데이터(다운로드 캐시) 폴더", "ゲームデータ（ダウンロードキャッシュ）フォルダ")};
+        for (int i = 0; i < 2; i++) {
+            const char *shown = *paths[i] ? paths[i] : T("not found", "없음", "なし"); ui_need(shown);
+            text_clip(F_BODY, shown, x, y + 4, 14, 330, *paths[i] ? C_TEXT : C_ROSE);
+            if (button((Rectangle){x + 340, y, 90, 26}, T("Change…", "변경…", "変更…"), !*A.job, false)) {
+                char p[1024];
+                if (dialog_folder(titles[i], p, sizeof p)) {
+                    cJSON *q = cJSON_CreateObject(); cJSON_AddStringToObject(q, keys[i], p);
+                    call("env.set", q, on_env_changed, NULL);
+                }
+            }
+            y += 30;
+        }
+    }
+    if (button((Rectangle){bx, y - 60, 170, 26}, T("Rescan", "다시 읽기", "再スキャン"), !*A.job, false)) { start_rescan(); A.popup = POP_NONE; asked = false; }
     text(F_BODY, T("F1 shows diagnostics.", "F1: 진단 정보", "F1: 診断情報"), x, y + 6, 12, C_DIM);
 
     Rectangle done = {P.x + P.width - 34 - 150, P.y + P.height - 64, 150, 40};
