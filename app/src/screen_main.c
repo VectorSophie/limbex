@@ -408,8 +408,15 @@ static void inspector(Rectangle R) {
             ui_need(lab); labels[nv++] = lab;
         }
         ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
-        int nsel = choice(x + twidth(F_BODY, pl, 12) + 12, y, labels, nv, cur);
-        if (nsel != cur) { snprintf(var_sel, sizeof var_sel, "%s", cJSON_GetArrayItem(vs, nsel)->valuestring); anim_t = 0; }
+        float vx0 = x + twidth(F_BODY, pl, 12) + 12, vx = vx0;  // values wrap like the action chips
+        for (int i = 0; i < nv; i++) {
+            Font vf = head_or_body(labels[i]); float tw = twidth(vf, labels[i], 13);
+            if (vx + tw > x + w) { vx = vx0; y += 20; }
+            if (toggle_text(vf, labels[i], vx, y, 13, i == cur) && i != cur) {
+                snprintf(var_sel, sizeof var_sel, "%s", cJSON_GetArrayItem(vs, i)->valuestring); anim_t = 0;
+            }
+            vx += tw + 14;
+        }
         y += 24;
     }
     Rectangle stg = {x - 6, y, w + 12, R.y + R.height - y - 18};
