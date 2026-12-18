@@ -154,3 +154,16 @@ def test_release_season_from_the_game_season_dates_and_general_from_its_dispense
     assert "season" in e["10311"].data["inferred"] and "inferred" not in e["10103"].data
     split = lambda k: dict((f.facet, f.value) for f in identity.facets(e[k]))["season_split"]  # noqa: E731
     assert [split(k) for k in ("10105", "10311", "10103")] == ["general", "general", "1"]
+
+
+def test_alternate_form_prefabs_are_planned_too():
+    """Wild Hunt Heathcliff has a second SD prefab (the mounted form) the main one never references."""
+    from limbex import identities
+    from limbex.sinners import SINNERS
+    rows = [("b1", 1, "GameObject", "x", "Assets/SD/Personality/10710_Heathclif_WHuntAppearance.prefab"),
+            ("b2", 2, "GameObject", "y", "Assets/SD/Personality/10710_Heathclif_WHunt_RideAppearance.prefab")]
+    jobs = identities.plan(rows, SINNERS[6], only_ids={"10710"})
+    assert [(j["root"], j["folder"], j["bundle"]) for j in jobs] == [
+        ("10710_Heathclif_WHuntAppearance", "10710_WHunt", "b1"),
+        ("10710_Heathclif_WHunt_RideAppearance", "10710_WHunt/forms/Ride", "b2")]
+    assert jobs[1]["form"] == "Ride" and "form" not in jobs[0]

@@ -416,3 +416,11 @@ def test_layer_offsets_are_in_the_body_sprites_pixels(game_catalog, tmp_path):
     clip = next(c for c in r["clips"] if c["name"] == "Yisang_RingFinger_S3")
     f = next(f for ly in clip["layers"] for f in ly["frames"] if abs(f["t"] - 2.0) < 0.02 and f.get("file") and f["dx"] > 200)
     assert abs(f["dx"] - 496) < 3 and abs(f["dy"] - 218) < 3, (f["dx"], f["dy"])
+
+
+def test_alternate_forms_are_exported(game_catalog, tmp_path):
+    """Wild Hunt Heathcliff's mounted form lives in its own prefab (10710_..._RideAppearance)."""
+    _, man = _export(game_catalog, ["10710"], tmp_path)
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    ride = [p for p in paths if "/forms/Ride/" in p]
+    assert ride and any("/poses/" in p for p in ride), ride[:5]

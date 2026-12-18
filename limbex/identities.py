@@ -18,19 +18,30 @@ def plan(rows, sinner, only_ids=None):
     # ids are 1<nn><xx> (10813), but event identities break the scheme (400032): match the asked-for ids exactly
     idre = "|".join(map(re.escape, sorted(only_ids))) if only_ids else rf"{sinner.identity_prefix}\d\d"
     pre = re.compile(rf"(?:^|/)({idre})_[^_/]+_(\w+?)Appear\w*\.prefab$")
-    found = {}
+    prefabs = collections.defaultdict(dict)  # id -> {root: bundle}
     for b, _, t, n, c in rows:
         m = pre.search(c)
-        if t == "GameObject" and m and m[1] not in found:
-            found[m[1]] = dict(id=m[1], folder=f"{m[1]}_{m[2]}", bundle=b, root=os.path.basename(c)[:-len(".prefab")])
+        if t == "GameObject" and m:
+            prefabs[m[1]].setdefault(os.path.basename(c)[:-len(".prefab")], (b, m[2]))
+    found, forms = {}, []
+    for i, ps in prefabs.items():
+        main = min(ps, key=len)  # <id>_<Sinner>_<Name>Appearance; a second form appends _<Form> (Ride, Awaken, CastOff...)
+        found[i] = dict(id=i, folder=f"{i}_{ps[main][1]}", bundle=ps[main][0], root=main)
+        stem = main[:-len("Appearance")]
+        for r, (b, _) in sorted(ps.items()):
+            if r != main and r.startswith(stem + "_"):  # a form the main prefab never references: export it beside
+                form = r[len(stem) + 1:].removesuffix("Appearance")
+                forms.append(dict(found[i], folder=f"{found[i]['folder']}/forms/{form}", bundle=b, root=r, form=form))
     per_bundle = collections.Counter(j["bundle"] for j in found.values())
     icons = collections.defaultdict(list)  # skill icons: <identity id><2 digits>[_n], e.g. 1080801, 1080804_4
     for b, pid, t, n, c in rows:
         m = re.fullmatch(rf"({idre})\d\d(_\d)?", n)
         if t == "Sprite" and m and m[1] in found:
             icons[m[1]].append((b, pid))
-    return [dict(j, shared=per_bundle[j["bundle"]] > 1, icons=icons[i], names=f"(?i){sinner.alt}")
-            for i, j in sorted(found.items()) if only_ids is None or i in only_ids]
+    out = [dict(j, shared=per_bundle[j["bundle"]] > 1, icons=icons[i], names=f"(?i){sinner.alt}")
+           for i, j in sorted(found.items()) if only_ids is None or i in only_ids]
+    return out + [dict(f, shared=per_bundle[f["bundle"]] > 1, icons=[], names=f"(?i){sinner.alt}")
+                  for f in forms if only_ids is None or f["id"] in only_ids]
 
 
 SHARED_SHEETS = ("S1", "S2", "S3")  # Ishmael's 10801-10804 bundle: per-identity S1/S2/S3 + <Identity>_Common
