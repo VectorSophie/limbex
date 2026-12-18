@@ -49,19 +49,97 @@ def tree_pss_kb(pid):
     return total, anon
 
 
+def _win_tree(pid):
+    """Windows: (private bytes, working set, cpu seconds) summed over pid and its descendants."""
+    import ctypes
+    from ctypes import wintypes as W
+    k, ps = ctypes.windll.kernel32, ctypes.windll.psapi
+
+    class PE(ctypes.Structure):
+        _fields_ = [("dwSize", W.DWORD), ("cntUsage", W.DWORD), ("th32ProcessID", W.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+                    ("th32ModuleID", W.DWORD), ("cntThreads", W.DWORD), ("th32ParentProcessID", W.DWORD), ("pcPriClassBase", W.LONG),
+                    ("dwFlags", W.DWORD), ("szExeFile", W.WCHAR * 260)]
+
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", W.DWORD), ("PageFaultCount", W.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+    snap = k.CreateToolhelp32Snapshot(2, 0)
+    kids, e = {}, PE()
+    e.dwSize = ctypes.sizeof(PE)
+    ok = k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        kids.setdefault(e.th32ParentProcessID, []).append(e.th32ProcessID)
+        ok = k.Process32NextW(snap, ctypes.byref(e))
+    k.CloseHandle(snap)
+    pids, priv, ws, cpu = [pid], 0, 0, 0.0
+    for q in pids:
+        pids += kids.get(q, [])
+        h = k.OpenProcess(0x1000 | 0x0010, False, q)
+        if not h:
+            continue
+        m = PMC(); m.cb = ctypes.sizeof(PMC)
+        if ps.GetProcessMemoryInfo(h, ctypes.byref(m), m.cb):
+            priv += m.PrivateUsage; ws += m.WorkingSetSize
+        t = [W.FILETIME() for _ in range(4)]
+        if k.GetProcessTimes(h, *[ctypes.byref(x) for x in t]):
+            cpu += sum((x.dwHighDateTime << 32 | x.dwLowDateTime) for x in t[2:]) / 1e7
+        k.CloseHandle(h)
+    return priv, ws, cpu
+
+
+def _win_busy_seconds():
+    """Windows: CPU seconds the whole machine has spent busy (all cores) since boot."""
+    import ctypes
+    from ctypes import wintypes as W
+    idle, kern, user = W.FILETIME(), W.FILETIME(), W.FILETIME()
+    ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+    v = lambda x: (x.dwHighDateTime << 32 | x.dwLowDateTime) / 1e7  # noqa: E731
+    return v(kern) + v(user) - v(idle)  # kernel time includes idle time
+
+
+def _linux_cpu(pid):
+    pids, cpu = [pid], 0.0
+    for k in pids:
+        try:
+            for t in os.listdir(f"/proc/{k}/task"):
+                pids += [int(c) for c in open(f"/proc/{k}/task/{t}/children").read().split()]
+            f = open(f"/proc/{k}/stat").read().rsplit(")", 1)[1].split()
+            # own time + reaped children's (exited workers would otherwise take their CPU time with them)
+            cpu += (int(f[11]) + int(f[12]) + int(f[13]) + int(f[14])) / os.sysconf("SC_CLK_TCK")
+        except OSError:
+            pass
+    return cpu
+
+
 class Backend:
     def __init__(self, py, app_dir):
         self.p = subprocess.Popen([py, "-I", "-m", "limbex.backend", "--app-dir", app_dir], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
-        self.n, self.peak, self.anon = 0, 0, 0
+        self.n, self.peak, self.anon, self.cores, self.cpu_now = 0, 0, 0, 0.0, 0.0
         threading.Thread(target=self._sample, daemon=True).start()
         self.until(lambda m: m.get("event") == "hello")
 
-    def _sample(self):  # shortcut: PSS via /proc, Linux only; on Windows the column reads 0
+    def _sample(self):
+        """Peak memory of the backend's process tree (Linux: PSS and its anonymous part; Windows: working set and
+        private bytes) and busy cores (tree CPU seconds per wall second), every 0.2 s."""
+        last = None
         while self.p.poll() is None:
-            if sys.platform.startswith("linux"):
-                pss, anon = tree_pss_kb(self.p.pid)
-                self.peak, self.anon = max(self.peak, pss), max(self.anon, anon)
+            try:
+                if sys.platform == "win32":  # CPU is system-wide here: Windows keeps no CPU time for exited children
+                    priv, ws, _ = _win_tree(self.p.pid)
+                    mem, nonrec, cpu = ws // 1024, priv // 1024, _win_busy_seconds()
+                else:
+                    mem, nonrec = tree_pss_kb(self.p.pid)
+                    cpu = _linux_cpu(self.p.pid)
+            except Exception:
+                time.sleep(0.2); continue
+            now = time.time()
+            self.peak, self.anon = max(self.peak, mem), max(self.anon, nonrec)
+            if last and now > last[0]:
+                self.cores = max(self.cores, (cpu - last[1]) / (now - last[0]))
+            self.cpu_now, last = cpu, (now, cpu)
             time.sleep(0.2)
 
     def until(self, pred):
@@ -93,9 +171,19 @@ class Backend:
 
 
 def measure(be, fn):
-    be.peak, be.anon, t = 0, 0, time.time()
+    time.sleep(0.5)  # a sample before the work starts, so CPU deltas cover it
+    be.peak, be.anon, be.cores, t, c0 = 0, 0, 0.0, time.time(), be.cpu_now
     r = fn()
-    return r, time.time() - t, f"{be.peak // 1024} | {be.anon // 1024}"
+    time.sleep(0.5)
+    wall = time.time() - t
+    return r, wall - 1.0, f"{be.peak // 1024} | {be.anon // 1024} | {be.cores:.1f} | {(be.cpu_now - c0) / wall:.1f}"
+
+
+def du_mb(p):
+    p = Path(p)
+    if p.is_file():
+        return p.stat().st_size / 1e6
+    return sum(f.stat().st_size for f in p.rglob("*") if f.is_file()) / 1e6 if p.exists() else 0.0
 
 
 def export(be, scope, out):
@@ -116,9 +204,12 @@ def main():
     ap.add_argument("--budget", default="auto")
     ap.add_argument("--runtime", default="dev")
     ap.add_argument("--out")
+    ap.add_argument("--extras", action="store_true", help="also: warm start, cache sizes, one animation export")
     a = ap.parse_args()
-    rows = ["| runtime | run | scope | workers | budget MB | wall s | peak PSS MB | peak anon MB | identities | files | MB written | failed |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    mem = ("peak working set MB", "peak private MB") if sys.platform == "win32" else ("peak PSS MB", "peak anon MB")
+    cores = ("peak cores busy (system)", "avg cores busy (system)") if sys.platform == "win32" else ("peak cores busy", "avg cores busy")
+    rows = [f"| runtime | run | scope | workers | budget MB | wall s | {mem[0]} | {mem[1]} | {cores[0]} | {cores[1]} | items | files | MB written | failed |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for rt in a.runtime.split(","):
         py = runtime(rt)
         app_dir = tempfile.mkdtemp(prefix="limbex-bench-")
@@ -143,6 +234,31 @@ def main():
                                     f"{size / 1e6:.0f} | {len(r['failed'])} |")
                         print(rows[-1], flush=True)
                     first = False
+            if a.extras:  # bounded: one identity's animations previewed, one action exported, then a warm start
+                out = Path(tempfile.mkdtemp(prefix="limbex-bench-out-"))
+                try:
+                    r, wall, pss = measure(be, lambda: be.job("skin.extract"))
+                    rows.append(f"| {rt} | interface resources (first launch) | — | — | — | {wall:.1f} | {pss} | — | — | — | — |")
+                    r, wall, pss = measure(be, lambda: be.call("preview.anim", kind="identity", key="10109"))
+                    rows.append(f"| {rt} | first animation preview | 10109 | — | — | {wall:.1f} | {pss} | {len(r['clips'])} clips | — | — | — |")
+                    sel = [{"kind": "identity", "key": "10109", "anim": {"actions": ["S3"]}}]
+                    opts = {"container": "folder", "contents": {"identity": ["animations"]}}
+                    r, wall, pss = measure(be, lambda: be.job("export.start", selection=sel, options=opts, out_dir=str(out)))
+                    frames = len(list(out.rglob("frame_*.png")))
+                    rows.append(f"| {rt} | animation export | 10109 S3, all variants | — | — | {wall:.1f} | {pss} | {frames} frames | "
+                                f"— | {du_mb(out):.0f} | {len(r['failed'])} |")
+                finally:
+                    shutil.rmtree(out, ignore_errors=True)
+                be.close()
+                t = time.time()
+                be = Backend(py, app_dir)
+                st = be.call("catalog.status")
+                rows.append(f"| {rt} | warm start (to catalog ready) | — | — | — | {time.time() - t:.1f} | — | — | — | — | "
+                            f"{sum(st['entities'].values())} entities | — | — | — |")
+                d = Path(app_dir)
+                rows.append(f"| {rt} | data folder | — | — | — | — | — | — | — | — | catalog {du_mb(d / 'catalog.sqlite'):.0f} MB, "
+                            f"previews {du_mb(d / 'previews'):.0f} MB, skin {du_mb(d / 'skin'):.0f} MB | — | — | — |")
+                print("\n".join(rows[-4:]), flush=True)
             be.close()
         finally:
             shutil.rmtree(app_dir, ignore_errors=True)
