@@ -310,6 +310,9 @@ static void on_hello(cJSON *ev, void *ud) {
 static void apply_demo(void) {
     if (!A.demo || demo_applied || A.screen != SCR_MAIN || !A.ncards) return;
     demo_applied = true; demo_t = now_s();
+    const char *dk = getenv("LIMBEX_DEMO_KIND");  // screenshots of another tab (e.g. ego)
+    for (int i = 0; dk && i < cJSON_GetArraySize(A.kinds); i++)
+        if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, i), "kind"), dk) && A.kind != i) { A.kind = i; A.group = 0; refresh_query(); demo_applied = false; return; }
     if (!strcmp(A.demo, "kr")) {
         lang = 1; A.group = 2; A.nfilter = 2;
         snprintf(A.filter[0], 32, "7"); snprintf(A.filter[1], 32, "8");

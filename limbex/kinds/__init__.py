@@ -68,9 +68,9 @@ def season_label(loc, season, lang):
     return f"{w[4]} {season}" + (f" · {t}" if t else "")
 
 
-from . import identity  # noqa: E402
+from . import ego, identity  # noqa: E402
 
-REGISTRY = {m.KIND: m for m in (identity,)}
+REGISTRY = {m.KIND: m for m in (identity, ego)}
 
 
 def get(kind):

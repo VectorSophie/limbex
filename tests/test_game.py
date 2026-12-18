@@ -52,7 +52,7 @@ def test_anim_10813_s3_has_12_frames(game_catalog, tmp_path):
 CASES = ["10813", "10513", "10715", "10713", "10717", "10816", "10801", "10802", "10701", "10814", "10716", "10808"]
 
 
-def _export(cat, keys, out, **opts):
+def _export(cat, keys, out, kind="identity", **opts):
     from limbex import export, unity
     from limbex.backend import scheduler
     from limbex.backend.lifetime import worker_init
@@ -62,7 +62,7 @@ def _export(cat, keys, out, **opts):
     if opts.get("formats", "original") != "original":
         from limbex import spine
         conv = spine.find_converter()
-    r = export.run(cat, [{"kind": "identity", "key": k} for k in keys], export.Options(**opts), out, s, None, lambda: False, "t", conv)
+    r = export.run(cat, [{"kind": kind, "key": k} for k in keys], export.Options(**opts), out, s, None, lambda: False, "t", conv)
     import json
     return r, json.loads((out / "limbex-manifest.json").read_text(encoding="utf-8"))
 
@@ -385,3 +385,14 @@ def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
     first = [e for e in tl["effects"] if e["target"].endswith("SKL3_1")]
     assert first and abs(first[0]["t"] - 0.883) < 0.01 and first[0]["d"] > 0
     assert max(e["t"] for e in tl["effects"]) > 1.5  # later coins follow the first
+
+
+def test_ego_kind_exports_awakening_and_corrosion_art(game_catalog, tmp_path):
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    assert len(game_catalog.query("ego", {})) >= 120
+    _, man = _export(game_catalog, ["20103"], tmp_path, kind="ego")
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any("/art/awaken/20103_cg" in p for p in paths) and any("/art/corrosion/20103_e_cg" in p for p in paths), paths
+    a, b = (preview.thumb(game_catalog, "ego", "20103", tmp_path, variant=v) for v in ("ut1", "ut3"))
+    assert a and b and open(a, "rb").read() != open(b, "rb").read()

@@ -19,6 +19,7 @@ static const char *facet_title(const char *f) {
     if (!strcmp(f, "season")) return T("SEASON", "시즌", "シーズン");
     if (!strcmp(f, "association")) return T("ASSOCIATION", "소속", "所属");
     if (!strcmp(f, "trait")) return T("TRAIT", "특성", "特性");
+    if (!strcmp(f, "risk")) return T("RISK LEVEL", "위험도", "危険度");
     return f;
 }
 static const char *card_name(Card *c) { return jlabel(cJSON_GetObjectItem(c->o, "names")); }
@@ -214,7 +215,8 @@ static void header(int W, float PAD) {
     if (IsKeyPressed(KEY_SLASH) && !A.search_edit && !A.popup) { A.search_edit = true; GetCharPressed(); }
     if (text_field(sr, A.search, sizeof A.search, &A.search_edit, T("search  /", "검색  /", "検索  /"))) { scroll_y = 0; refresh_query(); }
     {   // card art for every card (UT1 / UT3); the inspector overrides one identity
-        const char *cap = T("CARD ART", "카드 아트", "カードアート"), *ut[2] = {"UT1", "UT3"};
+        bool ego = !strcmp(jstr(kind_obj(), "kind"), "ego");  // E.G.O art: awakening / corrosion
+        const char *cap = T("CARD ART", "카드 아트", "カードアート"), *ut[2] = {ego ? T("AWAKEN", "각성", "覚醒") : "UT1", ego ? T("CORROSION", "침식", "侵蝕") : "UT3"};
         float ax = sr.x + sr.width + 110; Font cf = head_or_body(cap);  // past the "N of M" count
         text(cf, cap, ax, gy, 13, C_DIM);
         int nv = choice(ax + twidth(cf, cap, 13) + 12, gy, ut, 2, A.art);
@@ -273,8 +275,9 @@ static void inspector(Rectangle R) {
         text_clip(F_BODY, meta, x + w - fminf(twidth(F_BODY, meta, 13), w - 170), y, 13, w - 170, C_DIM);
         cJSON *names = cJSON_GetObjectItem(d, "names");
         {   // this identity's card art: UT1 / UT3
-            const char *ut[2] = {"UT1", "UT3"}; int cur = card_art(A.inspect);
-            int nv = choice(x + w - 74, y + 22, ut, 2, cur);
+            bool ego = !strcmp(jstr(kind_obj(), "kind"), "ego");
+            const char *ut[2] = {ego ? T("AWAKEN", "각성", "覚醒") : "UT1", ego ? T("CORROSION", "침식", "侵蝕") : "UT3"}; int cur = card_art(A.inspect);
+            int nv = choice(x + w - (ego ? 170 : 74), y + 22, ut, 2, cur);
             if (nv != cur) set_card_art(A.inspect, nv);
         }
         text_clip(F_BODY, jlabel(names), x, y + 20, 21, w - 90, C_CREAM);
@@ -282,7 +285,7 @@ static void inspector(Rectangle R) {
         text_clip(F_BODY, alt, x, y + 46, 14, w, C_DIM);
         float cx = x, cy = y + 70;
         cJSON_ArrayForEach(f, cJSON_GetObjectItem(d, "facets")) {
-            bool assoc = !strcmp(jstr(f, "facet"), "association");
+            bool assoc = !strcmp(jstr(f, "facet"), "association") || !strcmp(jstr(f, "facet"), "risk");
             if (!assoc && strcmp(jstr(f, "facet"), "trait")) continue;
             const char *l = jlabel(cJSON_GetObjectItem(f, "labels")); float tw = twidth(F_BODY, l, 13);
             if (cx + tw > x + w) { cx = x; cy += 18; }
@@ -487,9 +490,13 @@ void screen_main(void) {
             int av = card_art(cd->key);  // UT3 still loading (or none: base identities): show UT1 meanwhile
             draw_cover(tex_file(cd->thumb[av] ? cd->thumb[av] : cd->thumb[0]), art);
             DrawRectangleGradientV(art.x, art.y + art.height - 40, art.width, 40, (Color){0, 0, 0, 0}, (Color){10, 8, 6, 230});
-            int rank = (int)jnum(cd->o, "rank", 1);
-            char rk[4] = "000"; rk[rank < 1 ? 1 : rank > 3 ? 3 : rank] = 0;  // rarity the way the game writes it
-            text(F_HEAD, rk, art.x + 5, art.y + 4, 14, rank >= 3 ? C_ORANGE : C_CREAM);
+            cJSON *risk = cJSON_GetArrayItem(cJSON_GetObjectItem(cJSON_GetObjectItem(cd->o, "facets"), "risk"), 0);
+            if (risk) text(F_HEAD, risk->valuestring, art.x + 5, art.y + 4, 13, C_ORANGE);  // E.G.O: risk level
+            else {
+                int rank = (int)jnum(cd->o, "rank", 1);
+                char rk[4] = "000"; rk[rank < 1 ? 1 : rank > 3 ? 3 : rank] = 0;  // rarity the way the game writes it
+                text(F_HEAD, rk, art.x + 5, art.y + 4, 14, rank >= 3 ? C_ORANGE : C_CREAM);
+            }
             char su[48]; upper(su, facet_label(facet_name(0), first_val(cd->o, facet_name(0))), 48);
             Font sf = head_or_body(su);
             text(sf, su, art.x + 6, art.y + art.height - 18, sf.texture.id == F_HEAD.texture.id ? 11 : 13, C_CREAM);
