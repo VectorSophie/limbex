@@ -249,11 +249,49 @@ static void keyboard(int cols, bool was_editing) {
     if (IsKeyPressed(KEY_ENTER) && A.nsel && !*A.job) start_export();
 }
 
+// ── animation explorer: actions grouped, contextual variants, playback (data: preview.anim clips)
+static int view_i = 2, grp_i = 0, loop_on = 1, speed_i = 2, advanced, scrubbing;
+static char act_key[96], var_sel[32];
+static const char *GROUPS[] = {"idle/move", "skills", "defense", "reactions", "extra", "clips"};
+static const char *group_title(int g) {
+    const char *t[6][3] = {{"IDLE/MOVE", "대기/이동", "待機/移動"}, {"SKILLS", "스킬", "スキル"}, {"DEFENSE", "방어", "防御"},
+                           {"REACTIONS", "반응", "リアクション"}, {"EXTRA", "기타", "その他"}, {"CLIPS", "클립", "クリップ"}};
+    return T(t[g][0], t[g][1], t[g][2]);
+}
+static const char *clip_key(cJSON *c) { const char *a = jstr(c, "action"); return *a ? a : jstr(c, "name"); }
+static int clip_group(cJSON *c) {
+    const char *g = jstr(c, "group");
+    if (*g) for (int i = 0; i < 5; i++) if (!strcmp(g, GROUPS[i])) return i;
+    const char *n = jstr(c, "name");
+    return strstr(n, "_Default") || strstr(n, "_Move") ? 0 : 5;  // raw clips: idle/move, the rest in CLIPS (advanced)
+}
+static const char *clip_label(cJSON *c) {  // curated or game label, else the internal name
+    cJSON *l = cJSON_GetObjectItem(c, "label");
+    if (cJSON_IsObject(l)) return jlabel(l);
+    const char *a = jstr(c, "action"); if (*a) return a;
+    const char *n = jstr(c, "name"), *u = strrchr(n, '_'); return u ? u + 1 : n;
+}
+static bool has_variant(cJSON *c, const char *v) {
+    cJSON *x; cJSON_ArrayForEach(x, cJSON_GetObjectItem(c, "variants")) if (!strcmp(x->valuestring, v)) return true;
+    return false;
+}
+static int pick_clip(cJSON *clips) {  // the clip for (act_key, var_sel); -1 if the key isn't in this entity
+    int n = cJSON_GetArraySize(clips), first = -1;
+    for (int i = 0; i < n; i++) {
+        cJSON *c = cJSON_GetArrayItem(clips, i);
+        if (strcmp(clip_key(c), act_key)) continue;
+        if (first < 0) first = i;
+        const char *v = jstr(c, "variant");
+        if (!*v || !has_variant(c, var_sel) || !strcmp(v, var_sel)) return !*v || has_variant(c, var_sel) ? i : first;
+    }
+    return first;
+}
+
 static void inspector(Rectangle R) {
     nine(UI_PANEL, R, .6f, WHITE);
     if (!*A.inspect) { text(F_BODY, T("Pick an identity", "인격을 선택하세요", "人格を選んでください"), R.x + 22, R.y + 22, 15, C_DIM); return; }
     float x = R.x + 22, y = R.y + 20, w = R.width - 44;
-    if (strcmp(last_inspect, A.inspect)) { snprintf(last_inspect, sizeof last_inspect, "%s", A.inspect); clip_i = 0; anim_t = 0; ncorder = 0; }
+    if (strcmp(last_inspect, A.inspect)) { snprintf(last_inspect, sizeof last_inspect, "%s", A.inspect); act_key[0] = 0; anim_t = 0; }
     cJSON *d = A.detail;
     if (!d) {  // details on their way: name the clicked identity at once, from its card
         for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, A.inspect)) {
@@ -297,24 +335,120 @@ static void inspector(Rectangle R) {
         y = cy + 28;
     } else y += 98;
 
-    // battle animation from the game's AnimationClips (frames made by the backend on demand)
+    // ART · SPRITES · ANIMATION
+    const char *views[3] = {T("ART", "아트", "アート"), T("SPRITES", "스프라이트", "スプライト"), T("ANIMATION", "애니메이션", "アニメーション")};
+    static bool demo_view;  // screenshots: LIMBEX_DEMO_VIEW=0|1|2
+    if (A.demo && getenv("LIMBEX_DEMO_VIEW") && !demo_view) { view_i = atoi(getenv("LIMBEX_DEMO_VIEW")); demo_view = true; }
+    view_i = choice(x, y, views, 3, view_i); y += 26;
+    cJSON *clips = cJSON_GetObjectItem(A.anim, "clips");
+    if (view_i == 0) {  // card art (the UT1/UT3 or awakening/corrosion switch above picks it)
+        Rectangle art = {x - 6, y, w + 12, R.y + R.height - y - 18};
+        nine(UI_INSET, art, 1, WHITE);
+        for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, A.inspect)) {
+            Card *c = &A.cards[i]; want_thumb(c); int av = card_art(c->key);
+            Texture2D *t = tex_file(c->thumb[av] ? c->thumb[av] : c->thumb[0]);
+            if (t) { float k = fminf((art.width - 16) / t->width, (art.height - 16) / t->height);
+                     DrawTexturePro(*t, (Rectangle){0, 0, t->width, t->height}, (Rectangle){art.x + (art.width - t->width * k) / 2, art.y + 8, t->width * k, t->height * k}, (Vector2){0}, 0, WHITE); }
+        }
+        return;
+    }
+    if (!A.anim) { text(F_BODY, T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"), x, y + 6, 13, C_DIM); return; }
+    int nclips = cJSON_GetArraySize(clips);
+    if (!nclips) { text(F_BODY, T("no battle animation", "전투 애니메이션 없음", "戦闘アニメーションなし"), x, y + 6, 13, C_DIM); return; }
+    bool present[6] = {0};
+    for (int i = 0; i < nclips; i++) present[clip_group(cJSON_GetArrayItem(clips, i))] = true;
+    if (!advanced) present[5] = false;
+    if (!present[grp_i]) for (grp_i = 0; grp_i < 5 && !present[grp_i]; grp_i++) {}
+    float gx = x;  // group row
+    for (int g = 0; g < 6; g++) {
+        if (!present[g]) continue;
+        const char *t = group_title(g); Font f = head_or_body(t);
+        if (toggle_text(f, t, gx, y, 12, grp_i == g)) { grp_i = g; act_key[0] = 0; anim_t = 0; }
+        gx += twidth(f, t, 12) + 14;
+    }
+    y += 22;
+    if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !act_key[0]) {  // screenshots: an action or clip name
+        snprintf(act_key, sizeof act_key, "%s", getenv("LIMBEX_DEMO_CLIP"));
+        for (int i = 0; i < nclips; i++) if (!strcmp(clip_key(cJSON_GetArrayItem(clips, i)), act_key)) grp_i = clip_group(cJSON_GetArrayItem(clips, i));
+    }
+    float ax = x;  // action chips of the group (unique keys, in the backend's order)
+    char shown[48][96]; int nshown = 0, any = 0;
+    for (int i = 0; i < nclips && nshown < 48; i++) {
+        cJSON *c = cJSON_GetArrayItem(clips, i);
+        if (clip_group(c) != grp_i) continue;
+        const char *k = clip_key(c); bool dup = false;
+        for (int q = 0; q < nshown; q++) if (!strcmp(shown[q], k)) dup = true;
+        if (dup) continue;
+        snprintf(shown[nshown++], 96, "%s", k);
+        if (!act_key[0] || (!any && pick_clip(clips) >= 0 && clip_group(cJSON_GetArrayItem(clips, pick_clip(clips))) != grp_i)) snprintf(act_key, sizeof act_key, "%s", k);
+        any = 1;
+        const char *l = clip_label(c); ui_need(l);
+        float tw = twidth(F_BODY, l, 13);
+        if (ax + tw > x + w) { ax = x; y += 18; }
+        if (toggle_text(F_BODY, l, ax, y, 13, !strcmp(act_key, k))) { snprintf(act_key, sizeof act_key, "%s", k); anim_t = 0; }
+        ax += tw + 14;
+    }
+    y += 22;
+    int ci = pick_clip(clips);
+    if (ci < 0) return;
+    cJSON *cl = cJSON_GetArrayItem(clips, ci), *vs = cJSON_GetObjectItem(cl, "variants");
+    if (cJSON_GetArraySize(vs) > 1) {  // this action's variants (labelled when curated, internal names otherwise)
+        cJSON *pv = cJSON_GetObjectItem(cJSON_GetObjectItem(A.anim, "params"), "variant");
+        const char *pl = cJSON_IsObject(cJSON_GetObjectItem(pv, "label")) ? jlabel(cJSON_GetObjectItem(pv, "label")) : T("Variant", "변형", "バリエーション");
+        const char *labels[8]; int nv = 0, cur = 0;
+        cJSON *v; cJSON_ArrayForEach(v, vs) {
+            if (nv == 8) break;
+            const char *lab = v->valuestring;
+            for (int i = 0; i < nclips; i++) {
+                cJSON *c = cJSON_GetArrayItem(clips, i);
+                if (!strcmp(clip_key(c), act_key) && !strcmp(jstr(c, "variant"), v->valuestring) && cJSON_IsObject(cJSON_GetObjectItem(c, "variant_label")))
+                    lab = jlabel(cJSON_GetObjectItem(c, "variant_label"));
+            }
+            if (!strcmp(jstr(cl, "variant"), v->valuestring)) cur = nv;
+            ui_need(lab); labels[nv++] = lab;
+        }
+        ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
+        int nsel = choice(x + twidth(F_BODY, pl, 12) + 12, y, labels, nv, cur);
+        if (nsel != cur) { snprintf(var_sel, sizeof var_sel, "%s", cJSON_GetArrayItem(vs, nsel)->valuestring); anim_t = 0; }
+        y += 24;
+    }
     Rectangle stg = {x - 6, y, w + 12, R.y + R.height - y - 18};
     nine(UI_INSET, stg, 1, WHITE);
-    cJSON *clips = cJSON_GetObjectItem(A.anim, "clips");
-    if (A.anim && !ncorder) order_clips();
-    if (!A.anim) { text(F_BODY, T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
-    if (!ncorder) { text(F_BODY, T("no battle animation", "전투 애니메이션 없음", "戦闘アニメーションなし"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
-    if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !clip_i) {  // screenshots: a position, or a clip name
-        const char *dc = getenv("LIMBEX_DEMO_CLIP");
-        clip_i = atoi(dc);
-        for (int q = 0; q < ncorder; q++) if (!strcmp(jstr(cJSON_GetArrayItem(clips, corder[q]), "name"), dc)) clip_i = q;
+    cJSON *fr = cJSON_GetObjectItem(cl, "frames");
+    if (view_i == 1) {  // the raw sprites this action shows: body frames and its layers, each once
+        const char *seen[96]; int ns = 0;
+        cJSON *f2; cJSON_ArrayForEach(f2, fr) {
+            const char *fl = jstr(f2, "file"); bool dup = !*fl;
+            for (int q = 0; q < ns && !dup; q++) dup = !strcmp(seen[q], fl);
+            if (!dup && ns < 96) seen[ns++] = fl;
+        }
+        cJSON *ly; cJSON_ArrayForEach(ly, cJSON_GetObjectItem(cl, "layers")) cJSON_ArrayForEach(f2, cJSON_GetObjectItem(ly, "frames")) {
+            const char *fl = jstr(f2, "file"); bool dup = !*fl;
+            for (int q = 0; q < ns && !dup; q++) dup = !strcmp(seen[q], fl);
+            if (!dup && ns < 96) seen[ns++] = fl;
+        }
+        int cols = 4; float cw = (stg.width - 16) / cols, chh = cw;
+        ui_scissor(stg.x + 2, stg.y + 2, stg.width - 4, stg.height - 4);
+        for (int q = 0; q < ns; q++) {
+            Rectangle cell = {stg.x + 8 + (q % cols) * cw, stg.y + 8 + (q / cols) * chh, cw - 6, chh - 6};
+            DrawRectangleRec(cell, (Color){0, 0, 0, 90});
+            Texture2D *t = tex_file(seen[q]);
+            if (t) { float k = fminf(cell.width / t->width, cell.height / t->height);
+                     DrawTexturePro(*t, (Rectangle){0, 0, t->width, t->height}, (Rectangle){cell.x + (cell.width - t->width * k) / 2, cell.y + (cell.height - t->height * k) / 2, t->width * k, t->height * k}, (Vector2){0}, 0, WHITE); }
+        }
+        EndScissorMode();
+        char cnt[48]; snprintf(cnt, sizeof cnt, T("%d sprites", "스프라이트 %d개", "スプライト %d枚"), ns); ui_need(cnt);
+        text(F_BODY, cnt, stg.x + 10, stg.y + stg.height - 22, 11, C_DIM);
+        return;
     }
-    if (clip_i >= ncorder) clip_i = 0;
-    cJSON *cl = cJSON_GetArrayItem(clips, corder[clip_i]), *fr = cJSON_GetObjectItem(cl, "frames");
     int nf = cJSON_GetArraySize(fr);
     if (!nf) return;
     float dur = jnum(cJSON_GetArrayItem(fr, nf - 1), "t", 0) + 0.15f;
-    if (playing) anim_t = fmodf(anim_t + GetFrameTime(), dur);
+    const float speeds[4] = {0.25f, 0.5f, 1, 2};
+    if (playing && !scrubbing) {
+        anim_t += GetFrameTime() * speeds[speed_i];
+        if (anim_t >= dur) anim_t = loop_on ? fmodf(anim_t, dur) : (playing = 0, dur - 0.001f);
+    }
     int k = 0; float up = 1, down = 0, left = 1, right = 1;  // the clip's extent around its pivot (feet)
     for (int q = 0; q < nf; q++) {
         cJSON *f = cJSON_GetArrayItem(fr, q);
@@ -343,20 +477,37 @@ static void inspector(Rectangle R) {
         }
     }
     EndScissorMode();
-    const char *nm = jstr(cl, "name");
-    bool partner = !(rig_len(nm) == own_len && !strncmp(nm, own_rig, own_len));
-    char cn[128];
-    if (partner) snprintf(cn, sizeof cn, "%.*s · %s   %d/%d", rig_len(nm), nm, nm + rig_len(nm) + 1, k + 1, nf);
-    else snprintf(cn, sizeof cn, "%s   %d/%d", nm + (own_len ? own_len + 1 : 0), k + 1, nf);
-    ui_need(cn);
-    float ny = stg.y + stg.height - 28;
-    Rectangle pv = {stg.x + 10, ny - 2, 20, 20}, nx = {stg.x + stg.width - 30, ny - 2, 20, 20};
-    text(F_HEAD, "<", pv.x + 5, ny, 15, hit(pv) ? C_ORANGE : C_CREAM);
-    text(F_HEAD, ">", nx.x + 5, ny, 15, hit(nx) ? C_ORANGE : C_CREAM);
-    if (clicked(pv)) { clip_i = (clip_i + ncorder - 1) % ncorder; anim_t = 0; }
-    if (clicked(nx)) { clip_i = (clip_i + 1) % ncorder; anim_t = 0; }
-    text(F_BODY, cn, mid - twidth(F_BODY, cn, 13) / 2, ny + 1, 13, partner ? C_DIM : C_TEXT);
-    if (clicked((Rectangle){stg.x, stg.y, stg.width, stg.height - 36})) playing = !playing;
+    float ny = stg.y + stg.height - 28, bx = stg.x + 10;  // ▶/❚❚ · loop · speed · scrubber · time
+    Rectangle pb = {bx, ny - 2, 18, 18};
+    if (playing) { DrawRectangle(pb.x + 4, pb.y + 3, 4, 12, hit(pb) ? C_ORANGE : C_CREAM); DrawRectangle(pb.x + 11, pb.y + 3, 4, 12, hit(pb) ? C_ORANGE : C_CREAM); }
+    else DrawTriangle((Vector2){pb.x + 4, pb.y + 2}, (Vector2){pb.x + 4, pb.y + 16}, (Vector2){pb.x + 16, pb.y + 9}, hit(pb) ? C_ORANGE : C_CREAM);
+    if (clicked(pb) || (IsKeyPressed(KEY_SPACE) && !A.search_edit && !A.popup)) { playing = !playing; if (playing && anim_t >= dur - 0.01f) anim_t = 0; }
+    bx += 26;
+    const char *lp = T("LOOP", "반복", "ループ"); Font lf = head_or_body(lp);
+    if (toggle_text(lf, lp, bx, ny, 11, loop_on)) loop_on = !loop_on;
+    bx += twidth(lf, lp, 11) + 10;
+    const char *sp[4] = {".25", ".5", "1x", "2x"};
+    speed_i = choice(bx, ny, sp, 4, speed_i);
+    for (int i = 0; i < 4; i++) bx += twidth(head_or_body(sp[i]), sp[i], 14) + 18;
+    char tm[32]; snprintf(tm, sizeof tm, "%.2f / %.2f", fminf(anim_t, dur), dur);
+    float tmw = twidth(F_BODY, tm, 11), ix = stg.x + stg.width - 24;
+    const char *inf = advanced ? "i*" : "i";  // internal names
+    if (toggle_text(F_HEAD, inf, ix, ny, 12, advanced)) advanced = !advanced;
+    Rectangle sb = {bx, ny + 6, ix - tmw - 14 - bx, 5};
+    DrawRectangleRec(sb, (Color){0, 0, 0, 150});
+    DrawRectangle(sb.x, sb.y, sb.width * fminf(anim_t / dur, 1), sb.height, C_CRIMSON);
+    DrawCircle(sb.x + sb.width * fminf(anim_t / dur, 1), sb.y + 2, 5, C_CREAM);
+    Rectangle sbh = {sb.x - 4, sb.y - 8, sb.width + 8, 21};
+    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && hit(sbh)) scrubbing = 1;
+    if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT)) scrubbing = 0;
+    if (scrubbing) anim_t = fmaxf(0, fminf((GetMousePosition().x - sb.x) / sb.width, 1)) * (dur - 0.001f);
+    text(F_BODY, tm, ix - tmw - 8, ny + 1, 11, C_DIM);
+    if (advanced) {  // internal identifiers: clip / action, variant, timelines
+        char in[256]; snprintf(in, sizeof in, "%s%s%s  ·  %s", jstr(cl, "name"), *jstr(cl, "variant") ? " · group " : "", jstr(cl, "variant"),
+                               cJSON_GetArraySize(cJSON_GetObjectItem(cl, "timelines")) ? cJSON_GetArrayItem(cJSON_GetObjectItem(cl, "timelines"), 0)->valuestring : "clip");
+        ui_need(in); text_clip(F_BODY, in, stg.x + 10, ny - 18, 11, stg.width - 20, C_DIM);
+    }
+    if (clicked((Rectangle){stg.x, stg.y, stg.width, stg.height - 40})) playing = !playing;
     if (!playing) text(F_BODY, T("paused", "일시정지", "一時停止"), stg.x + 12, stg.y + 10, 12, C_DIM);
     float ey = stg.y + 28; cJSON *ef;  // skill timelines: the effects switched on right now (particles aren't drawn yet)
     cJSON_ArrayForEach(ef, cJSON_GetObjectItem(cl, "effects")) {
