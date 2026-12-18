@@ -375,3 +375,43 @@ def test_each_moved_layer_keeps_an_atlas_of_its_own_name(tmp_path):
         {"skeleton": str(sp / "b.json"), "atlas": [str(sp / "b.atlas")], "active": True}]})
     identities.combine_rigs(str(tmp_path), [])
     assert (sp / "layers" / "a_77.atlas").exists() and spine.check(str(tmp_path)) == []
+
+
+def test_skeletons_are_filed_by_the_renderer_that_draws_them(tmp_path):
+    """10813: hanafuda_ishmael is drawn by a SkeletonGraphic in 10813_gacksung (the uptie illustration),
+    hanafuda_ishmael_idle by a SkeletonAnimation in the battle prefab. Each moves with its atlas and pages."""
+    from limbex import identities
+    sf, sp = _SF(), tmp_path / "spine"; sp.mkdir()
+    for n, pid in (("art", 2), ("art_idle", 4), ("orphan", 6)):
+        _O(sf, pid, "TextAsset"); (sp / f"{n}.json").write_text("{}")
+        (sp / f"{n}.atlas").write_text(f"{n}.png\nsize:1,1\nr\nbounds:0,0,1,1\n"); (sp / f"{n}.png").write_bytes(b"p")
+    _O(sf, 10, "MonoBehaviour", {"skeletonJSON": {"m_FileID": 0, "m_PathID": 2}})
+    _O(sf, 11, "MonoBehaviour", {"skeletonJSON": {"m_FileID": 0, "m_PathID": 4}})
+    _O(sf, 20, "MonoBehaviour", {"skeletonDataAsset": {"m_FileID": 0, "m_PathID": 10}, "startingAnimation": "animation"})
+    _O(sf, 21, "MonoBehaviour", {"skeletonDataAsset": {"m_FileID": 0, "m_PathID": 11}, "_animationName": "animation"})
+    paths = {(id(sf), 2): str(sp / "art.json"), (id(sf), 4): str(sp / "art_idle.json"), (id(sf), 6): str(sp / "orphan.json"),
+             (id(sf), 3): str(sp / "art.atlas")}  # rigs.find reads atlases through paths too
+    records = [{"path": str(p)} for p in sp.iterdir()]
+    identities.sort_spine(list(sf.objects.values()), paths, records)
+    assert sorted(os.listdir(sp / "illustration")) == ["art.atlas", "art.json", "art.png"]
+    assert sorted(os.listdir(sp / "sd")) == ["art_idle.atlas", "art_idle.json", "art_idle.png"]
+    assert {"orphan.json", "orphan.atlas", "orphan.png"} <= set(os.listdir(sp))
+    assert paths[(id(sf), 2)] == str(sp / "illustration" / "art.json") and paths[(id(sf), 3)] == str(sp / "illustration" / "art.atlas")
+    assert {r["path"] for r in records} == {str(p) for p in sp.rglob("*") if p.is_file()}
+
+
+def test_a_spine_class_the_user_did_not_pick_is_not_exported(tmp_path):
+    from limbex import identities
+    sf, sp = _SF(), tmp_path / "spine"; sp.mkdir()
+    for n, pid in (("art", 2), ("art_idle", 4)):
+        _O(sf, pid, "TextAsset"); (sp / f"{n}.json").write_text("{}")
+        (sp / f"{n}.atlas").write_text(f"{n}.png\nsize:1,1\n"); (sp / f"{n}.png").write_bytes(b"p")
+    _O(sf, 10, "MonoBehaviour", {"skeletonJSON": {"m_FileID": 0, "m_PathID": 2}})
+    _O(sf, 11, "MonoBehaviour", {"skeletonJSON": {"m_FileID": 0, "m_PathID": 4}})
+    _O(sf, 20, "MonoBehaviour", {"skeletonDataAsset": {"m_FileID": 0, "m_PathID": 10}, "startingAnimation": "a"})
+    _O(sf, 21, "MonoBehaviour", {"skeletonDataAsset": {"m_FileID": 0, "m_PathID": 11}})
+    paths = {(id(sf), 2): str(sp / "art.json"), (id(sf), 4): str(sp / "art_idle.json")}
+    records = [{"path": str(p)} for p in sp.iterdir()]
+    identities.sort_spine(list(sf.objects.values()), paths, records, keep=("sd",))
+    assert not (sp / "illustration").exists() and sorted(os.listdir(sp / "sd")) == ["art_idle.atlas", "art_idle.json", "art_idle.png"]
+    assert (id(sf), 2) not in paths and {r["path"] for r in records} == {str(p) for p in sp.rglob("*") if p.is_file()}

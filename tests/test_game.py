@@ -109,19 +109,19 @@ def test_other_characters_in_her_animation_are_always_included(game_catalog, cas
     assert meursault <= set(got) and all(got[p]["character"]["en"] == "Meursault" for p in meursault)
 
 
-def test_hanafuda_partner_is_meursault(game_catalog, with_partners):
+def test_hanafuda_draws_meursault_under_poses(game_catalog, with_partners):
     meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
     got = {f["path_id"]: f for f in with_partners["10813"]}
     assert meursault <= set(got)
     for pid in meursault:
         f = got[pid]
-        assert f["role"] == "partner" and f["character"]["en"] == "Meursault" and "/partners/Meursault/" in f["path"], f
+        assert f["role"] == "other_character" and f["character"]["en"] == "Meursault" and "/poses/Meursault/" in f["path"], f
 
 
 def test_pequod_pins_belong_to_kromer(game_catalog, with_partners):
     pins = {pid for pid, (_, sheet, _) in _clip_use(game_catalog, "10808").items() if sheet == "CromerS5_SDAtlas"}
     got = {f["path_id"]: f for f in with_partners["10808"]}
-    assert pins and all(got[p]["role"] == "partner" and got[p]["character"]["en"] == "Kromer" for p in pins)
+    assert pins and all(got[p]["role"] == "other_character" and got[p]["character"]["en"] == "Kromer" and "/poses/Kromer/" in got[p]["path"] for p in pins)
     own = {pid for pid, (_, sheet, _) in _clip_use(game_catalog, "10808").items() if sheet == "10808_Ishmael_Ahab_SDAtlas"}
     assert all(got[p]["role"] == "owns" for p in own)
 
@@ -193,7 +193,7 @@ def test_every_skel_reads_back(cases):
     """Every Spine skeleton .json has a verified .skel beside it (convert_tree deletes ones that don't read back)."""
     import glob, json as js
     out, _, _ = cases
-    jsons = [j for j in glob.glob(str(out / "**" / "spine" / "*.json"), recursive=True) if "skeleton" in js.load(open(j, encoding="utf-8-sig"))]
+    jsons = [j for j in glob.glob(str(out / "**" / "spine" / "**" / "*.json"), recursive=True) if "skeleton" in js.load(open(j, encoding="utf-8-sig"))]
     assert jsons and all(os.path.exists(j[:-5] + ".skel") for j in jsons), [j for j in jsons if not os.path.exists(j[:-5] + ".skel")][:5]
 
 
@@ -331,6 +331,14 @@ def test_hanafuda_skeletons_each_have_their_complete_atlas(game_catalog, tmp_pat
     from limbex import spine
     _export(game_catalog, ["10813"], tmp_path, contents={"identity": ["spine"]})
     sp = next(tmp_path.rglob("10813_*/spine"))
-    assert {"hanafuda_ishmael.json", "hanafuda_ishmael_idle.json"} <= {p.name for p in sp.iterdir()}
+    assert (sp / "illustration" / "hanafuda_ishmael.json").exists() and (sp / "sd" / "hanafuda_ishmael_idle.json").exists()
+    sp, sd = sp / "illustration", sp / "sd"
     assert spine.check(str(tmp_path)) == []
-    assert "belt1" in (sp / "hanafuda_ishmael.atlas").read_text(encoding="utf-8") and "belt1" not in (sp / "hanafuda_ishmael_idle.atlas").read_text(encoding="utf-8")
+    assert "belt1" in (sp / "hanafuda_ishmael.atlas").read_text(encoding="utf-8") and "belt1" not in (sd / "hanafuda_ishmael_idle.atlas").read_text(encoding="utf-8")
+
+
+def test_sd_and_illustration_spine_are_picked_separately(game_catalog, tmp_path):
+    _export(game_catalog, ["10813"], tmp_path / "sd", contents={"identity": ["spine_sd"]})
+    _export(game_catalog, ["10813"], tmp_path / "old", contents={"identity": ["spine"]})  # a preset from before the split
+    assert list((tmp_path / "sd").rglob("sd/hanafuda_ishmael_idle.json")) and not list((tmp_path / "sd").rglob("illustration"))
+    assert list((tmp_path / "old").rglob("sd/*.json")) and list((tmp_path / "old").rglob("illustration/*.json"))

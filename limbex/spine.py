@@ -137,7 +137,7 @@ def convert_tree(conv, root, version=VERSION):
     with tempfile.TemporaryDirectory() as tmp:
         src, out, back = (os.path.join(tmp, n) for n in ("in.json", "out.skel", "back.json"))
         for dp, _, fs in os.walk(root):
-            if os.path.basename(dp) != "spine" and not (os.path.basename(dp) == "layers" and os.path.basename(os.path.dirname(dp)) == "spine"):
+            if "spine" not in Path(dp).parts:  # spine/, spine/sd, spine/illustration and their layers/
                 continue
             for f in fs:
                 if not f.endswith(".json"):

@@ -13,10 +13,11 @@ LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", 
 NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}
 FACETS = ("sinner", "season", "association", "trait")
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
-CONTENTS = (("poses", {"en": "Poses", "kr": "포즈", "jp": "ポーズ"}, True),
+CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "jp": "戦闘スプライト"}, True),  # sprite-frame battle animations
             ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
-            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
+            ("spine_sd", {"en": "SD Spine", "kr": "SD 스파인", "jp": "SD Spine"}, True),
+            ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True))
 
 
 def entities(static, loc):
@@ -130,11 +131,11 @@ def _finish_one(db, base, options, converter, records):
             return r[0][:2] if r else None
         identities.atlas_pages(str(base), tex, new)
     identities.casefold_unique(str(base), (records or []) + new)
-    if "spine" in (options.contents.get("identity") or ["spine"]):
+    if any(c.startswith("spine") for c in (options.contents.get("identity") or ["spine"])):
         identities.combine_rigs(str(base), new, moved=(records or []) + new)
     if options.formats != "original" and converter:
         spine.convert_tree(converter, str(base), options.spine_version)
-        for sk in _glob.glob(os.path.join(base, "**", "spine", "*.skel"), recursive=True):
+        for sk in _glob.glob(os.path.join(base, "**", "spine", "**", "*.skel"), recursive=True):
             new.append({"path": sk, "bundle": "", "path_id": 0, "role": "converted", "sources": [sk[:-5] + ".json"]})
             if options.formats == "converted" and not options.keep_json and os.path.exists(sk[:-5] + ".json"):
                 os.remove(sk[:-5] + ".json")

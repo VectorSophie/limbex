@@ -167,7 +167,7 @@ def _sprite_dir(name, sheet_name, own_sheet, iid, has_own_sheet):
 
 
 GROUP = {"poses": "poses", "other": "poses", "clips": "poses", "spine": "spine", "portraits": "portraits", "fx": "fx",
-         "skill_icons": "skill_icons", "partners": "poses"}  # her frames draw them: no animation without them  # output folder -> content group the user picks
+         "skill_icons": "skill_icons"}  # output folder -> content group the user picks
 ROLE = {"other": "references"}  # other characters' sprites her animations use (Hanafuda's partner); all else she owns
 
 
@@ -180,6 +180,12 @@ def export_unit(job, out, want=None, png="fast"):
 
 
 def export_one(job, out, want=None, records=None):
+    if want is not None:
+        want = set(want)
+        if want & {"spine_sd", "spine_art"}:
+            want.add("spine")
+        elif "spine" in want:  # presets saved before SD and illustration rigs were separate choices
+            want |= {"spine_sd", "spine_art"}
     d, n = os.path.join(out, job["folder"]), collections.Counter()
     saved, paths, partners = set(), {}, {}
 
@@ -233,7 +239,8 @@ def export_one(job, out, want=None, records=None):
                 n["ambiguous"] += 1
             if role == "partner":
                 partners[who.get("en")] = who
-                return "partners/" + re.sub(r'[\\/:*?"<>|.]', "_", who.get("en") or "other"), "partner", dict(who, evidence=why)
+                # another character her frames draw (Hanafuda's Meursault): with her poses, his own folder
+                return "poses/" + re.sub(r'[\\/:*?"<>|.]', "_", who.get("en") or "other"), "other_character", dict(who, evidence=why)
             return "poses", "shared" if k in theirs else role, None
         if own_sheet:
             return "poses", "owns", None
@@ -272,6 +279,8 @@ def export_one(job, out, want=None, records=None):
             try_save(o, *sprite(o, k))
     if want is None or "spine" in want:
         pair_atlases(objs.values(), paths, records if records is not None else [])
+        sort_spine(objs.values(), paths, records if records is not None else [],
+                   [k for k, g in (("illustration", "spine_art"), ("sd", "spine_sd")) if want is None or g in want])
         for r in rigs.find(objs.values(), paths, _target, _key):
             write_rig(r, records, job["bundle"]); n["rigs"] += 1
     by_bundle = collections.defaultdict(set)
@@ -468,6 +477,71 @@ def pair_atlases(objects, paths, records):
             records.append(dict(src, path=js[:-5] + ".atlas"))
 
 
+SPINE_KINDS = ("illustration", "sd")  # spine/illustration: uptie art (SkeletonGraphic, <id>_gacksung); spine/sd: battle sprite
+
+
+def sort_spine(objects, paths, records, keep=SPINE_KINDS):
+    """File each skeleton by the renderer the game draws it with: a SkeletonGraphic (UI canvas: the uptie
+    illustration) -> spine/illustration/, a SkeletonAnimation (the battle/standing SD) -> spine/sd/. Its atlas
+    (same name, see pair_atlases) and pages move with it; skeletons no renderer uses stay in spine/."""
+    where = {}
+    for o in objects:
+        if o.type.name != "MonoBehaviour":
+            continue
+        try:
+            t = o.read_typetree()
+            if "skeletonDataAsset" not in t or not rigs._pp(t["skeletonDataAsset"])[1]:
+                continue
+            sda = _target(o, *rigs._pp(t["skeletonDataAsset"]))
+            js = _target(sda, *rigs._pp(sda.read_typetree().get("skeletonJSON"))) if sda is not None else None
+        except Exception:
+            continue
+        if js is not None and _key(js) in paths:
+            where.setdefault(_key(js), "illustration" if "startingAnimation" in t else "sd")
+    moved = {}
+    for k, kind in where.items():
+        js = paths[k]
+        here = os.path.dirname(js)
+        if os.path.basename(here) != "spine" or not os.path.exists(js):
+            continue
+        dst = os.path.join(here, kind)
+        atlas = js[:-5] + ".atlas"
+        pages = PAGE.findall(open(atlas, encoding="utf-8", errors="replace").read()) if os.path.exists(atlas) else []
+        if kind not in keep:  # the user didn't pick this kind of rig: it was only saved to tell which is which
+            gone = {os.path.normpath(f) for f in [js, atlas]}
+            for f in gone:
+                if os.path.exists(f):
+                    os.remove(f)
+            left = {pg for a in glob.glob(os.path.join(glob.escape(here), "*.atlas"))
+                    for pg in PAGE.findall(open(a, encoding="utf-8", errors="replace").read())}
+            for pg in pages:
+                f = os.path.join(here, pg + ".png")
+                if pg not in left and os.path.exists(f):
+                    os.remove(f); gone.add(os.path.normpath(f))
+            records[:] = [r for r in records if os.path.normpath(r["path"]) not in gone]
+            for kk in [kk for kk, v in paths.items() if os.path.normpath(v) in gone]:
+                del paths[kk]
+            continue
+        os.makedirs(dst, exist_ok=True)
+        for f in [js, atlas]:
+            if os.path.exists(f):
+                relocate(records, f, os.path.join(dst, os.path.basename(f)))
+                moved[os.path.normpath(f)] = os.path.join(dst, os.path.basename(f))
+        others = {pg for a in glob.glob(os.path.join(glob.escape(here), "*.atlas"))
+                  for pg in PAGE.findall(open(a, encoding="utf-8", errors="replace").read())}
+        for pg in pages:
+            src = os.path.join(here, pg + ".png")
+            if os.path.exists(src):
+                if pg in others:  # another skeleton still here needs it too
+                    _link(src, os.path.join(dst, pg + ".png"))
+                    records.append(dict(next((r for r in records if r["path"] == src), {}), path=os.path.join(dst, pg + ".png")))
+                else:
+                    relocate(records, src, os.path.join(dst, pg + ".png"))
+                    moved[os.path.normpath(src)] = os.path.join(dst, pg + ".png")
+    for kk, v in list(paths.items()):  # rigs.find reads skeletons and atlases through these
+        paths[kk] = moved.get(os.path.normpath(v), v)
+
+
 def write_rig(r, records=None, bundle=""):
     """<name>.rig.json beside the layers' skeletons: what the game stacks, in draw order (finish() combines it)."""
     here = os.path.dirname(r["layers"][0]["skeleton"])
@@ -517,12 +591,13 @@ def atlas_pages(base, find_texture, records=None):
                 add({"path": dst, "bundle": b, "path_id": pid, "role": "references"})
             else:
                 missing += 1
-    for sp in glob.glob(os.path.join(base, "**", "spine"), recursive=True):  # spine/ = Spine data + its pages only
+    spines = glob.glob(os.path.join(base, "**", "spine"), recursive=True)
+    for sp in spines + [os.path.join(s, k) for s in spines for k in SPINE_KINDS if os.path.isdir(os.path.join(s, k))]:  # Spine data + its pages only
         pages = {p + ".png" for a in glob.glob(os.path.join(sp, "*.atlas"))
                  for p in PAGE.findall(open(a, encoding="utf-8", errors="replace").read())}
         for f in glob.glob(os.path.join(sp, "*.png")):
             if os.path.basename(f) not in pages:
-                dst = os.path.join(os.path.dirname(sp), "other", "textures")
+                dst = os.path.join(os.path.dirname(sp if os.path.basename(sp) == "spine" else os.path.dirname(sp)), "other", "textures")
                 os.makedirs(dst, exist_ok=True)
                 relocate(records, f, os.path.join(dst, os.path.basename(f)))
     return fixed, missing
