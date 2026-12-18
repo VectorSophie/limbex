@@ -124,6 +124,17 @@ def test_eof_kills_workers(be):
     assert not _alive(wpid)
 
 
+def test_a_crashed_backend_takes_its_workers_with_it(be):
+    """Hard kill, no stdin EOF handling: workers watch their parent (2026-12-15: 127 scan workers outlived a killed
+    backend)."""
+    job, wpid = _started_job(be)
+    be.p.kill(); be.p.wait(timeout=5)
+    deadline = time.time() + 10
+    while time.time() < deadline and _alive(wpid):
+        time.sleep(0.2)
+    assert not _alive(wpid)
+
+
 def test_export_before_index_is_a_clear_error(be, tmp_path):
     r = be.reply(be.call("export.start", selection=[{"kind": "identity", "key": "10813"}], options={}, out_dir=str(tmp_path / "o")))
     assert r["error"]["code"] == "not_ready" and "index" in r["error"]["message"].lower()

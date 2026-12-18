@@ -6,6 +6,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 from . import unity
+from .backend.lifetime import worker_init
 
 VERSION = 3  # bump when what _scan records changes: the catalog rescans everything once
 KEEP = {"Sprite", "Texture2D", "TextAsset", "AnimationClip", "GameObject", "SpriteAtlas", "Font"}
@@ -58,7 +59,7 @@ def build(cache_dir, out_dir, unity_version, procs, log=print):
     log(f"Indexing {len(files)} game bundles (first run only, a few minutes)...")
     d.mkdir(parents=True, exist_ok=True)
     rows, cab_map, done = [], {}, 0
-    with Pool(procs, initializer=unity.use_cab_map, initargs=({}, unity_version)) as p:
+    with Pool(procs, initializer=worker_init, initargs=(unity.use_cab_map, ({}, unity_version))) as p:
         for r, c, _ in p.imap_unordered(_scan, files, chunksize=8):
             rows += r; cab_map.update(dict(c)); done += 1
             if done % 200 == 0:

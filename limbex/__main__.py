@@ -10,6 +10,7 @@ from multiprocessing import Pool, freeze_support
 from pathlib import Path
 
 from . import extras, identities, index, paths, spine, ui, unity, voice
+from .backend.lifetime import worker_init
 from .sinners import SINNERS, pick
 
 STEPS = ("art", "voice", "skel", "ui")
@@ -105,7 +106,7 @@ def main():
     rows, cab_map = index.build(cache, out, version, a.jobs, log)
     unity.use_cab_map(cab_map, version, a.png)
     init = (unity.use_cab_map, (cab_map, version, a.png))
-    pool = lambda: Pool(a.jobs, initializer=init[0], initargs=init[1])  # noqa: E731
+    pool = lambda: Pool(a.jobs, initializer=worker_init, initargs=init)  # noqa: E731
 
     if "ui" in steps:
         log("Exporting the shared UI kit (status icons, sins, damage types)...")

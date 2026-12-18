@@ -9,6 +9,7 @@ from multiprocessing import get_context
 from pathlib import Path
 
 from . import index, unity
+from .backend.lifetime import worker_init
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS bundle(path TEXT PRIMARY KEY, size INT, mtime INT, sig TEXT);
@@ -126,8 +127,8 @@ class Catalog:
             for f in todo:
                 got(f, index._scan(f))
         else:
-            with ProcessPoolExecutor(procs, mp_context=get_context("spawn"), initializer=unity.use_cab_map,
-                                     initargs=({}, unity_version or unity.UnityPy.config.FALLBACK_UNITY_VERSION)) as ex:
+            with ProcessPoolExecutor(procs, mp_context=get_context("spawn"), initializer=worker_init,
+                                     initargs=(unity.use_cab_map, ({}, unity_version or unity.UnityPy.config.FALLBACK_UNITY_VERSION))) as ex:
                 futs = {ex.submit(index._scan, f): f for f in todo}
                 for fu in as_completed(futs):
                     got(futs[fu], fu.result())

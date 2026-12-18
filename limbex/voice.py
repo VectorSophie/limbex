@@ -9,6 +9,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 from . import deps, unity
+from .backend.lifetime import worker_init
 
 _SYS = None
 
@@ -91,7 +92,7 @@ def clip_index(bank_dirs, out_dir, procs, log=print):
             return d["banks"]
     log(f"Listing voice clips in {len(banks)} sound banks...")
     if procs:
-        with Pool(procs) as p:
+        with Pool(procs, initializer=worker_init) as p:
             res = list(p.imap_unordered(_list, banks, chunksize=8))
     else:
         res = [_list(b) for b in banks]
@@ -212,5 +213,5 @@ def story_jobs(idx, effects, localize, sinner, out, lang="en"):
 def run(jobs, procs):
     if not jobs:
         return 0
-    with Pool(procs) as p:
+    with Pool(procs, initializer=worker_init) as p:
         return sum(p.map(_extract, jobs))

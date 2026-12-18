@@ -6,6 +6,7 @@ import os
 from multiprocessing import Pool
 
 from . import unity
+from .backend.lifetime import worker_init
 
 
 def _dump(job):
@@ -27,5 +28,5 @@ def export(game_data, rows, out, procs, init):
         if t == "Sprite" and "/Resources_moved/Buf/" in c:
             buf[b].add(pid)
     jobs += [(b, p, os.path.join(out, "status_icons")) for b, p in buf.items()]
-    with Pool(procs, initializer=init[0], initargs=init[1]) as p:
+    with Pool(procs, initializer=worker_init, initargs=init) as p:
         return sum(p.map(_dump, jobs))
