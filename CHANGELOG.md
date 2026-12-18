@@ -1,0 +1,46 @@
+# Changelog
+
+## 0.3.0 — unreleased
+
+First release of the desktop workbench. Identities and E.G.O are the supported scope; other categories are
+experimental.
+
+### Added
+
+- Animation sets for every character: actions from the game's motion slots with their skill names, coin chains,
+  alternate-form prefabs selectable as a form, independent parameters (weapons, bullets, kill endings, upgraded
+  versions), additional actors joining other units' skills, and parts placed where the game draws them.
+- E.G.O animations: each skill's own view, timeline sets (seven bullets, distinct skills in one view), the
+  corroded unit; battle-cinematic entries folded under their E.G.O.
+- Animation export: the variant on screen, one action, or every valid variant, as PNG frames, sprite sheets, WebP
+  or GIF, at 12–60 fps and 50–200 % scale, with timing, labels, effect windows, audio and timeline events in
+  `animation.json`. Frame counts are shown before writing.
+- Raw particle-system export: systems, renderers, materials, textures, meshes, transforms and timing.
+- Curated labels (`limbex/curated/`) with source and confidence, per-kind defaults, and E.G.O → Abnormality links;
+  stale labels are reported.
+- The inspector marks inferred labels, unconfirmed alternatives and muted branches.
+- Experimental tabs: Enemies, Abnormalities, NPCs, Story, Audio.
+- Portable mode (`portable.txt`), game and download-cache folders changeable in Settings, a command-line launcher
+  in the packages (`limbex-cli`).
+- MegaDot + spine-godot compatibility tests (local runtime) covering the whole Spine roster.
+
+### Fixed
+
+- Worker processes could outlive a killed backend (one plain pool skipped the lifetime initializer), and could be
+  killed while the backend lived (the parent-death signal was tied to the spawning thread). Workers now watch their
+  parent process.
+- A first index listed no sound banks until the next rescan.
+- Mutually exclusive timeline groups played together (two forms at once); markers-only branches were ignored.
+- Export bar contents ran under the folder controls when a category had many content groups.
+
+## 0.2.0 — development, 2026-12-15 to 2026-12-18 (not released)
+
+The app: a raylib window over a persistent Python backend, an incremental SQLite catalog with metadata-only
+bundle scanning, a shared memory budget, identity browsing with game-skinned interface, previews, exports with
+layouts, archives and manifests, Spine conversion with consented download, layered Spine rigs combined, portable
+Windows and Linux packages, and E.G.O art.
+
+## 0.1.0 — 2026-12-15 (not released)
+
+The original command-line exporter: one sinner's art, poses, Spine (converted for Slay the Spire 2), E.G.O art,
+effects, voice lines with story subtitles and the UI kit, from your own install.

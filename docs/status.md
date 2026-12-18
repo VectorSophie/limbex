@@ -1,0 +1,55 @@
+# Status
+
+Snapshot as of 2026-12-19, version 0.3.0 (pre-release). Every "verified" below was run and checked, with the test
+or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
+that setting.
+
+## Release scope: identities and E.G.O
+
+| Area | State | Evidence |
+|---|---|---|
+| Discovery and index | all 211 identities and 118 E.G.O browsable, named in EN/KR/JP, with card art and animations | coverage audit over the full catalog; game-backed suite |
+| Battle animations | actions from motion slots, coin chains, alternate forms, independent parameters, conditional branches, additional actors, placed layers | game-backed regression suite, 63 tests ([animation-pipeline.md](animation-pipeline.md#regression-cases)) |
+| E.G.O animations | skill views per skill, timeline sets (bullets, distinct skills), corroded unit, cinematic variants folded under their parent | game-backed tests |
+| Exports | sprites, portraits, icons, effects, Spine (original + converted, layered rigs combined), animations (PNG/sheet/WebP/GIF), particle data, manifest | game-backed tests; preview/export pixel identity test |
+| Spine compatibility | the whole roster loads in MegaDot + spine-godot 4.2; Hanafuda pairing report reproduced and guarded | `tests/test_megadot.py` (local runtime) |
+| Curated labels | 13 entities labelled plus a label for every E.G.O's Threadspin pair, 106 E.G.O→Abnormality links, all shipped in the wheel and packages | installed-wheel check, package smoke test |
+| Process lifetime | no worker outlives a killed window, backend or test run; none dies with its spawning thread | `tests/test_lifetime.py`, backend crash test; manual kill tests on Linux |
+
+## Experimental categories
+
+These tabs work end to end, but haven't had the release scope's validation. Figures from a coverage audit of the
+full catalog plus 25 randomly sampled previews per category, 2026-12-19.
+
+| Category | Coverage | Works | Known gaps |
+|---|---|---|---|
+| Enemies | 283 appearance prefabs; 221 named from unit data, the rest under internal names | portraits (or largest sprite), animations (25/25 sampled build), sprite / animation / particle export | one entity per appearance: units sharing an appearance are listed in its data, not separately; no encounter browsing; multipart enemies and boss phases not modelled |
+| Abnormalities | 385 appearance prefabs; 314 named | portraits, animations (22/25 sampled have sequences), exports | multipart abnormalities (separate part prefabs, breakable parts) not combined; one data spelling of a risk level normalized |
+| NPCs | 191 story-mode prefabs | animations for most (22/25), sprite export | names are folder names, not localized |
+| Story | 76 CG and standing-art folders | images and export | standing models export as separate parts, not assembled poses |
+| Audio | 920 FMOD banks by category | WAV export named by clip | no clip list or playback in the window; bank names only |
+
+## Platforms
+
+| Platform | State |
+|---|---|
+| Linux x86-64 (development) | verified: unit + game-backed suites, GUI under Xvfb, package smoke, kill tests |
+| Windows 11 x64 | verified automatically on a 4-core / 16 GB laptop: MSVC build, unit suite (191 passed), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, indexing, export, converter download. Interactive GUI testing: in progress for 0.3.0 |
+| macOS | unverified; source builds should work with explicit folders |
+
+## Known limitations
+
+- Particle systems, timeline movement (knockback) and cameras are exported as data, not rendered.
+- The command-line exporter covers identities only; other categories are in the window.
+- The Spine converter is Windows-only as a download; on Linux it must be built from the submodule or picked.
+- Branch meanings come from data structure; where the game's code decides (which group plays when), labels are
+  curated and marked with their confidence. Unknown alternatives are shown under internal names, marked
+  "(unconfirmed)".
+- The `promotion_Before` / `promotion_After` pair on every E.G.O is labelled as Threadspin below / from III: inferred
+  from the game's symbol names and community documentation, not confirmed.
+
+## Not done
+
+Tracked for the next releases (see the roadmap in the [README](../README.md#roadmap)): encounter-based browsing and
+game-mode classification; multipart abnormalities and boss phases; assembled story standing poses; audio clip
+inspection and subtitles; generic UI and background assets in the window.

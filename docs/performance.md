@@ -1,0 +1,121 @@
+# Performance
+
+Measured numbers, the conditions they were measured under, and the changes that produced them. Two machines:
+
+| Name | Hardware | OS |
+|---|---|---|
+| workstation | AMD EPYC 9554, 64 cores / 128 threads, 251 GB RAM, NVMe | Linux |
+| laptop | Intel Core i5-1135G7, 4 cores / 8 threads, 16 GB RAM, SSD | Windows 11 |
+
+The workstation is far faster than a typical user's machine; its numbers show how limbex scales and where memory
+goes, not what to expect at home. The laptop numbers are the realistic ones. "Peak" is the proportional set size
+(PSS) of the backend's whole process tree, sampled every 0.2 s, so shared pages are counted once.
+
+## Indexing
+
+The first launch reads the metadata of all 1,678 bundles (18 GB of downloaded game data) and builds the
+catalog.
+
+| Version | Machine | Wall time | Peak memory | Notes |
+|---|---|---|---|---|
+| full loader, 127 processes | workstation | ~40 s | 43 GB | every bundle fully decompressed |
+| metadata-only scan, 4 processes | workstation | 62 s | 1.3 GB | identical catalog (838,121 rows) |
+| metadata-only scan, 8 processes | workstation | 32 s | 1.9 GB | |
+| metadata-only scan, 8 GB cgroup limit | workstation | 67 s | 1.4 GB | budget-capped concurrency |
+| 0.3.0 (index + all seven categories' entities) | workstation | 73 s | 1.6 GB | 2026-12-19 |
+| 0.3.0, warm rescan, nothing changed | workstation | 7 s | 1.4 GB | |
+| 0.2 (identities + E.G.O) | laptop | 232 s | — | 2026-12-18, from the portable package |
+
+### What changed
+
+**Metadata-only bundle scanning** (`limbex/bundlehead.py`). Opening a bundle with a general-purpose loader
+decompresses all of it, including texture and audio data the index never reads. The scanner parses the bundle
+header and block table itself and decompresses only the blocks holding serialized files. The worst bundle went
+from 4.7 GB to about 0.3 GB to index, and total peak memory fell from 43 GB to under 2 GB. Anything the scanner
+doesn't recognize falls back to the full loader, and a run over every bundle compared the two catalogs row for row.
+
+**Fewer processes.** With per-process memory small, more than 8 scan processes mostly add start-up cost: each
+spawned Python imports UnityPy and its native extensions. Indexing runs at most 8 processes, fewer if the memory
+budget can't hold them.
+
+The 0.3.0 cold index is slower than the scanner alone because it also builds the entities for every category
+(static data, localization, prefab lookups for enemies, abnormalities, NPCs, story folders and 920 sound banks).
+
+## Exporting
+
+One sinner: Ishmael's 17 identities with the default contents (battle sprites, skill icons, portraits, SD and
+illustration Spine), into a folder. Workstation, 2026-12-19, warm (the files were in the OS page cache after
+indexing; cold runs were within 1 %).
+
+| Workers | Budget | Wall time | Peak memory | Files | Written |
+|---|---|---|---|---|---|
+| 4 | 8 GB | 32.4 s | 6.3 GB | 2,706 | 484 MB |
+| 8 | 8 GB | 31.9 s | 6.1 GB | 2,706 | 484 MB |
+| auto (127) | 8 GB | 32.4 s | 6.3 GB | 2,706 | 484 MB |
+| 4 | 16 GB | 24.1 s | 10.7 GB | 2,706 | 484 MB |
+| 8 | 16 GB | 22.3 s | 10.5 GB | 2,706 | 484 MB |
+| auto (127) | 16 GB | 22.4 s | 9.8 GB | 2,706 | 484 MB |
+
+The budget, not the worker count, sets the pace: past 4–8 workers extra processes just wait for memory. The
+peak stays under the budget in every row.
+
+All 211 identities with the default contents (measured with the 0.2 export rules; auto workers, auto budget about
+100 GB): 60 s, 61.7 GB peak, 63,073 files, 10.2 GB written, 0 failures. The portable package's bundled runtime
+produced byte-identical files in 63 s.
+
+## Memory estimates
+
+Every unit of work reserves its estimated peak before starting, from the ledger shared by the whole backend
+([architecture.md](architecture.md#jobs-the-scheduler-and-the-memory-budget)). The first benchmarks showed the
+budget didn't hold: with an 8 GB budget, peaks reached 9.9 GB at 4 workers, 15.3 GB at 8 and 16.6 GB with auto
+workers. Two causes:
+
+1. **Workers kept their last unit's memory.** UnityPy's loaded environment lives in reference cycles, so a reused
+   worker held its peak until the cycle collector happened to run: 2,479 MB after a heavy unit, 199 MB after
+   `gc.collect()`, 115 MB after `malloc_trim`. Workers now do both after every unit.
+2. **Estimates ignored dependencies.** A 19 MB bundle that pulls in a 160 MB dependency was estimated at 645 MB and
+   peaked at 2,477 MB. The index now records each bundle's direct external references, and the estimate is
+
+   `95 MB + 29 × bundle MB + 12 × direct-dependency MB`
+
+   which lands at 1.0–1.4× the measured peak for heavy units. Following the whole dependency chain overestimated
+   by 2–6×, so only direct references count.
+
+The cost of holding the budget: at a tight budget, exports are slower than they were when they simply overshot.
+
+Fixed reservations: backend 800 MB (745 MB measured), window 250 MB, each of the two preview workers 900 MB
+(660–1,083 MB measured holding bundles). Preview workers exit after 90 s idle and give their reservation back. A
+unit larger than the whole budget runs alone if the machine's free memory covers it, else fails with how much it
+needs; a run starved by other jobs' reservations starts its smallest unit alone after a few seconds rather than
+waiting forever.
+
+## Previews and animation exports
+
+Thumbnails are generated on demand by the two warm preview workers and cached; opening an identity's animations
+the first time takes 1–5 s on the workstation (decoding its bundle and sampling every sequence), later opens read
+the cache. An animation export renders frames one at a time, so memory doesn't grow with length; the inspector
+shows the frame count before you start (a whole E.G.O action with every variant can be several thousand frames).
+
+## PNG compression
+
+All three settings are lossless (zlib levels 1, 6 and 9). `fast` is about 3× quicker than `balanced` and its
+files are about 19 % larger; `small` is slower again. Exports default to `fast` because writing is usually the
+bottleneck after decoding.
+
+## Reproducing
+
+```sh
+# index from scratch, then export one sinner at several worker counts and budgets
+python tools/bench.py --game "<install>" --cache "<download cache>" --scope sinner \
+       --workers 4,8,auto --budget 8000,16000 --runtime dev --out results.md
+
+# the same against an unpacked portable package's runtime
+python tools/bench.py --game ... --cache ... --scope sinner --runtime packaged
+```
+
+`--scope one` exports a single identity, `--scope all` every identity. The script drives the backend over its
+protocol exactly as the window does, with a fresh data folder for the cold run, and writes a table like the ones
+above. It reads your install and writes only to a temporary folder.
+
+To cap memory the way a small machine would on Linux: `systemd-run --user --scope -p MemoryMax=8G python tools/bench.py …`
+(limbex reads cgroup v2 limits as available memory).

@@ -1,0 +1,135 @@
+# Export formats
+
+## Folder layout
+
+Every export goes to the output folder, as a folder or a single archive (ZIP or tar.gz, optionally one archive per
+top-level folder). Three layouts:
+
+| Layout | Example path |
+|---|---|
+| by sinner (default) | `Ishmael/10813_Hanafuda/poses/…` |
+| by category, then sinner | `Identities/Ishmael/10813_Hanafuda/poses/…` |
+| flat | `10813_Hanafuda/poses/…` |
+
+Non-identity categories go under their own top folder (`E.G.O/`, `Enemies/`, `Abnormalities/`, `NPCs/`, `Story/`,
+`Audio/`). Names are made folder-safe ASCII (`Ryōshū` → `Ryoshu`). When a file already exists, limbex keeps both
+(adds a suffix), replaces it, or skips it, as chosen in the options. Nothing appears in the output folder until
+the export finishes: work happens in `.limbex-partial-<job>` and is moved into place at the end.
+
+## Identity
+
+```
+10813_Hanafuda/
+  poses/                  battle sprites the identity's animations draw
+    <Character>/          another character's frames that appear in its skills (a partner, a summoned actor)
+  clips/                  the game's AnimationClips as JSON (which sprite shows when, with positions)
+  portraits/ut1/ ut3/     card and profile art for Uptie 1 and Uptie 3
+  skill_icons/
+  fx/                     effect sprite sheets
+  spine/sd/               battle Spine rigs
+  spine/illustration/     illustration Spine rigs
+  spine/layers/           the game's separate layers of a layered rig, untouched
+  forms/<Form>/           an alternate-form prefab's own files (mounted, manifested E.G.O…)
+  animations/…            assembled animations (below)
+  particles/…             raw particle data (below)
+```
+
+Spine rigs: `<name>.json` (the game's Spine 4.0 data, renamed to pair with its atlas), `<name>.atlas`, its pages,
+optionally `<name>.skel` (converted, default Spine 4.2.11) and `<name>.rig.json` (how the game layers and places
+the rig). See [spine.md](spine.md).
+
+## E.G.O
+
+```
+E.G.O/20101_Crows_Eye_View/
+  art/awaken/  art/corrosion/  art/
+  icons/
+  animations/  particles/
+```
+
+## Enemies, Abnormalities, NPCs
+
+`<name>_<appearance id>/sprites/` (every sprite the prefab reaches), plus `animations/` and `particles/` when
+chosen.
+
+## Story and Audio
+
+`Story/CG/<episode>/`, `Story/Standing/<folder>/` (standing art as its separate parts);
+`Audio/<category>/<bank>/<clip name>.wav`.
+
+## Animations
+
+Written per action and variant:
+
+```
+animations/[<form>/]<action>/[<variant>/]
+  frame_0000.png …        PNG frames                       (format "png", default)
+  sheet.png               all frames on one sheet          (format "sheet")
+  animation.webp          animated, lossless               (format "webp")
+  animation.gif           animated                         (format "gif")
+  animation.json          always
+```
+
+All frames of one animation share one framing: the union of every frame's extent, so the character doesn't jump
+when cropped differently. Background and camera-space layers are left out. The background is transparent.
+
+`animation.json`:
+
+| Field | Meaning |
+|---|---|
+| `name`, `action`, `variant` | what this is; `variant` joins the chosen parameter values |
+| `label`, `variant_label` | human labels (game or curated), per language |
+| `choice` | `{parameter: value}` for this variant |
+| `params` | every parameter of the action: values, `basis` (`object`, `family`, `unknown`, `condition`), muted values, labels, curated `confidence` and source |
+| `timelines` | the game timelines it was assembled from, in order |
+| `format`, `fps`, `frames`, `duration`, `scale` | timing and size |
+| `pivot` | the character's anchor point in frame pixels |
+| `frame_size`, `sheet` | frame size, and each frame's `[x, y, w, h]` on the sheet |
+| `effects` | `[{t, d, target}]`: when each effect object is switched on and for how long |
+| `audio` | `[{t, d, event}]`: FMOD events with timing |
+| `events` | timeline markers: moves, knockbacks, stuns, camera shakes, with their parameters |
+| `note` | what isn't drawn (particles, events) |
+
+Frame rate (12/24/30/60), scale (50/100/200 %) and format are export options. In the inspector, **EXPORT THIS**
+writes only the variant on screen and **EXPORT ACTION** every variant of that action; the main Export with
+"Animations" ticked writes every valid variant of every action.
+
+## Particle data
+
+```
+particles/[<form>/]
+  systems.json    every ParticleSystem the prefab reaches: object path, transform chain (local position, rotation,
+                  scale up to the root), every module as stored, its renderer, material ids, mesh ids;
+                  and the materials: shader name, textures (with scale/offset), floats, colours, keywords
+  textures/       the materials' textures as PNG
+  meshes/         renderer and shape-module meshes as OBJ
+  timing.json     per action and variant: the effect windows, so a system can be placed in time
+```
+
+This is Unity's own data, unprocessed; nothing in limbex simulates it.
+
+## Manifest
+
+`limbex-manifest.json` at the top of the export (on by default):
+
+```json
+{
+  "engine": "0.3.0",
+  "created": "2026-12-19T14:03:11",
+  "options": { "container": "folder", "layout": "sinner", "png": "fast", "formats": "original", "...": "..." },
+  "items": [
+    { "kind": "identity", "key": "10813",
+      "files": [ { "path": "Ishmael/10813_Hanafuda/poses/…png", "bundle": "…", "path_id": 6004…,
+                   "role": "owns" }, "…" ] }
+  ],
+  "failed": [ { "kind": "identity", "key": "…", "code": "spine_incomplete", "message": "…" } ]
+}
+```
+
+`role` is `owns` (drawn by the entity's own renderers), `references` (drawn but owned elsewhere, such as another
+character's frames), `derived` (made by limbex: converted `.skel`, combined skeletons, assembled animations), with
+`sources` naming what a derived file was made from. Paths are relative to the export root.
+
+`failed` lists anything that didn't export or would be unusable, for example a skeleton whose atlas lacks regions
+a runtime would need (`spine_incomplete`); limbex reports it instead of writing a file that looks fine but won't
+load.
