@@ -510,3 +510,20 @@ def test_alternate_forms_are_previewable_through_a_form_parameter(game_catalog, 
     assert all(c["params"][0]["name"] == "form" and c["params"][0]["values"] == ["base", "Ride"] for c in seq)
     ride = {c["action"] for c in seq if c["choice"][0] == "Ride"}
     assert ride and all(c["frames"] for c in seq if c["choice"][0] == "Ride")
+
+
+def test_ego_view_renderers_sit_at_their_own_place(game_catalog, tmp_path):
+    """Renderers on other tracks of a view are placed where they are relative to the body (21107's effect renderer far
+    out at the target); the backdrop map and camera overlays are tagged, kept, and sorted behind / left out of frames."""
+    from limbex import catalog, preview, render
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "ego", "21107", tmp_path)
+    fx = [ly for c in r["clips"] if c.get("timeline") and c["action"] == "Corrosion" for ly in c["layers"]
+          if "SD_Skill_Effect_1" in ly.get("renderer", "")]
+    assert fx and max(abs(f["dx"]) for ly in fx for f in ly["frames"] if f.get("file")) > 1000
+    wc = preview.anim(game_catalog, "ego", "20103", tmp_path)
+    c = next(c for c in wc["clips"] if c.get("timeline") and c["name"] == "Awakening · promotion_After")
+    maps = [ly for ly in c["layers"] if ly.get("role") == "map"]
+    assert maps and not any(ly["front"] for ly in maps)
+    t = next(f["t"] for f in maps[0]["frames"] if f.get("file") and f.get("on"))
+    assert len(render.parts(c, t, scenery=True)) > len(render.parts(c, t))  # the map only when asked for

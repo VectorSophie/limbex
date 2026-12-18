@@ -27,9 +27,10 @@ def _sprite(f, sx=1.0, sy=1.0):
     return im, px, py
 
 
-def parts(clip, t):
-    """[(image, x, y)] back to front: x, y = the image's top-left relative to the body's pivot (y down)."""
-    out, lays = [], clip.get("layers") or []
+def parts(clip, t, scenery=False):
+    """[(image, x, y)] back to front: x, y = the image's top-left relative to the body's pivot (y down). scenery: also
+    the backdrop map and camera overlays (layer roles "map" / "camera"), left out of character frames by default."""
+    out, lays = [], [ly for ly in clip.get("layers") or [] if scenery or ly.get("role", "unit") == "unit"]
     for pass_ in range(3):  # layers behind the body, the body, layers in front
         if pass_ == 1:
             f = frame_at(clip.get("frames") or [], t)
@@ -47,10 +48,10 @@ def parts(clip, t):
     return out
 
 
-def compose(clip, t, box=None, background=(0, 0, 0, 0)):
+def compose(clip, t, box=None, background=(0, 0, 0, 0), scenery=False):
     """One assembled frame. box = (left, top, right, bottom) around the pivot to keep a fixed framing across a clip
     (see bounds); default: tight around this frame."""
-    ps = parts(clip, t)
+    ps = parts(clip, t, scenery)
     if box is None:
         box = bounds([ps])
     l, tp, r, b = box
@@ -71,19 +72,19 @@ def times(clip, fps=30):
     return [i / fps for i in range(int(end * fps) + 1)]
 
 
-def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0)):
+def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False):
     """A clip as numbered PNGs with one framing for the whole clip, plus animation.json (timing, ids, labels, the
     pivot's position in the frame). -> (files, manifest)."""
     import json
     import os
     os.makedirs(out_dir, exist_ok=True)
     ts = times(clip, fps)
-    ps = [parts(clip, t) for t in ts]
+    ps = [parts(clip, t, scenery) for t in ts]
     box = bounds(ps)
     files = []
     for i, t in enumerate(ts):
         f = os.path.join(out_dir, f"frame_{i:04d}.png")
-        compose(clip, t, box, background).save(f, compress_level=4)
+        compose(clip, t, box, background, scenery).save(f, compress_level=4)
         files.append(f)
     m = {"name": clip.get("name"), "action": clip.get("action"), "variant": clip.get("variant"), "label": clip.get("label"),
          "variant_label": clip.get("variant_label"), "timelines": clip.get("timelines"), "fps": fps, "frames": len(files),

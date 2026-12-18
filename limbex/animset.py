@@ -237,10 +237,15 @@ def view_sets(view, cls):
     return named or sets
 
 
-def view_sequences(reached, clips, action):
+def _active(segs, T):
+    seg = max((sg for sg in segs if sg[0] <= T < sg[0] + sg[1]), key=lambda sg: sg[0], default=None)
+    return (seg[4], seg[2] + (T - seg[0]) * seg[3]) if seg else (None, None)
+
+
+def view_sequences(reached, clips, action, placer=None):
     """E.G.O skill views: one sequence per timeline set (coins in order). Tracks animate the view's own renderers
-    (Character, Character_Effect_n...): the first track with sprites is the body, the others play as layers at the
-    character's pivot (shortcut: their own offsets aren't applied yet, refine when a view needs it)."""
+    (Character, Character_Effect_n...): the track with the most sprite frames is the body, the others play as layers
+    placed where their renderers are relative to the body's (placer: see preview.view_placer)."""
     dirs = [o for o in reached.values() if o.type.name == "PlayableDirector"]
     if not dirs or not clips:
         return []
@@ -274,18 +279,38 @@ def view_sequences(reached, clips, action):
                         (at + c["start"], c["duration"], c["clip_in"], c["time_scale"] or 1, x)
                         for c in tr["clips"] if (x := _lookup(body, c.get("clip"), c.get("clip_id")))]
                     if segs:
-                        tracks.setdefault(tr["bound"] or tr["name"], []).extend(segs)
+                        tracks.setdefault(tr["bound"] or tr["name"], {"segs": [], "bid": tr.get("bound_id"), "path": tr["bound"] or tr["name"]})["segs"].extend(segs)
                 effects += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "target": c["target"]}
                             for c in tr["clips"] if c.get("target")]
             at += t["duration"]
         if not tracks:
             continue
-        ordered = sorted(tracks.values(), key=lambda segs: -sum(len(sg[4]["frames"]) for sg in segs))
-        frames, layers = _sample(ordered[0], at, body)
-        for segs in ordered[1:]:  # other renderers of the view, on top
-            lf, _ = _sample(segs, at, body)
-            if lf:
-                layers.append({"front": True, "frames": [dict(f, on=True, dx=0, dy=0, sx=1, sy=1) for f in lf]})
+        ordered = sorted(tracks.values(), key=lambda tk: -sum(len(sg[4]["frames"]) for sg in tk["segs"]))
+        bt = ordered[0]
+        frames, layers = _sample(bt["segs"], at, body)
+
+        def where(tk, T):
+            c, local = _active(tk["segs"], T)
+            return placer(tk["bid"], c["id"], local) if c and placer and tk["bid"] is not None and "id" in c else None
+        for tk in ordered[1:]:  # other renderers of the view, on top, at their own place relative to the body
+            lf, _ = _sample(tk["segs"], at, body)
+            out_f, front = [], None
+            for f in lf:
+                p, q = where(tk, f["t"]), where(bt, f["t"])
+                c, _ = _active(bt["segs"], f["t"])
+                ppu = (c or {}).get("ppu", 100)
+                if p and q:
+                    (lx, ly), (lsx, lsy), lo = p
+                    (bx, by), (bsx, bsy), bo = q
+                    front = lo > bo if front is None else front
+                    out_f.append(dict(f, on=True, dx=round((lx - bx) / (bsx or 1) * ppu, 1), dy=round((ly - by) / (bsy or 1) * ppu, 1),
+                                      sx=round(lsx / (bsx or 1), 3), sy=round(lsy / (bsy or 1), 3)))
+                else:  # unplaceable (no binding): at the character's pivot, flagged
+                    out_f.append(dict(f, on=True, dx=0, dy=0, sx=1, sy=1, unplaced=True))
+            if out_f:
+                low = tk["path"].lower()
+                role = "map" if "skillmaps" in low else "camera" if "skillcameras" in low else "unit"
+                layers.append({"front": bool(front) if role != "map" else False, "frames": out_f, "renderer": tk["path"], "role": role})
         v = " · ".join(x for x in (key, br["variant"]) if x) or None
         sp = [{"name": "set", "values": names}] if key else []
         out.append({"name": f"{action} · {v}" if v else action, "action": action, "group": "skills", "variant": v,

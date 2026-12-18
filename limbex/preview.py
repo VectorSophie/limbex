@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 16  # bump when preview output changes: old cached previews are then ignored
+VERSION = 20  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -177,6 +177,48 @@ def _nodes(animator):
     return dict(out)
 
 
+def _up_chain(go):
+    """Static place() nodes from a GameObject's own transform up to (not including) the prefab root."""
+    out = []
+    tr = next(c.component.read() for c in go.m_Component if c.component.type.name in ("Transform", "RectTransform"))
+    while tr.m_Father.m_PathID:
+        q = tr.m_LocalRotation
+        out.append({"hash": None, "pos": (tr.m_LocalPosition.x, tr.m_LocalPosition.y), "scale": (tr.m_LocalScale.x, tr.m_LocalScale.y),
+                    "rot": math.degrees(2 * math.atan2(q.z, q.w)), "active": True})
+        tr = tr.m_Father.read()
+    return out
+
+
+def view_placer(reached):
+    """placer(bound object id, clip id, t) -> ((x, y), (sx, sy), sorting) of the clip's main renderer in root units: its
+    place inside the bound Animator (the clip's own curves) composed with the Animator's transforms up to the root.
+    shortcut: other tracks moving shared parents (pivots, cameras) are left out: they move body and layers together."""
+    by_id, cache = {o.path_id: o for o in reached.values()}, {}
+
+    def placer(bid, cid, t):
+        if (bid, cid) not in cache:
+            try:
+                an, clip = by_id[bid].read(), by_id[cid]
+                tree = _nodes(an)
+                floats, fr = clip_tracks(clip.read_typetree())
+                paths = {}
+                for _, p, path in fr:
+                    paths.setdefault(path, set()).add(p["m_PathID"])
+                main = max(paths, key=lambda k: len(paths[k])) if paths else None
+                chain = (tree[main][0] if main in tree else []) + _up_chain(an.m_GameObject.read())
+                sr = tree[main][1] if main in tree else None
+                order = (getattr(sr, "m_SortingLayer", 0), sr.m_SortingOrder) if sr is not None else (0, 0)
+                cache[(bid, cid)] = (chain, floats, order)
+            except Exception:
+                cache[(bid, cid)] = None
+        hit = cache[(bid, cid)]
+        if hit is None:
+            return None
+        xy, sxy, _ = place(hit[0], t, hit[1])
+        return xy, sxy, hit[2]
+    return placer
+
+
 def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None, view_action=None):
     """Clips of the body renderer, plus the other characters drawn in them (partners: [{lang: name}])."""
     root = _obj(bundle, path_id)
@@ -240,7 +282,7 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             if im:
                 ppu = im.pop("ppu")
             frames.append(dict(im or blank, t=round(t, 4)))
-        clip = {"name": o.peek_name(), "id": o.path_id, "frames": frames}
+        clip = {"name": o.peek_name(), "id": o.path_id, "frames": frames, "ppu": ppu}
         tree = max(trees, key=lambda tr: sum(k in tr for k in layers), default={})
         if main in tree and len(layers) > 1:  # every other renderer the clip drives, placed relative to the body
             end = max([x[0] for x in fr] + [0.0]) + 0.15
@@ -277,7 +319,7 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
     clips.sort(key=lambda c: clip_rank(c["name"]))
     from . import animset  # actions from the prefab's motion slots; the old name-based grouping where it has none
     if view_action:  # an E.G.O view (sequences per timeline set) or its corroded unit (its own clips)
-        seq = animset.view_sequences(reached, clips, view_action) if view_action != "Corroded" else []
+        seq = animset.view_sequences(reached, clips, view_action, view_placer(reached)) if view_action != "Corroded" else []
         raw = [dict(c, name=f"{view_action}/{c['name']}", **({} if view_action == "Corroded" else {"group": "clips"})) for c in clips]
         return {"clips": seq + raw, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": []}
     clips += animset.sequences(reached, clips) or skill_timelines(reached, {c["name"]: c for c in clips})

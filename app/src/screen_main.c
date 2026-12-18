@@ -486,6 +486,7 @@ static void inspector(Rectangle R) {
         if (pass == 1) { draw_sprite(f, mid, base, sc, 0, 0, 1, 1); continue; }
         cJSON *ly; cJSON_ArrayForEach(ly, lays) {
             if (cJSON_IsTrue(cJSON_GetObjectItem(ly, "front")) != (pass == 2)) continue;
+            if (*jstr(ly, "role") && strcmp(jstr(ly, "role"), "unit")) continue;  // backdrop map / camera overlays: not the character
             cJSON *lf = cJSON_GetObjectItem(ly, "frames"), *g = NULL, *q;
             cJSON_ArrayForEach(q, lf) { if (jnum(q, "t", 0) <= anim_t) g = q; else break; }
             if (g && cJSON_IsTrue(cJSON_GetObjectItem(g, "on")))

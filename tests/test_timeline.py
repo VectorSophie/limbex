@@ -47,7 +47,7 @@ def test_a_skill_timeline_reads_as_tracks_of_timed_clips_bound_to_her_objects():
     t = timeline.read(tl, d, target, lambda o: o.cls, lambda o: o.path)
     assert t["name"] == "Ishmael_Ahab_S3_Timeline_1" and abs(t["duration"] - 1.442) < 1e-9
     anim, fx, voice = t["tracks"]
-    assert anim["type"] == "AnimationTrack" and anim["bound"] == "" and [c["start"] for c in anim["clips"]] == [0, 0.2]
+    assert anim["type"] == "AnimationTrack" and anim["bound"] == "" and anim["bound_id"] == 1 and [c["start"] for c in anim["clips"]] == [0, 0.2]
     assert anim["clips"][1] == {"start": 0.2, "duration": 0.9, "clip_in": 0.1, "time_scale": 1.0, "type": "AnimationPlayableAsset",
                                 "name": "S3", "clip": "Ishmael_Ahab_S3", "clip_id": 2}
     assert anim["markers"] == [{"time": 0.5, "type": "CharacterAppearanceMarker_CameraShaker", "strength": 2.0}]

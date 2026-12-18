@@ -18,11 +18,11 @@ def read(tl, director, target, cls, path):
     PPtr; cls(o) -> script class name; path(o) -> transform path of the object it sits on (prefab root = "").
     -> {"name", "duration", "tracks": [{"type", "name", "group", "muted", "bound", "clips", "markers"}]}."""
     d = director.read_typetree()
-    bound = {}
+    bound, bound_id = {}, {}
     for b in d.get("m_SceneBindings") or []:
         k, v = target(director, *_pp(b["key"])), target(director, *_pp(b["value"]))
         if k is not None and v is not None:
-            bound[k.path_id] = path(v)
+            bound[k.path_id], bound_id[k.path_id] = path(v), v.path_id
     exposed = {}
     for name, v in (d.get("m_ExposedReferences") or {}).get("m_References") or []:
         o = target(director, *_pp(v))
@@ -64,7 +64,7 @@ def read(tl, director, target, cls, path):
                 mt = mo.read_typetree()
                 markers.append(dict({"time": mt.get("m_Time", 0.0), "type": cls(mo)}, **_scalars(mt)))
         tr = {"type": cls(o), "name": t.get("m_Name"), "group": group, "muted": bool(t.get("m_Muted")),
-              "bound": bound.get(o.path_id), "clips": sorted(clips, key=lambda c: c["start"]),
+              "bound": bound.get(o.path_id), "bound_id": bound_id.get(o.path_id), "clips": sorted(clips, key=lambda c: c["start"]),
               "markers": sorted(markers, key=lambda m: m["time"])}
         if _pp(t.get("m_InfiniteClip"))[1]:  # a recorded clip playing for the whole timeline (E.G.O bodies)
             ic = target(o, *_pp(t["m_InfiniteClip"]))
