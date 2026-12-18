@@ -321,6 +321,10 @@ static void maybe_shoot(void) {
 int app_run(void) {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
     InitWindow(1440, 900, "limbex");
+    if (getenv("LIMBEX_MONITOR")) {  // testing on a multi-monitor desk: open on that monitor (0 = primary)
+        int m = atoi(getenv("LIMBEX_MONITOR"));
+        if (m >= 0 && m < GetMonitorCount()) SetWindowMonitor(m);
+    }
     SetWindowMinSize(1040, 660);
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
