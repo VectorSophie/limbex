@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-19 (tagged, not yet published)
 
 First release of the desktop workbench. Identities and E.G.O are the supported scope; other categories are
 experimental.
