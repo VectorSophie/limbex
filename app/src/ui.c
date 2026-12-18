@@ -82,6 +82,17 @@ void ui_load_skin(const char *skin, const char *fallback) {
 }
 
 void ui_frame(void) {
+    // moved to a monitor with another display scale: raylib 5.5 rescales drawing but keeps the mouse scale it set at
+    // start-up (clicks land off target) and our glyphs stay baked for the old scale (soft text)
+    static Vector2 dpi_was = {0};
+    Vector2 dpi = GetWindowScaleDPI();
+    if (dpi.x != dpi_was.x || dpi.y != dpi_was.y) {
+#if !defined(__APPLE__)
+        if (dpi.x > 0 && dpi.y > 0) SetMouseScale(1.0f / dpi.x, 1.0f / dpi.y);
+#endif
+        if (dpi_was.x) cps_dirty = true, last_bake = 0;  // re-bake below, at the new scale
+        dpi_was = dpi;
+    }
     if (cps_dirty && now_s() - last_bake > 0.4) rebake();
     F_BODY = lang == 2 ? f_jp : f_kr;
     loads = 0;
