@@ -308,3 +308,8 @@ def test_cancel_while_paused_for_memory(monkeypatch):
     stop = {"x": False}
     res = sched(scheduler.Budget(400)).run([job("j", 20)], None, lambda: stop["x"], waiting=lambda n, h: stop.update(x=True))
     assert not res or not res[0].ok
+
+
+def test_available_memory_can_be_faked_for_trying_the_low_memory_path(monkeypatch):
+    monkeypatch.setenv("LIMBEX_DEBUG_AVAILABLE_MB", "100")
+    assert scheduler.available_mb() == 100.0

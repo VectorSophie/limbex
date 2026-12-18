@@ -143,6 +143,7 @@ building a package also downloads the Python runtime, wheels and vgmstream, each
 | `LIMBEX_MONITOR` | monitor index to open the window on |
 | `LIMBEX_PYTHON` | development: start the backend with this interpreter instead of the bundled one |
 | `LIMBEX_DEBUG` | development: enables debug-only backend methods |
+| `LIMBEX_DEBUG_AVAILABLE_MB` | development: pretend only this much memory is available (to see the "Waiting for memory" path) |
 | `LIMBEX_GAME`, `LIMBEX_CACHE` | test suite: your install, for the game-backed tests |
 | `LIMBEX_MEGADOT`, `LIMBEX_SPINE_GODOT`, `LIMBEX_DOTNET_ROOT` | test suite: a local MegaDot + spine-godot runtime for the Spine compatibility tests |
 | `TEMP` / `TMPDIR` | temporary folder (see above) |

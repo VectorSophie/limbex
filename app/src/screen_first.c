@@ -59,8 +59,9 @@ void screen_first(void) {
     }
     // first index: real counts from the backend
     text(F_BODY, stage_name(A.stage), x, y, 17, !strcmp(A.stage, "memory") ? C_ROSE : C_TEXT);
+    float below = 0;  // the memory note pushes the lines under the bar down
     if (!strcmp(A.stage, "memory") && *A.stage_note) {  // nothing is stuck: say what limbex is waiting for
-        ui_need(A.stage_note); text_wrap(F_BODY, A.stage_note, x, y + 50, 13, w, 18, C_DIM);
+        ui_need(A.stage_note); below = text_wrap(F_BODY, A.stage_note, x, y + 50, 13, w, 18, C_ROSE) * 18 + 10;
     }
     Rectangle bar = {x, y + 34, w, 6};
     DrawRectangleRec(bar, C_LINE);
@@ -74,9 +75,9 @@ void screen_first(void) {
     }
     text_wrap(F_BODY, T("Only the first time: limbex reads your game's files once. Later launches take a few seconds.",
                         "처음 한 번만 게임 파일을 읽습니다. 다음부터는 몇 초면 됩니다.",
-                        "初回のみゲームファイルを読み込みます。次回からは数秒です。"), x, y + 80, 14, w, 20, C_DIM);
+                        "初回のみゲームファイルを読み込みます。次回からは数秒です。"), x, y + 80 + below, 14, w, 20, C_DIM);
     if (!*A.job && *A.note) {  // the index failed
-        text_wrap(F_BODY, A.note, x, y + 130, 14, w, 20, C_ROSE);
+        text_wrap(F_BODY, A.note, x, y + 130 + below, 14, w, 20, C_ROSE);
         if (button((Rectangle){x, P.y + P.height - 70, 160, 40}, T("Try again", "다시 시도", "再試行"), true, true)) { A.note[0] = 0; start_rescan(); }
     }
 }

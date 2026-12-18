@@ -25,6 +25,9 @@ def estimate_mb(bundle_bytes, dep_bytes=0):
 
 
 def available_mb():
+    fake = os.environ.get("LIMBEX_DEBUG_AVAILABLE_MB")  # development: pretend the machine is this short of memory
+    if fake:
+        return float(fake)
     if sys.platform == "win32":
         class MS(ctypes.Structure):
             _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong), ("avail", ctypes.c_ulonglong),
