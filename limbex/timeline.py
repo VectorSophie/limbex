@@ -37,7 +37,7 @@ def read(tl, director, target, cls, path):
         t = o.read_typetree()
         if cls(o) == "GroupTrack":
             for ch in t.get("m_Children") or []:
-                walk(ch, t.get("m_Name"))
+                walk(ch, f"{group}/{t.get('m_Name')}" if group else t.get("m_Name"))
             return
         clips = []
         for c in t.get("m_Clips") or []:
@@ -61,12 +61,26 @@ def read(tl, director, target, cls, path):
             if mo is not None:
                 mt = mo.read_typetree()
                 markers.append(dict({"time": mt.get("m_Time", 0.0), "type": cls(mo)}, **_scalars(mt)))
-        tracks.append({"type": cls(o), "name": t.get("m_Name"), "group": group, "muted": bool(t.get("m_Muted")),
-                       "bound": bound.get(o.path_id), "clips": sorted(clips, key=lambda c: c["start"]),
-                       "markers": sorted(markers, key=lambda m: m["time"])})
+        tr = {"type": cls(o), "name": t.get("m_Name"), "group": group, "muted": bool(t.get("m_Muted")),
+              "bound": bound.get(o.path_id), "clips": sorted(clips, key=lambda c: c["start"]),
+              "markers": sorted(markers, key=lambda m: m["time"])}
+        if _pp(t.get("m_InfiniteClip"))[1]:  # a recorded clip playing for the whole timeline (E.G.O bodies)
+            ic = target(o, *_pp(t["m_InfiniteClip"]))
+            if ic is not None:
+                tr["infinite"] = ic.read_typetree().get("m_Name")
+        tracks.append(tr)
 
     tt = tl.read_typetree()
     for ref in tt.get("m_Tracks") or []:
         walk(ref, None)
+    top = []  # the timeline's own marker track: jumps, voice, target markers
+    mt = target(tl, *_pp(tt.get("m_MarkerTrack"))) if _pp(tt.get("m_MarkerTrack"))[1] else None
+    for m in ((mt.read_typetree().get("m_Markers") or {}).get("m_Objects") or []) if mt is not None else []:
+        mo = target(mt, *_pp(m))
+        if mo is not None:
+            mtt = mo.read_typetree()
+            top.append(dict({"time": mtt.get("m_Time", 0.0), "type": cls(mo)}, **_scalars(mtt)))
     ends = [c["start"] + c["duration"] for tr in tracks for c in tr["clips"]] + [m["time"] for tr in tracks for m in tr["markers"]]
-    return {"name": tt.get("m_Name"), "duration": max(ends, default=0.0), "tracks": tracks}
+    ends += [m["time"] for m in top]
+    return {"name": tt.get("m_Name"), "duration": max(ends, default=0.0), "tracks": tracks,
+            "markers": sorted(top, key=lambda m: m["time"])}

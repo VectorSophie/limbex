@@ -53,3 +53,30 @@ def test_a_skill_timeline_reads_as_tracks_of_timed_clips_bound_to_her_objects():
     assert anim["markers"] == [{"time": 0.5, "type": "CharacterAppearanceMarker_CameraShaker", "strength": 2.0}]
     assert fx["group"] == "Group" and fx["clips"][0]["target"] == "Pivot/DefaultEffectPivot/SKL3_4"
     assert voice["muted"] and voice["clips"][0]["event"] == "event:/voice/battle_s3_10808_1_1-01"
+
+
+def test_infinite_clips_and_the_timeline_marker_track_are_read():
+    """E.G.O bodies play as an AnimationTrack's infinite clip (no TimelineClip); jumps/voice/targets sit on the
+    timeline's own m_MarkerTrack."""
+    sf = SF()
+    O(sf, 2, "AnimationClip", {"m_Name": "Recorded"})
+    O(sf, 5, "MonoBehaviour", {"m_Time": 1.25, "_voiceIndex": 3}, cls="SkillViewVoiceMarker")
+    O(sf, 6, "MonoBehaviour", {"m_Name": "Markers", "m_Markers": {"m_Objects": [P(5)]}, "m_Clips": []}, cls="MarkerTrack")
+    O(sf, 10, "MonoBehaviour", {"m_Name": "Body", "m_Clips": [], "m_InfiniteClip": P(2)}, cls="AnimationTrack")
+    tl = O(sf, 20, "MonoBehaviour", {"m_Name": "SkillViewEGO_2010111", "m_Tracks": [P(10)], "m_MarkerTrack": P(6)}, cls="TimelineAsset")
+    d = O(sf, 30, "PlayableDirector", {"m_SceneBindings": [], "m_ExposedReferences": {"m_References": []}})
+    t = timeline.read(tl, d, lambda o, fid, pid: sf.objects.get(pid), lambda o: o.cls, lambda o: o.path)
+    (body,) = [tr for tr in t["tracks"] if tr["type"] == "AnimationTrack"]
+    assert body["infinite"] == "Recorded"
+    assert t["markers"] == [{"time": 1.25, "type": "SkillViewVoiceMarker", "_voiceIndex": 3}]
+
+
+def test_nested_groups_keep_their_path():
+    sf = SF()
+    O(sf, 10, "MonoBehaviour", {"m_Name": "Body_1", "m_Clips": []}, cls="AnimationTrack")
+    O(sf, 11, "MonoBehaviour", {"m_Name": "1", "m_Clips": [], "m_Children": [P(10)]}, cls="GroupTrack")
+    O(sf, 12, "MonoBehaviour", {"m_Name": "promotion_After", "m_Clips": [], "m_Children": [P(11)]}, cls="GroupTrack")
+    tl = O(sf, 20, "MonoBehaviour", {"m_Name": "t", "m_Tracks": [P(12)]}, cls="TimelineAsset")
+    d = O(sf, 30, "PlayableDirector", {})
+    t = timeline.read(tl, d, lambda o, fid, pid: sf.objects.get(pid), lambda o: o.cls, lambda o: o.path)
+    assert t["tracks"][0]["group"] == "promotion_After/1"
