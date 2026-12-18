@@ -257,3 +257,16 @@ def test_waiting_behind_busy_work_is_not_starvation(monkeypatch):
     took = time.time() - t
     th.join()
     assert res[0].ok and took >= 0.9, took
+
+
+def test_auto_budget_has_a_floor_on_a_busy_machine(monkeypatch):
+    """A 16 GB laptop with 891 MB available (2026-12-19) got a 534 MB budget: less than the fixed reservations, so
+    indexing crawled one waiting unit at a time. Auto is at least min(25 % of RAM, 4 GB)."""
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 891.0)
+    monkeypatch.setattr(scheduler, "total_mb", lambda: 16092.0)
+    assert scheduler.default_budget() == 4000
+    monkeypatch.setattr(scheduler, "total_mb", lambda: 8000.0)
+    assert scheduler.default_budget() == 2000
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 100000.0)
+    assert scheduler.default_budget() == 60000  # plenty free: 60 % of it, as before
+    assert scheduler.default_budget("6000") == 6000  # an explicit setting is never changed

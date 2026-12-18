@@ -56,8 +56,27 @@ def _cgroup_free_mb(root="/sys/fs/cgroup", self_cgroup="/proc/self/cgroup"):
         return None
 
 
+def total_mb():
+    """Physical memory (Windows: GlobalMemoryStatusEx; elsewhere sysconf), or 8000 if unknown."""
+    if sys.platform == "win32":
+        class MS(ctypes.Structure):
+            _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong), ("avail", ctypes.c_ulonglong),
+                        ("tp", ctypes.c_ulonglong), ("ap", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong), ("ext", ctypes.c_ulonglong)]
+        m = MS(); m.len = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.total / 2**20
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**20
+    except (ValueError, OSError, AttributeError):
+        return 8000.0
+
+
 def default_budget(config_mb="auto"):
-    return float(config_mb) if str(config_mb).replace(".", "").isdigit() else 0.6 * available_mb()
+    """An explicit setting as is; auto: 60 % of available memory, but at least min(25 % of RAM, 4 GB), because a
+    machine busy with other programs can report less available than limbex's own fixed reservations need."""
+    if str(config_mb).replace(".", "").isdigit():
+        return float(config_mb)
+    return max(0.6 * available_mb(), min(0.25 * total_mb(), 4000.0))
 
 
 class Budget:
