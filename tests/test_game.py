@@ -475,3 +475,21 @@ def test_cinematic_ego_entries_fold_under_their_parent(game_catalog):
     catalog.rebuild_entities(game_catalog, GAME)
     assert kinds.load(game_catalog, "ego", "201011") is None
     assert [c["id"] for c in kinds.load(game_catalog, "ego", "20101").data["cinematic"]] == [201011]
+
+
+def test_animation_export_assembles_every_variant_with_its_components(game_catalog, tmp_path):
+    """Assembled frames include independently animated parts (Ring Pointillist Yi Sang's brush head at (496, 218)
+    from the pivot at 2.0 s) and every variant without visiting each one (Index Yi Sang's two forms)."""
+    import json as js
+    from PIL import Image
+    _, man = _export(game_catalog, ["10109", "10115"], tmp_path, contents={"identity": ["animations"]})
+    paths = {f["path"] for it in man["items"] for f in it["files"]}
+    s3 = next(p for p in paths if p.endswith("/animations/S3/animation.json") and "10109" in p)
+    m = js.loads((tmp_path / s3).read_text(encoding="utf-8"))
+    hx, hy = int(m["pivot"][0] + 496), int(m["pivot"][1] - 218)  # one framing per clip: the pivot is fixed
+
+    def head_at(i):
+        im = Image.open(tmp_path / s3.replace("animation.json", f"frame_{i:04d}.png"))
+        return max(im.getpixel((hx + dx, hy + dy))[3] for dx in range(-6, 7) for dy in range(-6, 7)) > 0
+    assert any(head_at(i) for i in range(m["frames"]))  # the brush head shows at its offset in the sequence
+    assert any("/animations/S1/0/" in p for p in paths) and any("/animations/S1/1/" in p for p in paths)

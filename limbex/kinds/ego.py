@@ -12,7 +12,8 @@ NAME = {"en": "E.G.O", "kr": "E.G.O", "jp": "E.G.O"}
 FACETS = ("sinner", "season", "risk")
 RISK = ("ZAYIN", "TETH", "HE", "WAW", "ALEPH")
 CONTENTS = (("art", {"en": "Art", "kr": "아트", "jp": "アート"}, True),
-            ("icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True))
+            ("icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False))
 ART = {"ut1": "cg", "ut3": "e_cg"}  # card art: awakening / corrosion (the UI's two-state art switch)
 
 
@@ -98,7 +99,14 @@ def plan(db, e, options):
             if "/SkillIcon/" in c:
                 items.setdefault(b, []).append([pid, "icons"])
     sub = f"E.G.O/{e.key}_{ascii_name(e.names.get('en', e.key))}"
-    return [Job(b, b, os.path.getsize(b) if os.path.exists(b) else 0, "limbex.kinds.ego:export_items",
+    srcs = anim_sources(db, e)
+    extra = []
+    if srcs:
+        from .. import curated
+        extra.append(Job(srcs[0][0] + "#animations", srcs[0][0], os.path.getsize(srcs[0][0]) if os.path.exists(srcs[0][0]) else 0,
+                         "limbex.render:export_entity", {"sources": [[b, pid, a, None] for b, pid, a in srcs], "folder": sub, "out": None,
+                                                         "want": None, "png": "fast", "labels": {"entry": curated.load(KIND, e.key)}}, db.dep_bytes(srcs[0][0])))
+    return extra + [Job(b, b, os.path.getsize(b) if os.path.exists(b) else 0, "limbex.kinds.ego:export_items",
                 {"bundle": b, "items": its, "folder": sub, "out": None, "want": None, "png": "fast"}, db.dep_bytes(b))
             for b, its in items.items()]
 

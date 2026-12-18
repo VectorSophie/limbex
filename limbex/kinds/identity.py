@@ -17,7 +17,8 @@ CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "
             ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
             ("spine_sd", {"en": "SD Spine", "kr": "SD 스파인", "jp": "SD Spine"}, True),
-            ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True))
+            ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True),
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False))  # assembled frames, every action/variant
 
 
 APRIL_FOOLS_FROM = 400000  # 400025-400036: one per sinner, released for April Fools
@@ -135,9 +136,18 @@ def plan(db, e, options):
         j["sinners"] = {x.nn: next((n for n in chars.values() if n.get("en") == x.name), {"en": x.name}) for x in SINNERS}
         j["nn"] = _sinner(e).nn
         j["me"] = [_sinner(e).name, *_sinner(e).spellings, j["folder"].split("_", 1)[-1]]
-    return [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
-                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
-            for j in jobs]
+    out = [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
+               "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
+           for j in jobs]
+    src = anim_source(db, e)
+    if src and jobs:  # assembled animation frames: built by the worker from the prefab, written only when asked for
+        from .. import curated
+        j0 = jobs[0]  # what partners_context returns, already in the job (calling it here would recurse into plan)
+        ctx = [j0.get("characters", {}), j0.get("me", []), j0.get("sinners"), j0.get("nn")]
+        out.append(Job(src[0] + "#animations", src[0], os.path.getsize(src[0]) if os.path.exists(src[0]) else 0, "limbex.render:export_entity",
+                       {"sources": [[src[0], src[1], None, ctx]], "folder": jobs[0]["folder"], "out": None, "want": None, "png": "fast",
+                        "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(src[0])))
+    return out
 
 
 def partners_context(db, e):
