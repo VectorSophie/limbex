@@ -81,17 +81,26 @@ void ui_load_skin(const char *skin, const char *fallback) {
     rebake();
 }
 
+float UI_S = 1;  // UI scale: the window's display scale (Windows/Linux); macOS scales through raylib's HiDPI mode
+int ui_w(void) { return (int)(GetScreenWidth() / UI_S); }
+int ui_h(void) { return (int)(GetScreenHeight() / UI_S); }
+void ui_scissor(float x, float y, float w, float h) {
+    BeginScissorMode((int)(x * UI_S), (int)(y * UI_S), (int)(w * UI_S), (int)(h * UI_S));
+}
+
 void ui_frame(void) {
-    // moved to a monitor with another display scale: raylib 5.5 rescales drawing but keeps the mouse scale it set at
-    // start-up (clicks land off target) and our glyphs stay baked for the old scale (soft text)
-    static Vector2 dpi_was = {0};
-    Vector2 dpi = GetWindowScaleDPI();
-    if (dpi.x != dpi_was.x || dpi.y != dpi_was.y) {
+    // raylib 5.5's HiDPI mode on Windows mishandles moving between monitors of different scales (layout cut off,
+    // clicks off target). We draw in real pixels and scale ourselves: layout in logical units = pixels / UI_S, one
+    // camera zoom per frame, mouse scaled back, glyphs re-baked when the scale changes.
+    static float was = 0;
 #if !defined(__APPLE__)
-        if (dpi.x > 0 && dpi.y > 0) SetMouseScale(1.0f / dpi.x, 1.0f / dpi.y);
+    float s = getenv("LIMBEX_UI_SCALE") ? (float)atof(getenv("LIMBEX_UI_SCALE")) : GetWindowScaleDPI().x;  // override: testing
+    UI_S = s >= 0.5f ? s : 1;
 #endif
-        if (dpi_was.x) cps_dirty = true, last_bake = 0;  // re-bake below, at the new scale
-        dpi_was = dpi;
+    if (UI_S != was) {
+        SetMouseScale(1.0f / UI_S, 1.0f / UI_S);
+        if (was) cps_dirty = true, last_bake = 0;  // re-bake below, at the new scale
+        was = UI_S;
     }
     if (cps_dirty && now_s() - last_bake > 0.4) rebake();
     F_BODY = lang == 2 ? f_jp : f_kr;
@@ -265,7 +274,7 @@ bool text_field(Rectangle r, char *buf, int cap, bool *editing, const char *plac
     DrawRectangleLinesEx(r, 1, *editing ? C_ORANGE : C_LINE);
     float ty = r.y + (r.height - 15) / 2;
     if (*buf || *editing) {
-        BeginScissorMode((int)r.x, (int)r.y, (int)r.width, (int)r.height);
+        ui_scissor(r.x, r.y, r.width, r.height);
         float w = twidth(F_BODY, buf, 15), off = fmaxf(0, w - (r.width - 18));
         text(F_BODY, buf, r.x + 8 - off, ty, 15, C_TEXT);
         if (*editing && fmod(now_s(), 1) < .5) DrawRectangle(r.x + 9 + w - off, ty + 1, 1, 15, C_CREAM);

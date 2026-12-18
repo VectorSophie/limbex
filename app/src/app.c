@@ -338,13 +338,19 @@ static void maybe_shoot(void) {
 }
 
 int app_run(void) {
+#if defined(__APPLE__)
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
+#else  // real pixels; ui_frame scales the UI to the monitor (raylib's HiDPI breaks moving between monitors)
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
+#endif
     InitWindow(1440, 900, "limbex");
+    float s0 = getenv("LIMBEX_UI_SCALE") ? (float)atof(getenv("LIMBEX_UI_SCALE")) : GetWindowScaleDPI().x;  // same apparent size
+    if (s0 > 1.01f) SetWindowSize((int)(1440 * s0), (int)(900 * s0));
     if (getenv("LIMBEX_MONITOR")) {  // testing on a multi-monitor desk: open on that monitor (0 = primary)
         int m = atoi(getenv("LIMBEX_MONITOR"));
         if (m >= 0 && m < GetMonitorCount()) SetWindowMonitor(m);
     }
-    SetWindowMinSize(1040, 660);
+    SetWindowMinSize((int)(1040 * fmaxf(s0, 1)), (int)(660 * fmaxf(s0, 1)));
     SetExitKey(KEY_NULL);
     SetTargetFPS(60);
     snprintf(fallback_dir, sizeof fallback_dir, "%sassets/fallback", GetApplicationDirectory());
@@ -363,7 +369,8 @@ int app_run(void) {
         if (A.popup) ui_modal(1);
         BeginDrawing();
         ClearBackground(C_INK);
-        DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), (Color){24, 20, 16, 255}, C_INK);
+        BeginMode2D((Camera2D){.zoom = UI_S});  // layout units -> pixels
+        DrawRectangleGradientV(0, 0, ui_w(), ui_h(), (Color){24, 20, 16, 255}, C_INK);
         ui_layer(0);
         if (A.screen == SCR_MAIN) screen_main(); else screen_first();
         ui_layer(1);
@@ -372,6 +379,7 @@ int app_run(void) {
         else if (A.popup == POP_CONSENT) popup_consent();
         ui_layer(2);
         if (A.diag) overlay_diag();
+        EndMode2D();
         maybe_shoot();
         EndDrawing();
     }

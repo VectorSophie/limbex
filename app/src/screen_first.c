@@ -18,7 +18,7 @@ static const char *stage_name(const char *s) {
 }
 
 void screen_first(void) {
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     Rectangle P = {W / 2.f - 340, H / 2.f - 170, 680, 340};
     text(F_HEAD, "LIMBEX", 16, 14, 30, C_CREAM);
     nine(UI_PANEL, P, .6f, WHITE);

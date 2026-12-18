@@ -316,7 +316,7 @@ static void inspector(Rectangle R) {
     cJSON *f = cJSON_GetArrayItem(fr, k);
     float sc = fminf((stg.height - 70) / maxh, 1), base = stg.y + stg.height - 42, mid = stg.x + stg.width / 2;
     DrawEllipse(mid, base, 70, 9, (Color){0, 0, 0, 120});
-    BeginScissorMode((int)stg.x + 2, (int)stg.y + 2, (int)stg.width - 4, (int)stg.height - 4);
+    ui_scissor(stg.x + 2, stg.y + 2, stg.width - 4, stg.height - 4);
     cJSON *lays = cJSON_GetObjectItem(cl, "layers");
     for (int pass = 0; pass < 3; pass++) {  // layers behind the body, the body, layers in front (the game's sort order)
         if (pass == 1) { draw_sprite(f, mid, base, sc, 0, 0, 1, 1); continue; }
@@ -420,7 +420,7 @@ static void export_bar(int W, int H, float PAD, float BOT) {
 }
 
 void screen_main(void) {
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     const float TOP = 92, RIGHTW = 420, BOT = 64, PAD = 14;
     if (!A.kinds) { text(F_BODY, T("Loading…", "불러오는 중…", "読込中…"), PAD, PAD, 16, C_DIM); return; }
     Rectangle grid = {PAD, TOP, W - RIGHTW - PAD * 2, H - TOP - BOT - PAD};
@@ -447,7 +447,7 @@ void screen_main(void) {
     }
     if (scroll_y > total - grid.height) scroll_y = total - grid.height;
     if (scroll_y < 0) scroll_y = 0;
-    BeginScissorMode((int)grid.x, (int)grid.y, (int)grid.width, (int)grid.height);
+    ui_scissor(grid.x, grid.y, grid.width, grid.height);
     float yy = grid.y - scroll_y;
     for (int r = 0; r < ngrows; r++) {
         GRow *g = &grows[r]; float h = g->header ? HH : CH + GAP;

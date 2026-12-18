@@ -24,7 +24,7 @@ static void on_presets(cJSON *res, cJSON *err, void *ud) { (void)ud; if (!err) {
 static void on_saved(cJSON *res, cJSON *err, void *ud) { (void)res; (void)ud; if (err) err_push("preset", err); call("preset.list", NULL, on_presets, NULL); }
 
 void popup_export(void) {
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
     Rectangle P = {W / 2.f - 390, H / 2.f - 300, 780, 600};
     DrawRectangleRec(P, C_INK);  // the game's panel sprite is partly transparent

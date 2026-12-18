@@ -48,7 +48,7 @@ static int pick_num(float x, float y, const char *key, const char *const *labels
 }
 
 void popup_settings(void) {
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
     Rectangle P = {W / 2.f - 360, H / 2.f - 320, 720, 640};
     DrawRectangleRec(P, C_INK);  // the game's panel sprite is partly transparent

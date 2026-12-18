@@ -40,7 +40,7 @@ void overlay_diag(void) {
     if (!n) o += snprintf(rep + o, sizeof rep - o, "  none\n");
     ui_need(rep);
     int lines = 0; for (char *c = rep; *c; c++) lines += *c == '\n';
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     Rectangle d = {14, H - 64 - 34 - 18 * (lines + 1), fminf(W - 28, 980), 18 * (lines + 1) + 22};
     DrawRectangleRec(d, (Color){0, 0, 0, 230});
     DrawRectangleLinesEx(d, 1, C_CRIMSON);

@@ -48,5 +48,8 @@ bool clicked(Rectangle r);
 bool toggle_text(Font f, const char *s, float x, float y, float size, bool on);
 bool button(Rectangle r, const char *label, bool enabled, bool primary);
 bool checkbox(float x, float y, const char *label, bool *v);
+extern float UI_S;               // display scale applied to the whole UI
+int ui_w(void); int ui_h(void);  // window size in layout units
+void ui_scissor(float x, float y, float w, float h);  // BeginScissorMode in layout units
 int choice(float x, float y, const char *const *labels, int n, int cur);  // row of toggles -> new value
 bool text_field(Rectangle r, char *buf, int cap, bool *editing, const char *placeholder);

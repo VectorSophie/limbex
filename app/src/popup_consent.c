@@ -17,7 +17,7 @@ static void on_fetch(cJSON *res, cJSON *err, void *ud) {
 void start_fetch_consent(cJSON *q) { call("deps.fetch", q, on_fetch, NULL); }
 
 void popup_consent(void) {
-    int W = GetScreenWidth(), H = GetScreenHeight();
+    int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
     Rectangle P = {W / 2.f - 340, H / 2.f - 190, 680, 380};
     DrawRectangleRec(P, C_INK);  // the game's panel sprite is partly transparent
