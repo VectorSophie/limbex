@@ -88,6 +88,20 @@ Long operations (rescan, export, converter download) are jobs: the request retur
 arrives as events, and `job.cancel` stops it between work units. Work is cut into units of one bundle each, so a
 bundle is decoded once however many entities it serves.
 
+```mermaid
+flowchart LR
+    J[job: export / rescan] -->|one unit per bundle| Q[queue]
+    Q --> A{estimate fits in<br/>free budget?}
+    A -- yes --> R[reserve estimate] --> W[worker runs unit] --> G[gc + malloc_trim] --> F[release reservation]
+    A -- "no, others running" --> Q
+    A -- "no, larger than the whole budget" --> M{machine's free<br/>memory covers it?}
+    M -- yes --> S[run alone, warn] --> F
+    M -- no --> X[fail with how much it needs]
+    W -- crashed --> T[retry once, alone]
+    L[(budget ledger)] -.- R
+    P[preview workers, backend, window] -.fixed reservations.- L
+```
+
 All work draws on one memory ledger. Each unit has an estimated peak, from its bundle size and the size of the
 bundles it references (see [performance.md](performance.md#memory-estimates)); the scheduler starts units while
 their estimates fit, and gives memory back as they finish. Preview workers, the backend and the window hold
@@ -98,6 +112,24 @@ fails is retried once, alone; a crashed worker pool is replaced.
 
 No limbex process may outlive the window, and none may die while its parent lives. Three mechanisms, each
 covering the others' gaps:
+
+```mermaid
+sequenceDiagram
+    participant W as window
+    participant B as backend
+    participant P as worker
+    W->>B: spawn (Windows: inside a kill-on-close Job Object)
+    B->>P: spawn through worker_init
+    P->>P: watchdog thread: wait for the parent to go away
+    alt window closes normally
+        W->>B: close stdin
+        B->>P: kill workers, then exit
+    else window or backend killed outright
+        B--xB: gone
+        P->>P: watchdog sees re-parenting / parent handle signalled
+        P->>P: exit within ~0.5 s
+    end
+```
 
 1. **stdin closes → the backend exits.** It kills its workers first.
 2. **Workers watch their parent.** Every pool in limbex starts its processes through one initializer

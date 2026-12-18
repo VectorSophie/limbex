@@ -1,193 +1,347 @@
-# limbex
+<h1 align="center">limbex</h1>
 
-A desktop workbench for browsing and exporting the art, animations and audio of Limbus Company from your own
-installed copy of the game. It indexes the game's Unity asset bundles, shows each identity, E.G.O, enemy and
-more with its battle animations, and exports exactly what you pick: sprites, Spine skeletons, assembled
-animation frames, sprite sheets, particle data and sound.
+<p align="center">
+  A native workbench for browsing and exporting Limbus Company's art, battle animations, Spine skeletons and
+  audio from your own install. It indexes the game's Unity bundles without decompressing them, follows the game's
+  own references to find what belongs to what, and assembles animations from the game's Timeline data.
+</p>
 
-[Getting started](docs/getting-started.md) ·
-[Configuration](docs/configuration.md) ·
-[Export formats](docs/export-formats.md) ·
-[How it works](docs/architecture.md) ·
-[Performance](docs/performance.md) ·
-[Status](docs/status.md) ·
-[Contributing](CONTRIBUTING.md)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows, Linux">
+  <img src="https://img.shields.io/badge/version-0.3.0%20pre--release-8b0000" alt="version 0.3.0, pre-release">
+</p>
 
-> **Status: v0.3.0 (pre-release).** Identities and E.G.O are the supported release scope: every one is
-> browsable, previewable and exportable, and the regression suite runs against a real install. Enemies,
-> Abnormalities, NPCs, Story and Audio are available as **experimental** tabs. Verified on Windows 11 and Linux;
-> [docs/status.md](docs/status.md) lists exactly what was tested where and what is still open.
+<p align="center">
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#technology">Technology</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#on-your-computer">On your computer</a> ·
+  <a href="docs/status.md">Status</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-limbex contains no game data. Everything it shows or writes comes from the install on your computer, and the
-repository and release packages hold only code, documentation and small hand-written metadata. The art, audio and
-text belong to Project Moon; use what you export for personal projects and mods, and don't re-upload it.
+![limbex: a grid of identities grouped by team, and the inspector playing a skill animation with its form selector](docs/images/limbex.png)
+<p align="center"><sub>The window on demonstration data (<code>tools/demo_data.py</code>): invented characters drawn in
+code, and the built-in interface limbex uses before it has read the game's own interface art. With your install it
+shows the game's identities, E.G.O and enemies.</sub></p>
 
-## What it does
+> **Status: 0.3.0, pre-release, not yet published.** Identities and E.G.O are the supported scope: all 211
+> identities and 118 E.G.O index, preview and export, checked by a 63-test regression suite run against a real
+> install. Enemies, Abnormalities, NPCs, Story and Audio are experimental tabs. Linux is the development platform;
+> on Windows 11 the build, test suite, package and smoke tests run automatically, and interactive testing of the
+> release package is in progress. [docs/status.md](docs/status.md) says exactly what was verified where.
 
-- **Finds the game by itself** (Steam on Windows, Steam/Proton on Linux) or uses folders you point it at.
-- **Indexes once, then follows updates.** The first launch reads the bundles' metadata in about a minute; later
-  launches take seconds and re-read only bundles that changed.
-- **Shows what the game actually plays.** Battle animations are assembled from the game's own Timeline data:
-  skills as their coins chain, alternate forms, mutually exclusive branches (an E.G.O's seven bullets, a skill's
-  kill ending), additional actors, and independently placed parts like a detached weapon head.
-- **Exports what you picked, in the shape you want.** Folders, ZIP or tar.gz; per-sinner or flat layouts; the
-  game's original Spine `.json` or converted `.skel`; assembled animation frames as PNG sequences, sprite sheets,
-  WebP or GIF; a manifest recording where every file came from.
-- **Stays inside a memory budget.** Indexing, previews and exports share one budget, so a 16 GB laptop and a
-  workstation both run it without swapping.
+## What this is
 
-What it does not do: it doesn't simulate combat, render Unity particle systems or play Spine animations itself.
-Particle and timing data is exported raw so other tools can, and the app says so wherever an animation has
-effects it doesn't draw.
+limbex reads the game files already on your computer and lets you browse everything as the game shows it: every
+identity and E.G.O with its card art and battle animations, forms and variants, and export exactly what you pick,
+in the shape another tool needs (sprites, Spine skeletons paired with the right atlas, assembled animation frames,
+sprite sheets, raw particle data, sound).
 
-## Supported content
+It started as a script to get Spine skeletons out for Slay the Spire 2 mods, and grew into a general workbench
+when it turned out that getting the *right* files out of a Unity game is mostly a problem of following references,
+not of reading files.
+
+It is not a game modding framework, a Unity renderer or a combat simulator. It doesn't render particle systems or
+play Spine animations; it exports their data for tools that do, and says where something isn't drawn. It contains
+no game data: the repository and packages hold only code, documentation, small hand-written metadata and original
+demonstration art. The game's content belongs to Project Moon; use what you export for personal projects and mods,
+and don't re-upload it.
 
 | Category | Browse | Preview | Export | Status |
 |---|---|---|---|---|
-| Identities | 211, by sinner, season, association, trait | card art (Uptie 1/3), battle animations with forms and variants | sprites, portraits, skill icons, effects, SD and illustration Spine, animations, particle data | supported |
-| E.G.O | 118, by sinner, season, risk level, Abnormality | card art (awakening/corrosion), skill views, corroded unit | art, skill icons, animations, particle data | supported |
-| Enemies | 283 appearances, by association and trait | portraits, animations | sprites, animations, particle data | experimental |
-| Abnormalities | 385 appearances, by risk level and sin | portraits, animations | sprites, animations, particle data | experimental |
-| NPCs | 191 story-mode prefabs | animations | sprites, animations, particle data | experimental |
-| Story | 76 CG and standing-art folders | images | images (standing art as parts) | experimental |
-| Audio | 920 FMOD banks, by category | — | every clip as a named WAV | experimental |
+| Identities | 211, by sinner, season, association, trait | card art (Uptie 1/3), battle animations with forms and variants | sprites, portraits, icons, effects, SD and illustration Spine, animations, particle data | supported |
+| E.G.O | 118, by sinner, season, risk, Abnormality | card art (awakening/corrosion), skill views, corroded unit | art, icons, animations, particle data | supported |
+| Enemies, Abnormalities | 283 + 385 appearances | portraits, animations | sprites, animations, particle data | experimental |
+| NPCs, Story, Audio | 191 prefabs, 76 art folders, 920 sound banks | animations / images / — | sprites, images, named WAVs | experimental |
 
-Counts are from the game version indexed on 2026-12-19; they follow the game. Experimental tabs work end to end
-but haven't been through the same validation as the release scope; see [docs/status.md](docs/status.md).
+## Getting started
 
-## Installation
+No release has been published yet. Once one is, the Releases page will carry `limbex-<version>-win64.zip`
+(Windows 10/11) and `limbex-<version>-linux64.tar.gz` (glibc 2.28+) with SHA-256 checksums. They are
+self-contained: unzip anywhere (Korean and Japanese paths work) and run `limbex.exe` or `./limbex`. Until then,
+build from source ([CONTRIBUTING.md](CONTRIBUTING.md#setting-up)).
 
-**Windows:** download `limbex-0.3.0-win64.zip` from the release page, unzip it anywhere (paths with Korean or
-Japanese characters are fine) and run `limbex.exe`. Nothing else to install: the package carries its own
-Python runtime and libraries.
+1. Start Limbus Company once and let its in-game download finish; most art arrives then, not with Steam.
+2. Run limbex. It finds the game, builds its index (a progress bar), and shows the cards.
+3. Click a card. **ANIMATION** plays its skills; the rows above the stage pick a form, weapon, bullet or ending.
+4. Select cards (double-click, space, ctrl+click), tick what to include, press **EXPORT**. For one animation:
+   **EXPORT THIS** or **EXPORT ACTION**, with the frame count shown first.
 
-**Linux:** download `limbex-0.3.0-linux64.tar.gz`, unpack and run `./limbex`.
-
-**From source** (any platform with Python 3.11+, CMake and a C compiler): see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Before the first launch, start Limbus Company once and let it finish downloading: most of the art arrives on
-first launch, not with the Steam install.
-
-## Quick start
-
-1. Run limbex. It finds the game and builds its index (a progress bar; about a minute on a recent laptop).
-2. Click a sinner's name at the top to filter, or type `/` to search in English, Korean or Japanese.
-3. Click a card to inspect it. **ANIMATION** plays its skills; pick a form or variant in the rows above the stage.
-4. Select cards (double-click, space, or ctrl+click), choose what to include in the bar at the bottom, and press
-   **EXPORT**. Files go to your Desktop under `LimbusExtract` unless you choose another folder in **SETTINGS**.
-
-To save a single animation: open it in the inspector and click **EXPORT THIS** (exactly what's on screen) or
-**EXPORT ACTION** (every valid variant of that skill). The frame count is shown before anything is written.
-
-If limbex can't find the game, it says what it looked for and lets you choose the folder; the details are in
-[docs/getting-started.md](docs/getting-started.md).
-
-## Usage
-
-| Where | What |
-|---|---|
-| Top bar | category tabs, filter values (ctrl+click for several), grouping, search |
-| Card grid | click inspects; double-click / space / ctrl+click selects; shift for ranges; ctrl+A; esc clears |
-| Inspector | ART / SPRITES / ANIMATION; action groups; one row per animation parameter; play, loop, speed, scrub; `i` shows internal names |
-| Export bar | contents to include, folder or archive, output folder, **···** for every option and presets |
-| SETTINGS | language (English / 한국어 / 日本語), folders, cache, workers and memory, Spine converter, rescan |
-| F1 | diagnostics; ctrl+C copies a report for bug reports |
-
-### Command line
-
-The package also contains a command-line exporter for identities that works without the window, on the same
-engine: `limbex-cli.cmd` on Windows, `./limbex-cli` on Linux (`limbex` after `pip install`, `python -m limbex`
-from a checkout).
+[docs/getting-started.md](docs/getting-started.md) is the full walkthrough; [docs/export-formats.md](docs/export-formats.md)
+describes every output. There is also a command-line exporter for identities:
 
 ```sh
-# every identity of two sinners, with voice lines and converted Spine, zipped
-limbex-cli ishmael,faust --only art,voice,skel --zip
-
-# everything, no questions, explicit folders (e.g. a copy of the game from another PC)
-limbex-cli all -y --game "D:/Games/Limbus Company" --cache "D:/LimbusCache/ProjectMoon_LimbusCompany" --out D:/out
-
-# just the shared UI kit (status, sin and damage-type icons)
-limbex-cli --only ui --ui-kit
+limbex-cli ishmael,faust --only art,voice,skel --zip          # two sinners, voice lines, converted Spine, zipped
+limbex-cli all -y --game "D:/Limbus Company" --cache "D:/cache/ProjectMoon_LimbusCompany" --out D:/out
 ```
 
-`--help` lists every option. The command line covers identities, their voice lines with story subtitles and the
-UI kit; the other categories are in the window for now.
+![The export options panel: archive type, folder layout, PNG compression, animation frame rate, scale and format, Spine format](docs/images/export-options.png)
 
-## Export formats
+## Technology
 
-Exports are folders (or one archive) arranged by sinner, by category or flat, with an optional
-`limbex-manifest.json` recording, for every file, the bundle and object it came from and whether the identity
-owns it or only references it. Animations are written as:
+| Role | Technology | Version | Kind |
+|---|---|---|---|
+| Window | C11 + [raylib](https://www.raylib.com/) | raylib 5.5 | pinned build dependency (git tag) |
+| Frontend ↔ backend messages | JSON Lines, [cJSON](https://github.com/DaveGamble/cJSON) in C | cJSON 1.7.18 | pinned build dependency (git tag) |
+| Extraction engine | CPython | 3.12.10 (Windows), 3.12.16 (Linux) bundled; **3.9+** from source | bundled runtime |
+| Unity deserialization | [UnityPy](https://github.com/K0lb3/UnityPy) | 1.25.4 | bundled (pinned wheel) |
+| Images | [Pillow](https://python-pillow.org/) | 13.0.0 | bundled (pinned wheel) |
+| Catalogue | SQLite (Python's `sqlite3`) | 3.49.1 (Windows), 3.55.0 (Linux) runtimes | bundled with Python |
+| Audio decoding | [vgmstream](https://github.com/vgmstream/vgmstream) | r2168 | bundled |
+| Spine 4.0 JSON → 4.2.11 `.skel` | [SpineSkeletonDataConverter](https://github.com/wang606/SpineSkeletonDataConverter) | release v3.8 | optional, downloaded with consent (PolyForm Noncommercial) |
+| Build | CMake | 3.20+ | build requirement |
+| Spine runtime validation | MegaDot (Slay the Spire 2's Godot 4.5.1 fork) + spine-godot | 4.5.1-m.16, spine-godot 4.2 | test environment, not shipped |
 
-| Format | Output |
-|---|---|
-| PNG frames | `frame_0000.png …` with one fixed framing per animation |
-| Sprite sheet | `sheet.png`, frame rectangles in `animation.json` |
-| WebP / GIF | one animated file (WebP lossless) |
+Why these:
 
-Every animation comes with `animation.json`: frame rate, scale, the anchor point's position in the frame, the
-chosen form and variant, the timelines it came from, effect windows, audio events and timeline events. Frame rate
-(12–60 fps) and scale (50–200 %) are set in the export options. Full reference: [docs/export-formats.md](docs/export-formats.md).
+- **raylib** draws the interface the way the game does (nine-sliced panels, the game's own fonts and sprites read
+  from your install) without fighting a widget toolkit, and makes one small native executable. Three prototypes
+  (egui, Slint, raylib) were built first; raylib won on look and size (1.5 MB vs 13–45 MB).
+- **UnityPy** reads Unity's serialized type trees, compressed bundles and texture formats, and exposes every field
+  of the game's own components by name, which is what reference-following needs.
+- **A separate Python backend** keeps the window responsive and survives a bad bundle; **worker processes** do the
+  decoding in parallel (threads don't help: UnityPy holds the GIL) and give memory back when they exit.
+- **SQLite** stores ~840,000 indexed objects in one file with per-bundle transactions, so an interrupted index
+  resumes instead of restarting.
+- **JSON Lines over stdin/stdout** is the simplest IPC that behaves identically on Windows and Linux and dies with
+  its parent.
+- **External converters stay external** when their licences require it: the Spine converter is never bundled.
 
-## Configuration
+The full inventory with licences is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); the reasoning in
+[docs/architecture.md](docs/architecture.md).
 
-limbex works without configuration. When you need to change something: the game and cache folders, output
-folder, language, worker count, memory budget, PNG compression and the Spine converter are in **SETTINGS**;
-export choices are remembered and can be saved as presets; `LIMBEX_APPDIR` or a `portable.txt` beside the
-executable relocates all of limbex's own data. [docs/configuration.md](docs/configuration.md) documents every
-setting, where each cache lives, what invalidates it, and the only network access limbex ever makes (the Spine
-converter download, after you agree to its licence).
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph clients [entry points]
+        GUI["limbex window<br/>C11 + raylib"]
+        CLI["limbex-cli<br/>command-line exporter"]
+    end
+    GUI <-- "JSON Lines over stdin/stdout<br/>requests, replies, job events" --> BE
+    subgraph backend [python -m limbex.backend]
+        BE["protocol server<br/>config, jobs"] --> SCH["scheduler<br/>shared memory budget"]
+        BE --> CAT[("catalog.sqlite<br/>bundles, objects, entities")]
+    end
+    SCH --> IW["index workers"]
+    SCH --> EW["export workers"]
+    BE --> PW["preview workers (2, kept warm)"]
+    CLI --> ENG
+    IW & EW & PW --> ENG["shared engine (limbex/)<br/>UnityPy, discovery, animation, Spine, render"]
+    ENG -- read only --> UB[["game install + download cache<br/>Unity bundles, sound banks"]]
+    PW --> PC[("previews/, skin/<br/>in limbex's data folder")]
+    PC -. "images read by path" .-> GUI
+    EW --> OUT[["export folder / archive"]]
+    EW -. "optional" .-> CONV["Spine converter<br/>(external, consented)"]
+    EW -. "audio" .-> VGM["vgmstream"]
+```
+
+The window never touches Unity data; it draws what the backend sends and loads preview images from limbex's data
+folder. The command-line exporter doesn't talk to the backend: it calls the same engine directly in its own
+processes. Every pool of worker processes starts through one initializer that makes the worker exit when its
+parent does, so nothing survives a crash or a closed window.
 
 ## How it works
 
-```
-limbex (C, raylib)  ──  JSON lines over stdin/stdout  ──  python -m limbex.backend
-  window, input, drawing                                    catalog (SQLite), scheduler,
-  textures from the cache folder                            index / preview / export workers (UnityPy)
+The interesting part of an asset extractor isn't reading a texture; it's knowing which textures, clips and
+skeletons belong together, which of them the game actually shows, and when. These notes are written for anyone
+building something similar for another Unity game. Each links to the full write-up.
+
+```mermaid
+flowchart LR
+    A[[Unity AssetBundles]] --> B["metadata-only scan<br/>object tables, containers, references"]
+    B --> C["reference resolution<br/>PPtr file_id → CAB → bundle"]
+    C --> D["entity discovery<br/>static data + localization"]
+    D --> E["appearance prefabs<br/>renderers, animators, motion table"]
+    E --> F["Timeline interpretation<br/>tracks, clips, bindings, groups, markers"]
+    F --> G["AnimationSet<br/>forms · actions · parameters · layers"]
+    G --> H["shared sequence engine<br/>sampled frames + placed layers"]
+    H --> I["inspector preview"]
+    H --> J["assembled export<br/>PNG · sheet · WebP · GIF"]
 ```
 
-A small native frontend draws; a persistent Python backend owns the catalog and does the Unity work in worker
-processes under a shared memory budget. Discovery follows the game's own references (prefabs, Timelines,
-animation slots, skill data) rather than file names, which is what makes alternate forms, shared sprite sheets
-and multi-character skills come out right. The technical write-ups are meant to be useful to anyone building a
-similar extractor or Unity asset browser:
+### Asset discovery
 
-- [Architecture](docs/architecture.md): the stack and why, process model, protocol, lifecycle, packaging, testing
-- [Asset discovery](docs/asset-discovery.md): bundles, metadata-only indexing, references, ownership, game updates
-- [Animation pipeline](docs/animation-pipeline.md): motion slots, Timelines, forms, parameters, the shared sequence engine
-- [Spine](docs/spine.md): atlas pairing, layered skeletons, conversion, runtime validation, two case studies
-- [Performance](docs/performance.md): measured indexing and export numbers and what changed them
+**Indexing doesn't need the pixels.** A Unity bundle is a header, a block table and compressed blocks holding
+*serialized files* (object tables, type trees, container paths) and *resource files* (raw texture and audio bytes).
+An index only needs the first kind. limbex parses the header and block table itself and decompresses only the
+serialized-file blocks; the largest bundle went from 4.7 GB of memory to 0.3 GB to index, and anything the fast
+path doesn't recognize falls back to the full loader. A full run produced a catalog identical to the full loader's,
+row for row.
+
+**References, not file names.** Objects point at each other with `(file_id, path_id)` pairs: `file_id 0` is the
+same serialized file, any other value indexes its list of external CABs, which the index maps to bundles. Starting
+from what the game starts from (static data → appearance prefab → its components → clips → sprites → textures)
+and following those pointers finds exactly what a character can draw. Name matching fails in practice: the game
+spells names several ways, several characters share a bundle, skills draw other characters, and every E.G.O view
+has clips called `Recorded`.
+
+**Ownership is explicit.** Each exported file is recorded as *owned* (drawn by the entity's own renderers),
+*referenced* (drawn, but owned elsewhere: a shared effect sheet, a partner in a skill) or *derived* (made by
+limbex), with the bundle and object it came from, in a manifest. Content no static data names (a new enemy after a
+game update) stays browsable under its internal name rather than disappearing.
+→ [docs/asset-discovery.md](docs/asset-discovery.md)
+
+### Animation processing
+
+Battle animation is **sprite-based**: a hierarchy of `SpriteRenderer`s whose `AnimationClip`s swap poses and move
+parts. Spine is used for cut-ins and illustrations. A character's prefab has a **motion table** (`motionList`:
+slot → the `TimelineAsset` per coin), and skill data names each skill's slot, so actions get their in-game names.
+
+The hard part is **branches**. Timelines hold alternatives the game picks in code (two forms, nine weapons, a
+knockback ending) next to folders that simply play together, and nothing says which is which. limbex decides from
+evidence: groups that drive the **same renderer** can't both play; **name families** (`0/1`, `promotion_Before/After`,
+`Normal/Upgrade`) are alternatives; organizational folders are layers; unrecognized siblings are exposed under
+their internal names and marked *unconfirmed*; groups in different coins are sequential. Muted tracks are recorded,
+not dropped (one form is authored entirely muted and unmuted in code).
+
+The result is a generic **AnimationSet**: forms (separate prefabs), actions (motion slots, plus `Follow` actions
+when a character joins another's skill), parameters with their values and the evidence for them, and only
+variants that exist in the data. **Layers** (a weapon, a detached part, an effect renderer on another track) are
+placed by composing transform hierarchies with each clip's position, scale, rotation and enable curves, and sorted
+by their renderers' sorting order. The **same sequence data and compositor** drive the inspector and the export; a
+test compares an exported frame with the inspector's rendering pixel for pixel. Particle systems, movement markers
+and cameras aren't simulated: their raw data is exported with the timing of every variant.
+→ [docs/animation-pipeline.md](docs/animation-pipeline.md)
+
+### Spine compatibility
+
+A skeleton names attachments; an atlas maps them to regions on texture pages; runtimes pair skeleton and atlas
+**by file name**. The game pairs them by reference (`SkeletonDataAsset` → `AtlasAsset`), often under different
+names, so every skeleton is renamed after its game-referenced atlas, and every exported folder is checked the way a
+runtime resolves attachments: each region, mesh and linked mesh in every skin must exist in the atlas, and every
+page beside it.
+
+*Case: Hanafuda.* A mod author got `Error reading attachment: back_hair` in Slay the Spire 2. Reproduced exactly
+in headless MegaDot with spine-godot: the illustration skeleton had been paired with the SD idle atlas, two files
+with nearly the same name from two rigs. The general fix: SD and illustration rigs go to separate folders, pairing
+follows game references, every folder is validated, and the reproduction is a regression test.
+
+*Case: Ahab's back hair.* The game draws some characters from several Spine skeletons stacked in the prefab; a
+runtime that loads one skeleton per character lost the back hair. limbex combines same-space layers into one
+skeleton (shared bones, renamed collisions, remapped weighted-mesh bone indices, merged draw order, an explicit
+placement bone for offset layers, disabled layers kept separate) and checks the result renders identically to the
+layered original in the official spine-cpp 4.0 and 4.2 runtimes.
+
+Conversion to Spine 4.2.11 `.skel` uses the external converter (release v3.8; the version of the tool, not of the
+format), with inputs normalized for known runtime differences. The whole exported roster loads in MegaDot 4.5.1 +
+spine-godot 4.2, which is what Slay the Spire 2 runs.
+→ [docs/spine.md](docs/spine.md)
+
+### Performance engineering
+
+- **Processes, not threads**, spawned identically on every platform; workers run `gc.collect()` and `malloc_trim`
+  after every unit, because UnityPy's reference cycles otherwise held 2.5 GB per worker.
+- **One memory budget** for everything running: each unit reserves an estimate (`95 + 29 × bundle MB + 12 ×
+  direct-dependency MB`, 1.0–1.4× the measured peak for heavy units) before it starts; previews, backend and window
+  hold fixed reservations in the same ledger. A unit larger than the whole budget runs alone, only if the machine's
+  free memory covers it.
+- **Incremental everything:** bundles re-read only when their size or time changes, per-bundle transactions,
+  previews rebuilt only when a source bundle changed.
+- **Exports** are cut into one unit per bundle, so a shared bundle is decoded once; PNGs default to zlib level 1
+  (about 3× faster than level 6 for 19 % larger files, still lossless).
+→ [docs/performance.md](docs/performance.md)
 
 ## Performance
 
-On a 4-core / 16 GB Windows laptop the first index of the full game (1,678 bundles) takes about 4 minutes; on a
-128-thread workstation it takes about 70 seconds with a 1.6 GB peak. Exporting one sinner's 17 identities takes
-20–35 seconds there depending on the memory budget. The numbers, conditions and the commands to reproduce them
-are in [docs/performance.md](docs/performance.md).
+Measured on two machines; the workstation shows scaling, the laptop is the realistic case.
+
+| | Workstation | Laptop |
+|---|---|---|
+| Hardware | AMD EPYC 9554 (64 cores / 128 threads), 251 GB, NVMe, Linux | Intel i5-1135G7 (4 cores / 8 threads), 16 GB, SSD, Windows 11 |
+| Cold index (1,678 bundles, 18 GB) | **73 s**, peak 1.5 GB, ≤ 8 cores busy | 232 s (0.2 package, 2026-12-18) |
+| Warm start / rescan, nothing changed | 0.6 s to catalog ready / 7 s | not yet re-measured |
+| One sinner (17 identities, 2,706 files, 484 MB) | 22–32 s at a 16 / 8 GB budget, peak 6–11 GB | not yet re-measured |
+| One skill, every variant (135 frames) | 5.6 s | not yet re-measured |
+| Data folder after indexing | catalog 294 MB, interface art 8 MB; previews grow with use | similar |
+| Portable package | Linux: 83 MB `.tar.gz`, 278 MB unpacked | Windows: 30 MB `.zip`, 74 MB unpacked |
+
+Workstation figures are from 2026-12-19 with `tools/bench.py`; peak memory is the proportional set size of the
+whole process tree.
+
+**Indexing memory: 43 GB → about 1.5 GB.** The first indexer opened every bundle with a general-purpose loader at
+127 processes and peaked at 43,078 MB. The 0.3.0 indexer reads only bundle metadata, runs at most 8 processes and
+also builds every category's entities; it peaked at 1,514 MB on the same machine and install (1,678 bundles both
+times), about a
+96 % reduction. This compares two implementations with different concurrency and slightly different work, not one
+variable; the [performance notes](docs/performance.md) break down which change contributed what (the scanner
+alone: 1.9 GB at 8 processes, 1.3 GB at 4).
+
+The memory budget held in every export run above. A unit larger than the whole budget can still exceed it: limbex
+runs such a unit alone, and only when the machine's free memory covers it. Laptop measurements for 0.3.0 will be
+added once a run on an otherwise idle machine is done; the first attempt ran while the laptop had under 1 GB
+available, and showed that the automatic budget needed a floor (now min(25 % of RAM, 4 GB)).
+Methodology and commands: [docs/performance.md](docs/performance.md).
+
+## On your computer
+
+```
+game install (read only)                  limbex's data folder (%LOCALAPPDATA%\limbex, ~/.cache/limbex)
+  LimbusCompany_Data/  localization,        catalog.sqlite   index of every bundle + entities     created on first launch
+                       sound banks          previews/        thumbnails, animation data           created as you browse
+game's download cache (read only)            skin/            the game's interface art, copied     first launch
+  LocalLow/Unity/ProjectMoon_LimbusCompany/   tools/           Spine converter, if downloaded       on consent
+    <hash>/<hash>/__data  (bundles)           config.json, presets/, backend.log
+                                          output folder (Desktop/LimbusExtract)
+                                            exports; .limbex-partial-<job> while one runs
+```
+
+- **First launch** finds the install and the game's download cache (Steam libraries on Windows, Steam/Proton on
+  Linux, or folders you choose), builds the catalog and copies a few of the game's interface sprites and fonts
+  for the window's look. **Later launches** reuse all of it and re-read only bundles whose size or modification
+  time changed; previews are rebuilt only when a bundle they came from changed. That's how game updates are
+  picked up.
+- limbex's data folder is its own cache, separate from the game's download cache, which is only ever read.
+  SETTINGS shows sizes, clears previews, moves the folder, and changes the game folders. Deleting the folder
+  resets limbex.
+- **Relocating:** `LIMBEX_APPDIR=<dir>`, or an empty `portable.txt` next to the executable to keep everything in a
+  `data` folder beside it.
+- **Offline:** limbex makes no network requests, except downloading the optional Spine converter after you accept
+  its licence (SHA-256 checked).
+
+The full reference, including every setting, default, size and invalidation rule:
+[docs/configuration.md](docs/configuration.md).
+
+## Documentation
+
+| | |
+|---|---|
+| [Getting started](docs/getting-started.md) | install, first launch, browsing, the inspector, exporting |
+| [Configuration](docs/configuration.md) | settings, data folders, caches, network, platforms, environment variables |
+| [Export formats](docs/export-formats.md) | folder layouts, animation and particle outputs, the manifest |
+| [Architecture](docs/architecture.md) | stack, processes, scheduler, lifetime, packaging, testing |
+| [Asset discovery](docs/asset-discovery.md) · [Animation pipeline](docs/animation-pipeline.md) · [Spine](docs/spine.md) | implementation write-ups |
+| [Performance](docs/performance.md) | measurements, conditions, reproduction |
+| [Status](docs/status.md) · [Troubleshooting](docs/troubleshooting.md) · [Protocol](docs/protocol.md) | what's verified, fixes, backend protocol |
 
 ## Development
 
 ```sh
 git clone --recursive https://github.com/VectorSophie/limbex && cd limbex
 python -m venv .venv && .venv/bin/pip install -e . pytest
-.venv/bin/python -m pytest tests                      # unit tests, no game needed
-LIMBEX_GAME=... LIMBEX_CACHE=... .venv/bin/python -m pytest -m game tests   # against your install
-cmake -S app -B build/app && cmake --build build/app  # the window
+.venv/bin/python -m pytest tests                       # unit tests, no game needed
+cmake -S app -B build/app && cmake --build build/app   # the window
+python tools/demo_data.py demo && LIMBEX_APPDIR=demo LIMBEX_PYTHON=.venv/bin/python build/app/limbex   # try it without the game
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the layout, the test suites, how to add a curated animation label and
-how to add a content category.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the game-backed tests, adding a curated label and adding a content
+category.
 
 ## Roadmap
 
-- **0.4** — enemies and bosses: multipart abnormalities, boss phases and transitions, summons, special animations.
-- **0.5** — encounter-based browsing (story, Railway, Mirror Dungeon, events), game-mode classifications, NPCs,
-  story standing poses, audio clip inspection and subtitles.
-- **1.0** — full catalogue validation, stable export formats, cross-platform verification, complete documentation.
+- **0.3** — identities and E.G.O, supported; other categories experimental. *(this release)*
+- **0.4** — enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
+- **0.5** — encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
+  NPCs, story standing poses, audio clip inspection and subtitles.
+- **1.0** — full catalogue audit, stable formats, cross-platform verification.
 
-## Licensing
+## Licence
 
-limbex's own licence: see [LICENSE](LICENSE). Bundled and optional third-party components and their licences are
-listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Spine converter (PolyForm Noncommercial) and FMOD
-are never bundled. Limbus Company and its assets belong to Project Moon; limbex is not affiliated with or endorsed
-by Project Moon.
+limbex's own code is MIT-licensed ([LICENSE](LICENSE)). That covers limbex only: not the bundled third-party
+components ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)), not separately licensed tools such as the Spine
+converter, and not any game content. Limbus Company and its assets belong to Project Moon; limbex is not affiliated
+with or endorsed by Project Moon.

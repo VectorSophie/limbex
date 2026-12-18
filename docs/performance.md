@@ -22,8 +22,9 @@ catalog.
 | metadata-only scan, 4 processes | workstation | 62 s | 1.3 GB | identical catalog (838,121 rows) |
 | metadata-only scan, 8 processes | workstation | 32 s | 1.9 GB | |
 | metadata-only scan, 8 GB cgroup limit | workstation | 67 s | 1.4 GB | budget-capped concurrency |
-| 0.3.0 (index + all seven categories' entities) | workstation | 73 s | 1.6 GB | 2026-12-19 |
-| 0.3.0, warm rescan, nothing changed | workstation | 7 s | 1.4 GB | |
+| 0.3.0 (index + all seven categories' entities) | workstation | 73 s | 1.5–1.6 GB | 2026-12-19, two runs; at most 8.1 cores busy, 5.0 on average |
+| 0.3.0, warm rescan, nothing changed | workstation | 7 s | 1.1–1.4 GB | |
+| 0.3.0, warm start (backend start to catalog ready) | workstation | 0.6 s | — | |
 | 0.2 (identities + E.G.O) | laptop | 232 s | — | 2026-12-18, from the portable package |
 
 ### What changed
@@ -62,6 +63,26 @@ peak stays under the budget in every row.
 All 211 identities with the default contents (measured with the 0.2 export rules; auto workers, auto budget about
 100 GB): 60 s, 61.7 GB peak, 63,073 files, 10.2 GB written, 0 failures. The portable package's bundled runtime
 produced byte-identical files in 63 s.
+
+### Laptop under load, and the budget floor
+
+A 0.3.0 run on the laptop (2026-12-19) was stopped after 21 minutes: the machine had 891 MB available with other
+programs open, the automatic budget (then 60 % of available memory) came to 534 MB, less than the backend's and
+window's fixed reservations, and indexing advanced one waiting unit at a time. The automatic budget now has a
+floor of min(25 % of physical memory, 4 GB); an explicit setting is never changed. Re-measuring the laptop on an
+otherwise idle machine is pending.
+
+## Other measurements (workstation, 2026-12-19)
+
+| Task | Wall time | Peak memory |
+|---|---|---|
+| copying the game's interface sprites and fonts (first launch) | 17 s | 0.9 GB |
+| first animation preview of one identity (13 actions sampled) | 1.4 s | 0.7 GB |
+| one skill, every variant, as PNG frames (135 frames, 11 MB) | 5.6 s | 1.3 GB |
+| data folder after a cold index | catalog 294 MB, interface art 8 MB, previews grow with use | |
+
+Portable packages: Windows 29.7 MB `.zip` (73.7 MB unpacked), Linux 83.2 MB `.tar.gz` (278 MB unpacked; the Linux
+runtime is the full python-build-standalone distribution).
 
 ## Memory estimates
 
@@ -109,11 +130,13 @@ bottleneck after decoding.
 python tools/bench.py --game "<install>" --cache "<download cache>" --scope sinner \
        --workers 4,8,auto --budget 8000,16000 --runtime dev --out results.md
 
-# the same against an unpacked portable package's runtime
-python tools/bench.py --game ... --cache ... --scope sinner --runtime packaged
+# the same against an unpacked portable package's runtime, plus warm start, cache sizes and an animation export
+python tools/bench.py --game ... --cache ... --scope sinner --runtime packaged --extras
 ```
 
-`--scope one` exports a single identity, `--scope all` every identity. The script drives the backend over its
+`--scope one` exports a single identity, `--scope all` every identity. Memory is the process tree's PSS on Linux
+and its working set / private bytes on Windows; busy cores come from the tree's CPU time on Linux and from
+system-wide CPU time on Windows (which keeps no CPU time for exited child processes). The script drives the backend over its
 protocol exactly as the window does, with a fresh data folder for the cold run, and writes a table like the ones
 above. It reads your install and writes only to a temporary folder.
 

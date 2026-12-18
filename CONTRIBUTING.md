@@ -19,7 +19,7 @@ cmake -S app -B build/app && cmake --build build/app
 Run the window against your checkout: `LIMBEX_PYTHON=.venv/bin/python build/app/limbex`. Without
 `LIMBEX_PYTHON` the window looks for the bundled runtime of a portable package.
 
-Requirements: Python 3.11+, CMake 3.20+, a C11 compiler (MSVC 2022 on Windows), and on Linux the X11/OpenGL
+Requirements: Python 3.9+, CMake 3.20+, a C11 compiler (MSVC 2022 on Windows), and on Linux the X11/OpenGL
 development headers raylib needs. raylib and cJSON are fetched and pinned by CMake.
 
 ## Tests

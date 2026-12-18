@@ -17,6 +17,23 @@ hanafuda_ishmael.atlas               region "back_hair": page 2, x/y/w/h, rotati
 hanafuda_ishmael_2.png               the texture page
 ```
 
+How the game pairs them, and how files must pair for runtimes:
+
+```mermaid
+flowchart LR
+    subgraph game [in the game's bundles]
+        SDA[SkeletonDataAsset] --> SJ[TextAsset: skeleton JSON<br/>named 'skeleton']
+        SDA --> AA[AtlasAsset] --> AT[TextAsset: atlas<br/>'04_seven_ryoshu.atlas']
+        AA --> MT[materials] --> TX[textures]
+    end
+    subgraph files [exported files: paired by name]
+        F1["04_seven_ryoshu.json"] --- F2["04_seven_ryoshu.atlas"] --- F3["04_seven_ryoshu.png …"]
+    end
+    SJ -- renamed after its atlas --> F1
+    AT --> F2
+    TX --> F3
+```
+
 A skeleton names its attachments; the atlas maps attachment (region) names to rectangles on texture pages. Runtimes
 and tools pair a skeleton with an atlas **by file name**: `x.json` with `x.atlas`. The game doesn't: in Unity, a
 `SkeletonDataAsset` holds a reference to the skeleton TextAsset and to an `AtlasAsset`, which references the
@@ -57,6 +74,20 @@ mod frameworks) shows only one layer.
 
 limbex reads the layers from the prefab and, for layers that share a coordinate space, folds them into one
 combined skeleton:
+
+```mermaid
+flowchart TD
+    PF[character prefab] --> L1[SkeletonAnimation: back hair<br/>sibling 0]
+    PF --> L2[SkeletonAnimation: body<br/>sibling 1]
+    PF --> L3[SkeletonAnimation: prop, own offset]
+    PF --> L4[SkeletonAnimation: disabled alternate]
+    L1 & L2 --> M[merge: shared bones, renamed collisions,<br/>remapped mesh weights, merged draw order]
+    L3 --> PB["place@prop bone: exact offset and scale"] --> M
+    L4 --> K[kept separate in spine/layers/]
+    M --> C[combined skeleton under the main layer's name]
+    C --> V{render vs layered original<br/>in spine-cpp 4.0 / 4.2}
+    V -- "0 px difference" --> OK[export]
+```
 
 - identical bones are shared; colliding names are renamed;
 - weighted-mesh bone indices are remapped to the merged bone list;

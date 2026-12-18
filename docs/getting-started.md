@@ -26,7 +26,8 @@ Linux: `sha256sum -c SHA256SUMS`.
    `~/.local/share/Steam`, Flatpak Steam), then each drive's `SteamLibrary`. On Linux it also finds the Proton
    prefix's download cache.
 2. It builds its index: a progress bar while it reads the metadata of every asset bundle. This takes about a
-   minute on a desktop and a few minutes on a laptop; cards appear as soon as the index is ready.
+   minute on a fast desktop and about 4 minutes on a 4-core laptop (measured: 73 s and 232 s); cards appear as soon
+   as the index is ready.
 3. It copies a few of the game's interface sprites and fonts from your install into its data folder so the
    window looks like the game. Until then (or if they can't be found) it uses a plain built-in look.
 

@@ -138,6 +138,20 @@ content shows up after a game update before anyone has written a label for it.
 
 ## Game updates
 
+```mermaid
+flowchart TD
+    S[start / Rescan] --> L[list bundles in the download cache]
+    L --> C{size + mtime same<br/>as in the catalog?}
+    C -- yes --> K[keep rows]
+    C -- no / new --> R[metadata-only scan] --> T[replace this bundle's rows<br/>in one transaction]
+    R -- read error --> E[keep old rows, record in scan_error]
+    L --> D[bundles gone from disk] --> X[drop their rows]
+    K & T & X --> N[rebuild entities from static data + localization]
+    N --> P{preview's source bundles<br/>changed?}
+    P -- yes --> V[rebuild preview on next view]
+    P -- no --> U[reuse cached preview]
+```
+
 Each bundle's signature is its size and modification time. A rescan re-reads only bundles whose signature
 changed, replaces their rows in one transaction (nothing is deleted up front, so a crash mid-rescan loses nothing),
 drops rows of bundles that disappeared, and records bundles that failed to read without discarding their previous
