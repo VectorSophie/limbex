@@ -5,6 +5,8 @@
 #include "app.h"
 
 void overlay_diag(void) {
+    Vector2 m = GetMousePosition();  // where the app thinks the pointer is: compare with the real one
+    DrawLine((int)m.x - 12, (int)m.y, (int)m.x + 12, (int)m.y, C_ORANGE); DrawLine((int)m.x, (int)m.y - 12, (int)m.x, (int)m.y + 12, C_ORANGE);
     static char rep[8192];
     int o = 0;
     cJSON *h = ipc_hello(), *st = A.status, *env = A.env, *conv = cJSON_GetObjectItem(A.deps, "converter"), *vgm = cJSON_GetObjectItem(A.deps, "vgmstream");
@@ -12,7 +14,10 @@ void overlay_diag(void) {
     o += snprintf(rep + o, sizeof rep - o, "limbex engine %s · protocol %d · backend pid %d · %s · restarts %d\n", jstr(h, "engine"), (int)jnum(h, "protocol", 0),
                   (int)jnum(h, "pid", 0), states[ipc_state()], ipc_restarts());
     o += snprintf(rep + o, sizeof rep - o, "backend  %s\n", ipc_command());
-    o += snprintf(rep + o, sizeof rep - o, "platform %s · window %dx%d · dpi %.2f · %d fps\n", jstr(env, "platform"), GetScreenWidth(), GetScreenHeight(), GetWindowScaleDPI().x, GetFPS());
+    o += snprintf(rep + o, sizeof rep - o, "platform %s · window %dx%d · render %dx%d · dpi %.2f · %d fps\n", jstr(env, "platform"), GetScreenWidth(), GetScreenHeight(),
+                  GetRenderWidth(), GetRenderHeight(), GetWindowScaleDPI().x, GetFPS());
+    Vector2 mp = GetMousePosition();
+    o += snprintf(rep + o, sizeof rep - o, "mouse    %.0f,%.0f · monitor %d %dx%d\n", mp.x, mp.y, GetCurrentMonitor(), GetMonitorWidth(GetCurrentMonitor()), GetMonitorHeight(GetCurrentMonitor()));
     o += snprintf(rep + o, sizeof rep - o, "game     %s\ndata     %s\nsteam    %s\n", jstr(env, "game"), jstr(env, "cache"), cJSON_IsString(cJSON_GetObjectItem(env, "steam")) ? jstr(env, "steam") : "-");
     o += snprintf(rep + o, sizeof rep - o, "app dir  %s\n", jstr(A.cache, "dir"));
     o += snprintf(rep + o, sizeof rep - o, "catalog  %.0f bundles · %.0f assets · %s · skin %s\n", jnum(st, "bundles", 0), jnum(st, "assets", 0),
