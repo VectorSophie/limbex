@@ -322,7 +322,7 @@ The full reference, including every setting, default, size and invalidation rule
 
 ```sh
 git clone --recursive https://github.com/VectorSophie/limbex && cd limbex
-python -m venv .venv && .venv/bin/pip install -e . pytest
+python -m venv .venv && .venv/bin/pip install -e . pytest setuptools
 .venv/bin/python -m pytest tests                       # unit tests, no game needed
 cmake -S app -B build/app && cmake --build build/app   # the window
 python tools/demo_data.py demo && LIMBEX_APPDIR=demo LIMBEX_PYTHON=.venv/bin/python build/app/limbex   # try it without the game

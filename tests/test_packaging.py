@@ -190,6 +190,7 @@ def test_unreadable_banks_are_reported_and_not_cached(tmp_path, monkeypatch):
 
 def test_the_wheel_carries_every_engine_module(tmp_path):
     """A normal (non-editable) install must have every subpackage: packages=["limbex"] once dropped backend/ and kinds/."""
+    pytest.importorskip("setuptools", reason="building the wheel needs setuptools (pip install setuptools)")
     import subprocess, sys, zipfile
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent

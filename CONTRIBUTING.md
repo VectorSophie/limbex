@@ -12,15 +12,21 @@ install at run time. `.gitignore` blocks the common file types as a safety net; 
 ```sh
 git clone --recursive https://github.com/VectorSophie/limbex && cd limbex
 python -m venv .venv
-.venv/bin/pip install -e . pytest          # Windows: .venv\Scripts\pip
+.venv/bin/pip install -e . pytest setuptools    # Windows: .venv\Scripts\pip
 cmake -S app -B build/app && cmake --build build/app
 ```
 
 Run the window against your checkout: `LIMBEX_PYTHON=.venv/bin/python build/app/limbex`. Without
 `LIMBEX_PYTHON` the window looks for the bundled runtime of a portable package.
 
-Requirements: Python 3.9+, CMake 3.20+, a C11 compiler (MSVC 2022 on Windows), and on Linux the X11/OpenGL
-development headers raylib needs. raylib and cJSON are fetched and pinned by CMake.
+Requirements: Python 3.9+, CMake 3.20+, a C11 compiler (MSVC 2022 with the C++ workload on Windows), git. On Linux,
+raylib needs the X11 and OpenGL development packages; on Debian/Ubuntu:
+
+```sh
+sudo apt install build-essential cmake libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev
+```
+
+raylib 5.5 and cJSON 1.7.18 are fetched by CMake at configure time (network needed once).
 
 ## Tests
 
