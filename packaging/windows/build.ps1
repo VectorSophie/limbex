@@ -89,11 +89,12 @@ foreach ($dir in $names) {
   Push-Location $tmp
   try {
     # GUI-subsystem exe: redirect to read its output; not -Wait (that waits on the whole tree, a leaked backend would hang)
-    $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -PassThru -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
-    $null = $p.Handle  # without touching the handle before exit, ExitCode reads back empty
-    if (-not $p.WaitForExit(120000)) { $p.Kill($true); Get-Content selftest.out, selftest.err; throw "selftest hung ($dir)" }
+    # $proc, not $p: PowerShell names are case-insensitive and $P is the package folder
+    $proc = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -PassThru -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
+    $null = $proc.Handle  # without touching the handle before exit, ExitCode reads back empty
+    if (-not $proc.WaitForExit(120000)) { taskkill /PID $proc.Id /T /F | Out-Null; Get-Content selftest.out, selftest.err; throw "selftest hung ($dir)" }
     Get-Content selftest.out, selftest.err
-    if ($p.ExitCode -ne 0) { throw "selftest failed in $dir ($($p.ExitCode))" }
+    if ($proc.ExitCode -ne 0) { throw "selftest failed in $dir ($($proc.ExitCode))" }
     & (Join-Path $P "runtime\python.exe") -I (Join-Path $Root "packaging\smoke.py") (Join-Path $P "runtime\python.exe")
     if ($LASTEXITCODE) { throw "smoke failed in $dir" }
   } finally { Pop-Location; $env:PATH = $oldPath }
