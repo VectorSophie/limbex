@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 8  # bump when preview output changes: old cached previews are then ignored
+VERSION = 10  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -199,7 +199,9 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
                 pass
 
     def sprite_png(o, p):
-        s = identities._target(o, p["m_FileID"], p["m_PathID"])
+        return sprite_file(identities._target(o, p["m_FileID"], p["m_PathID"]))
+
+    def sprite_file(s):
         if s is None:
             return None
         bundles.add(unity.CAB_MAP.get(s.assets_file.name.lower(), bundle))
@@ -250,16 +252,22 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
                 chain, sr, i = tree[path]
                 keys = sorted(keys, key=lambda x: x[0])
                 ims = [sprite_png(o, p) for _, p in keys]
+                # before its first swap a renderer shows its own sprite (often none: the layer is hidden until then)
+                try:
+                    dflt = sprite_file(sr.m_Sprite.deref()) if sr is not None and sr.m_Sprite.m_PathID else None
+                except Exception:  # its sprite lives in a bundle the user doesn't have
+                    dflt = None
                 lf = []
                 for step in range(int(end * 30) + 1):  # 30 fps: positions move between sprite swaps
                     t = step / 30
-                    k = max((j for j, (kt, _) in enumerate(keys) if kt <= t), default=0)
+                    k = max((j for j, (kt, _) in enumerate(keys) if kt <= t), default=None)
                     (lx, ly), (lsx, lsy), on = place(chain, t, floats)
                     (bx, by), (bsx, bsy), _ = place(body_chain, t, floats)
                     en = floats.get((path, 212, ENABLED))
                     on = on and (en[0](t) > 0.5 if en and en[0] else bool(sr is None or sr.m_Enabled))
-                    im = dict(ims[k] or blank); im.pop("ppu", None)
-                    lf.append(dict(im, t=round(t, 4), on=on, dx=round((lx - bx) * ppu, 1), dy=round((ly - by) * ppu, 1),
+                    im = dict((ims[k] if k is not None else dflt) or blank); im.pop("ppu", None)
+                    # in the body sprite's pixels: the body's own parents scale it and its siblings alike
+                    lf.append(dict(im, t=round(t, 4), on=on, dx=round((lx - bx) / (bsx or 1) * ppu, 1), dy=round((ly - by) / (bsy or 1) * ppu, 1),
                                    sx=round(lsx / (bsx or 1), 3), sy=round(lsy / (bsy or 1), 3)))
                 order = (sr.m_SortingOrder if sr else 0, i)
                 extra.append((order, lf))

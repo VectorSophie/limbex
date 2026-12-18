@@ -396,3 +396,23 @@ def test_ego_kind_exports_awakening_and_corrosion_art(game_catalog, tmp_path):
     assert any("/art/awaken/20103_cg" in p for p in paths) and any("/art/corrosion/20103_e_cg" in p for p in paths), paths
     a, b = (preview.thumb(game_catalog, "ego", "20103", tmp_path, variant=v) for v in ("ut1", "ut3"))
     assert a and b and open(a, "rb").read() != open(b, "rb").read()
+
+
+def test_layers_show_nothing_before_their_first_sprite(game_catalog, tmp_path):
+    """Ring Pointillist Yi Sang S3: Effect_1 (the brush head) and Blood get their first sprite at 1.967 s and have no
+    default sprite; the preview used to show them from 0 s (a second brush lying at her feet)."""
+    from limbex import preview
+    r = preview.anim(game_catalog, "identity", "10109", tmp_path)
+    clip = next(c for c in r["clips"] if c["name"] == "Yisang_RingFinger_S3")
+    shown = [f["t"] for ly in clip["layers"] for f in ly["frames"] if f.get("on") and f.get("file")]
+    assert shown and min(shown) >= 1.95, min(shown)
+
+
+def test_layer_offsets_are_in_the_body_sprites_pixels(game_catalog, tmp_path):
+    """Ring Pointillist Yi Sang S3 from 1.97 s: the brush head (Effect_1) sits at (4.96, 2.18) units from the body; the
+    body's parents scale both by 0.5, so in the body sprite's pixels that is (496, 218). Halving it detached the head."""
+    from limbex import preview
+    r = preview.anim(game_catalog, "identity", "10109", tmp_path)
+    clip = next(c for c in r["clips"] if c["name"] == "Yisang_RingFinger_S3")
+    f = next(f for ly in clip["layers"] for f in ly["frames"] if abs(f["t"] - 2.0) < 0.02 and f.get("file") and f["dx"] > 200)
+    assert abs(f["dx"] - 496) < 3 and abs(f["dy"] - 218) < 3, (f["dx"], f["dy"])

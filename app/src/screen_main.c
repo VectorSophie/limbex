@@ -59,7 +59,9 @@ static void draw_sprite(cJSON *f, float mid, float base, float sc, float dx, flo
     if (!t) return;
     float w = jnum(f, "w", 0) * sc * fabsf(sx), h = jnum(f, "h", 0) * sc * fabsf(sy);
     DrawTexturePro(*t, (Rectangle){0, 0, sx < 0 ? -t->width : t->width, sy < 0 ? -t->height : t->height},
-                   (Rectangle){mid + dx * sc - jnum(f, "px", 0) * sc * fabsf(sx), base - dy * sc - jnum(f, "py", 0) * sc * fabsf(sy), w, h},
+                   // a mirrored sprite mirrors its pivot too (as limbex.render does for exported frames)
+                   (Rectangle){mid + dx * sc - (sx < 0 ? w - jnum(f, "px", 0) * sc * fabsf(sx) : jnum(f, "px", 0) * sc * fabsf(sx)),
+                               base - dy * sc - (sy < 0 ? h - jnum(f, "py", 0) * sc * fabsf(sy) : jnum(f, "py", 0) * sc * fabsf(sy)), w, h},
                    (Vector2){0}, 0, WHITE);
 }
 
