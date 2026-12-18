@@ -593,3 +593,16 @@ def test_enemy_export_writes_sprites_and_animations(game_catalog, tmp_path):
     paths = {f["path"] for it in man["items"] for f in it["files"]}
     assert any("/sprites/" in p and p.endswith(".png") for p in paths)
     assert any("/animations/" in p and p.endswith("animation.json") for p in paths)
+
+
+def test_audio_banks_are_browsable_by_category_and_export_as_wav(game_catalog, tmp_path):
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    au = {e["key"]: e for e in game_catalog.query("audio", {})}
+    assert len(au) > 900  # X.bank + X.assets.bank count once
+    cats = {f["value"] for f in game_catalog.facets("audio") if f["facet"] == "category"}
+    assert {"BGM", "Voice", "SFX", "Story"} <= cats
+    bgm = sorted(k for k in au if k.startswith("BGM_Title"))[0]
+    _, man = _export(game_catalog, [bgm], tmp_path, kind="audio")
+    wavs = [f["path"] for it in man["items"] for f in it["files"] if f["path"].endswith(".wav")]
+    assert wavs and all(w.startswith("Audio/BGM/") for w in wavs)

@@ -112,7 +112,8 @@ def _stale(cat, bundle):
         st = os.stat(bundle)
     except OSError:
         return True
-    return cat.bundle_sig(bundle) != f"{st.st_size}:{st.st_mtime_ns}"
+    sig = cat.bundle_sig(bundle)
+    return sig is not None and sig != f"{st.st_size}:{st.st_mtime_ns}"  # files outside the index (sound banks) aren't bundles
 
 
 def _rel(rec, staging):

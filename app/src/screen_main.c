@@ -353,6 +353,12 @@ static void inspector(Rectangle R) {
         y = cy + 28;
     } else y += 98;
 
+    if (cJSON_IsFalse(cJSON_GetObjectItem(kind_obj(), "previews"))) {  // sound banks: nothing to look at
+        const char *nt = T("Export decodes every clip in this bank to WAV.", "내보내면 이 뱅크의 모든 클립을 WAV로 변환합니다.",
+                           "書き出すとこのバンクの全クリップを WAV に変換します。");
+        ui_need(nt); text(F_BODY, nt, x, y, 13, C_DIM);
+        return;
+    }
     // ART · SPRITES · ANIMATION
     const char *views[3] = {T("ART", "아트", "アート"), T("SPRITES", "스프라이트", "スプライト"), T("ANIMATION", "애니메이션", "アニメーション")};
     static bool demo_view;  // screenshots: LIMBEX_DEMO_VIEW=0|1|2
