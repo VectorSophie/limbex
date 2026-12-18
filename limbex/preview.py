@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 20  # bump when preview output changes: old cached previews are then ignored
+VERSION = 21  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -405,6 +405,15 @@ def anim(cat, kind, key, app_dir, run=_direct):
     e = kinds.load(cat, kind, key)
     lab = curated.annotate(raw.get("clips", []), curated.load(kind, key), (e.data.get("motions") if e else None))
     return dict(raw, clips=lab["clips"], params=lab["params"], stale=lab["stale"])
+
+
+def cached_anim(cat, kind, key):
+    """The preview clips if already built (no work), else None."""
+    hit = cat.preview_get(kind, key, f"anim@{VERSION}")
+    try:
+        return json.loads(Path(hit).read_text(encoding="utf-8"))["clips"] if hit else None
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _anim(cat, kind, key, app_dir, run=_direct):

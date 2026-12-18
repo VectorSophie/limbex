@@ -119,7 +119,7 @@ def write(reached, out_dir, timing=()):
     return files
 
 
-def export_entity(sources, folder, out, want=None, png="fast", labels=None):
+def export_entity(sources, folder, out, want=None, png="fast", labels=None, anim=None):
     """Worker: the particle data of every source prefab under out/folder/particles[/<form>]/."""
     import tempfile
     from . import preview, unity

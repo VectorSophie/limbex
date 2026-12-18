@@ -282,6 +282,12 @@ static void sel_set(const char *name, const char *v) {
     if (i == npsel) npsel++;
     snprintf(psel[i][0], 64, "%s", name); snprintf(psel[i][1], 64, "%s", v);
 }
+static int clip_nframes(cJSON *c, int fps) {  // what an export writes: one frame per 1/fps over the clip (render.times)
+    double end = 0; cJSON *f, *ly;
+    cJSON_ArrayForEach(f, cJSON_GetObjectItem(c, "frames")) if (jnum(f, "t", 0) > end) end = jnum(f, "t", 0);
+    cJSON_ArrayForEach(ly, cJSON_GetObjectItem(c, "layers")) cJSON_ArrayForEach(f, cJSON_GetObjectItem(ly, "frames")) if (jnum(f, "t", 0) > end) end = jnum(f, "t", 0);
+    return (int)(end * fps) + 1;
+}
 static int pick_clip(cJSON *clips) {  // act_key's clip whose choice matches the most selected parameter values; -1 if absent
     int n = cJSON_GetArraySize(clips), best = -1, bs = -1;
     for (int i = 0; i < n; i++) {
@@ -428,6 +434,39 @@ static void inspector(Rectangle R) {
         y += 22;
     }
     if (pk) y += 2;
+    if (*jstr(cl, "action")) {  // export what's on screen, or every variant of this action; sizes said up front
+        int fps = (int)jnum(cJSON_GetObjectItem(A.opts, "animation"), "fps", 30), na = 0, fa = 0, f1 = clip_nframes(cl, fps);
+        for (int i = 0; i < nclips; i++) {
+            cJSON *c = cJSON_GetArrayItem(clips, i);
+            if (!strcmp(clip_key(c), act_key) && *jstr(c, "action")) { na++; fa += clip_nframes(c, fps); }
+        }
+        char b1[96], b2[96];
+        snprintf(b1, sizeof b1, T("EXPORT THIS · %d frames", "현재 설정 내보내기 · %d프레임", "これを書き出し · %dフレーム"), f1);
+        snprintf(b2, sizeof b2, T("EXPORT ACTION · %d animations · %d frames", "행동 전체 · %d개 · %d프레임", "行動すべて · %d件 · %dフレーム"), na, fa);
+        ui_need(b1); ui_need(b2);
+        float bx = x;
+        if (toggle_text(F_BODY, b1, bx, y, 12, false) && !*A.job) {
+            cJSON *an = cJSON_CreateObject(), *acts = cJSON_AddArrayToObject(an, "actions"), *ch = cJSON_AddObjectToObject(an, "choice");
+            cJSON_AddItemToArray(acts, cJSON_CreateString(act_key));
+            cJSON *pp; int k = 0;
+            cJSON_ArrayForEach(pp, ps) {
+                cJSON *cv = cJSON_GetArrayItem(cJSON_GetObjectItem(cl, "choice"), k++);
+                if (cJSON_IsString(cv)) cJSON_AddStringToObject(ch, jstr(pp, "name"), cv->valuestring);
+            }
+            start_anim_export(jstr(kind_obj(), "kind"), A.inspect, an);
+        }
+        bx += twidth(F_BODY, b1, 12) + 22;
+        if (na > 1) {
+            Color warn = fa > 3000 ? C_ORANGE : C_DIM;  // thousands of frames: said before anything is written
+            if (toggle_text(F_BODY, b2, bx, y, 12, false) && !*A.job) {
+                cJSON *an = cJSON_CreateObject(), *acts = cJSON_AddArrayToObject(an, "actions");
+                cJSON_AddItemToArray(acts, cJSON_CreateString(act_key));
+                start_anim_export(jstr(kind_obj(), "kind"), A.inspect, an);
+            }
+            if (fa > 3000) DrawRectangle(bx, y + 16, twidth(F_BODY, b2, 12), 1, warn);
+        }
+        y += 22;
+    }
     Rectangle stg = {x - 6, y, w + 12, R.y + R.height - y - 18};
     nine(UI_INSET, stg, 1, WHITE);
     cJSON *fr = cJSON_GetObjectItem(cl, "frames");

@@ -149,7 +149,7 @@ def plan(db, e, options):
         for what, fn in (("animations", "limbex.render:export_entity"), ("particles", "limbex.particles:export_entity")):
             out.append(Job(f"{b0}#{what}", b0, os.path.getsize(b0) if os.path.exists(b0) else 0, fn,
                            {"sources": [[b, pid, None, ctx, form] for b, pid, _, form in srcs], "folder": jobs[0]["folder"], "out": None, "want": None,
-                            "png": "fast", "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(b0)))
+                            "png": "fast", "anim": None, "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(b0)))
     return out
 
 

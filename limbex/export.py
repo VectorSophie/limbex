@@ -40,6 +40,7 @@ class Options:
     collisions: str = "rename"       # rename | overwrite | skip
     manifest: bool = True
     contents: dict = field(default_factory=dict)  # {kind: [content group names]}; missing = the kind's defaults
+    animation: dict = field(default_factory=dict)  # {"fps": 30, "scale": 1.0}; per item, selection "anim" picks what
 
     @classmethod
     def from_dict(cls, d):
@@ -135,7 +136,26 @@ def plan(cat, selection, options):
         units += len(jobs)
         bundles.update({j.bundle: j.bundle_bytes for j in jobs})
     return {"items": len(selection), "units": units, "bundles": len(bundles), "bundle_bytes": sum(bundles.values()),
-            "needs_converter": o.formats != "original", "missing": missing}
+            "needs_converter": o.formats != "original", "missing": missing, "animations": _anim_summary(cat, selection, o)}
+
+
+def _anim_summary(cat, selection, o):
+    """Animations and frames an export will write, from previews already built (others counted as unmeasured)."""
+    from . import preview, render
+    tot = {"animations": 0, "frames": 0, "seconds": 0.0, "unmeasured": 0}
+    fps = int((o.animation or {}).get("fps", 30))
+    for it in selection:
+        mod = kinds.get(it["kind"])
+        if "animations" not in o.contents.get(it["kind"], [c[0] for c in getattr(mod, "CONTENTS", ()) if c[2]]):
+            continue
+        clips = preview.cached_anim(cat, it["kind"], it["key"])
+        if clips is None:
+            tot["unmeasured"] += 1
+            continue
+        for k, v in render.summary(clips, it.get("anim"), fps).items():
+            tot[k] += v
+    tot["seconds"] = round(tot["seconds"], 2)
+    return tot
 
 
 def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, converter=None):
@@ -162,7 +182,8 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
                     failed.append(dict(it, code="stale_bundle", message="The game updated since the last scan; rescan and try again."))
                     continue
                 j.args.update(out=str(base), **({"want": o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])} if "want" in j.args else {}),
-                              **({"png": o.png} if "png" in j.args else {}))
+                              **({"png": o.png} if "png" in j.args else {}),
+                              **({"anim": dict(o.animation or {}, **(it.get("anim") or {}))} if "anim" in j.args else {}))
                 jobs.append(j); owner[id(j)] = it
         progress and progress("export", 0, len(jobs))
         res = sched.run(jobs, progress and (lambda d, t: progress("export", d, t)), cancelled)

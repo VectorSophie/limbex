@@ -26,7 +26,7 @@ static void on_saved(cJSON *res, cJSON *err, void *ud) { (void)res; (void)ud; if
 void popup_export(void) {
     int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
-    Rectangle P = {W / 2.f - 390, H / 2.f - 300, 780, 600};
+    Rectangle P = {W / 2.f - 390, H / 2.f - 330, 780, 660};
     DrawRectangleRec(P, C_INK);  // the game's panel sprite is partly transparent
     nine(UI_PANEL, P, .6f, WHITE);
     static bool asked; if (!asked) { asked = true; call("preset.list", NULL, on_presets, NULL); }
@@ -64,6 +64,21 @@ void popup_export(void) {
     row_choice(x, &y, T("Folders", "폴더 구성", "フォルダ構成"), "layout", lv, ll, 3, "sinner");
     const char *gv[] = {"fast", "balanced", "small"}, *gl[] = {T("Fast", "빠르게", "高速"), T("Balanced", "균형", "標準"), T("Smallest", "작게", "最小")};
     row_choice(x, &y, T("PNG (lossless)", "PNG (무손실)", "PNG (可逆)"), "png", gv, gl, 3, "fast");
+    {  // assembled animation frames: frame rate and scale (stored as options.animation {fps, scale})
+        cJSON *an = cJSON_GetObjectItem(A.opts, "animation");
+        if (!cJSON_IsObject(an)) { cJSON_DeleteItemFromObject(A.opts, "animation"); an = cJSON_AddObjectToObject(A.opts, "animation"); }
+        static const int fpsv[] = {12, 24, 30, 60}; static const float scv[] = {.5f, 1, 2};
+        const char *fpl[] = {"12 fps", "24 fps", "30 fps", "60 fps"}, *scl[] = {"50%", "100%", "200%"};
+        int fc = 2, sc = 1;
+        for (int i = 0; i < 4; i++) if ((int)jnum(an, "fps", 30) == fpsv[i]) fc = i;
+        for (int i = 0; i < 3; i++) if (jnum(an, "scale", 1) == scv[i]) sc = i;
+        text(F_BODY, T("Animations", "애니메이션", "アニメーション"), x, y, 14, C_DIM);
+        int nf = choice(x + 170, y, fpl, 4, fc);
+        int ns = choice(x + 470, y, scl, 3, sc);
+        if (nf != fc) { cJSON_DeleteItemFromObject(an, "fps"); cJSON_AddNumberToObject(an, "fps", fpsv[nf]); }
+        if (ns != sc) { cJSON_DeleteItemFromObject(an, "scale"); cJSON_AddNumberToObject(an, "scale", scv[ns]); }
+        y += 32;
+    }
     const char *fv[] = {"original", "converted", "both"}, *fl[] = {T("Original .json", "원본 .json", "元の .json"), T("Converted .skel", "변환 .skel", "変換 .skel"), T("Both", "둘 다", "両方")};
     row_choice(x, &y, T("Spine", "스파인", "Spine"), "formats", fv, fl, 3, "original");
     if (strcmp(opt_s("formats", "original"), "original")) {

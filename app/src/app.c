@@ -237,6 +237,21 @@ void start_export(void) {
     call("export.start", p, on_job_started, "export");
 }
 
+void start_anim_export(const char *kind, const char *key, cJSON *anim) {  // one entity, animations only, filtered
+    if (*A.job) { cJSON_Delete(anim); return; }
+    cJSON *p = cJSON_CreateObject(), *s = cJSON_AddArrayToObject(p, "selection"), *it = cJSON_CreateObject();
+    cJSON_AddStringToObject(it, "kind", kind); cJSON_AddStringToObject(it, "key", key);
+    cJSON_AddItemToObject(it, "anim", anim); cJSON_AddItemToArray(s, it);
+    cJSON *o = cJSON_Duplicate(A.opts, 1);
+    cJSON_DeleteItemFromObject(o, "contents");
+    cJSON *cs = cJSON_AddObjectToObject(o, "contents"), *l = cJSON_AddArrayToObject(cs, kind);
+    cJSON_AddItemToArray(l, cJSON_CreateString("animations"));
+    cJSON_AddItemToObject(p, "options", o);
+    const char *out = jstr(A.config, "output_dir");
+    if (*out) cJSON_AddStringToObject(p, "out_dir", out);
+    call("export.start", p, on_job_started, "export");
+}
+
 static void on_progress(cJSON *ev, void *ud) {
     (void)ud;
     if (strcmp(jstr(ev, "job"), A.job)) return;

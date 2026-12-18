@@ -182,7 +182,7 @@ def sequences(reached, clips):
         variants = [b["variant"] for b in brs if b["variant"]]
         for br in brs:
             v = br["variant"]
-            segs, effects, at = [], [], 0.0
+            segs, effects, audio, at = [], [], [], 0.0
             for t in reads:
                 for tr in t["tracks"]:
                     if not _plays(tr, br["groups"]):
@@ -195,6 +195,8 @@ def sequences(reached, clips):
                                  for c in tr["clips"] if (x := _lookup(body, c.get("clip"), c.get("clip_id")))]
                     effects += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "target": c["target"]}
                                 for c in tr["clips"] if c.get("target")]
+                    audio += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "event": c["event"]}
+                              for c in tr["clips"] if c.get("event")]
                 at += t["duration"]
             if not segs:
                 continue
@@ -202,7 +204,8 @@ def sequences(reached, clips):
             out.append({"name": name if v is None else f"{name} · {v}", "action": name, "slot": detail, "group": slot_group(name),
                         "variant": v, "variants": variants, "choice": br["choice"], "params": br["params"],
                         "timelines": [t["name"] for t in reads], "timeline": True,
-                        "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"])})
+                        "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"]),
+                        "audio": sorted(audio, key=lambda e: e["t"])})
     return out
 
 
@@ -268,7 +271,7 @@ def view_sequences(reached, clips, action, placer=None):
         built += [(key, tls, reads, br) for br in branches(reads)]
     allv = [" · ".join(x for x in (k, br["variant"]) if x) for k, _, _, br in built]
     for key, tls, reads, br in built:
-        tracks, effects, at = {}, [], 0.0
+        tracks, effects, audio, at = {}, [], [], 0.0
         for t in reads:
             for i, tr in enumerate(t["tracks"]):
                 if not _plays(tr, br["groups"]):
@@ -282,6 +285,8 @@ def view_sequences(reached, clips, action, placer=None):
                         tracks.setdefault(tr["bound"] or tr["name"], {"segs": [], "bid": tr.get("bound_id"), "path": tr["bound"] or tr["name"]})["segs"].extend(segs)
                 effects += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "target": c["target"]}
                             for c in tr["clips"] if c.get("target")]
+                audio += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "event": c["event"]}
+                          for c in tr["clips"] if c.get("event")]
             at += t["duration"]
         if not tracks:
             continue
@@ -316,5 +321,6 @@ def view_sequences(reached, clips, action, placer=None):
         out.append({"name": f"{action} · {v}" if v else action, "action": action, "group": "skills", "variant": v,
                     "variants": [x for x in allv if x], "choice": ([key] if key else []) + br["choice"], "params": sp + br["params"],
                     "timelines": [o.peek_name() for o in tls], "timeline": True,
-                    "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"])})
+                    "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"]),
+                        "audio": sorted(audio, key=lambda e: e["t"])})
     return out

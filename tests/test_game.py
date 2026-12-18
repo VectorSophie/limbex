@@ -545,3 +545,27 @@ def test_particle_data_is_exported_raw_with_textures_and_timing(game_catalog, tm
     tm = js.loads((tmp_path / sysf.replace("systems.json", "timing.json")).read_text(encoding="utf-8"))
     mb = [a for a in tm if a["action"] in ("Awakening", "Corrosion")]
     assert len(mb) == 28 and all(a["effects"] for a in mb)  # 7 bullets x promotion before/after x 2 skills
+
+
+def test_one_magic_bullet_animation_exports_alone_with_a_summary_first(game_catalog, tmp_path):
+    """Current configuration: one action, one bullet, one promotion state -> one animation, not all 28; the plan says
+    how many animations and frames before anything is written; fps and scale apply."""
+    import json as js
+    from limbex import catalog, export, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    preview.anim(game_catalog, "ego", "21108", tmp_path)  # what the inspector already built
+    sel = [{"kind": "ego", "key": "21108", "anim": {"actions": ["Corrosion"], "choice": {"set": "_bulletTimelineInfos[2]", "promotion": "promotion_After"}}}]
+    opts = {"contents": {"ego": ["animations"]}, "animation": {"fps": 12, "scale": 0.5}}
+    p = export.plan(game_catalog, sel, opts)
+    assert p["animations"]["animations"] == 1 and p["animations"]["frames"] > 12 and p["animations"]["unmeasured"] == 0
+    from limbex import unity
+    from limbex.backend import scheduler
+    from limbex.backend.lifetime import worker_init
+    s = scheduler.Scheduler(4, scheduler.default_budget(), {}, initializer=worker_init,
+                            initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    out = tmp_path / "o"
+    export.run(game_catalog, sel, export.Options(**opts), out, s, None, lambda: False, "t")
+    mans = sorted(out.rglob("animation.json"))
+    assert len(mans) == 1
+    m = js.loads(mans[0].read_text(encoding="utf-8"))
+    assert m["fps"] == 12 and m["frames"] == p["animations"]["frames"] and m["scale"] == 0.5 and "audio" in m

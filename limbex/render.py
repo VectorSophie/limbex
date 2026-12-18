@@ -72,7 +72,28 @@ def times(clip, fps=30):
     return [i / fps for i in range(int(end * fps) + 1)]
 
 
-def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False):
+def select(clips, anim=None):
+    """The animations an export asks for. anim: {"actions": [...], "choice": {param name: value}}; missing keys mean
+    all (every valid variant). Raw clips without an action aren't animations."""
+    anim = anim or {}
+    acts, want = anim.get("actions"), anim.get("choice") or {}
+    out = []
+    for c in clips:
+        if not c.get("action") or (acts and c["action"] not in acts):
+            continue
+        mine = {p["name"]: v for p, v in zip(c.get("params") or [], c.get("choice") or [])}
+        if all(mine.get(k, v) == v for k, v in want.items()):
+            out.append(c)
+    return out
+
+
+def summary(clips, anim=None, fps=30):
+    sel = select(clips, anim)
+    n = [len(times(c, fps)) for c in sel]
+    return {"animations": len(sel), "frames": sum(n), "seconds": round(sum(x - 1 for x in n) / fps, 2)}
+
+
+def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False, scale=1.0):
     """A clip as numbered PNGs with one framing for the whole clip, plus animation.json (timing, ids, labels, the
     pivot's position in the frame). -> (files, manifest)."""
     import json
@@ -84,18 +105,23 @@ def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False
     files = []
     for i, t in enumerate(ts):
         f = os.path.join(out_dir, f"frame_{i:04d}.png")
-        compose(clip, t, box, background, scenery).save(f, compress_level=4)
+        im = compose(clip, t, box, background, scenery)
+        if scale != 1:
+            from PIL import Image
+            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+        im.save(f, compress_level=4)
         files.append(f)
     m = {"name": clip.get("name"), "action": clip.get("action"), "variant": clip.get("variant"), "label": clip.get("label"),
          "variant_label": clip.get("variant_label"), "timelines": clip.get("timelines"), "fps": fps, "frames": len(files),
-         "duration": round(len(files) / fps, 4), "pivot": [round(-box[0], 1), round(-box[1], 1)],
-         "effects": clip.get("effects", []), "note": "particle effects are listed, not drawn"}
+         "duration": round(len(files) / fps, 4), "scale": scale, "pivot": [round(-box[0] * scale, 1), round(-box[1] * scale, 1)],
+         "choice": dict(zip([p["name"] for p in clip.get("params") or []], clip.get("choice") or [])),
+         "effects": clip.get("effects", []), "audio": clip.get("audio", []), "note": "particle effects are listed, not drawn"}
     with open(os.path.join(out_dir, "animation.json"), "w", encoding="utf-8") as fh:
         json.dump(m, fh, ensure_ascii=False, indent=1)
     return files, m
 
 
-def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=None):
+def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=None, anim=None):
     """Worker: every action x valid variant of an entity as assembled-frame PNG sequences under
     out/folder/animations/<action>[/<variant>]/. sources: [(bundle, path_id, view action or None, ctx)]."""
     import os
@@ -110,12 +136,11 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
             form = form[0] if form else None
             r = preview.make_anim(b, pid, tmp, *(ctx or (None, (), None, None)), action)
             lab = curated.annotate(r["clips"], (labels or {}).get("entry") or {}, (labels or {}).get("game"))
-            for c in lab["clips"]:
-                if not c.get("action"):
-                    continue
+            fps = int((anim or {}).get("fps", fps))
+            for c in select(lab["clips"], anim):
                 safe = lambda s: re.sub(r'[\\/:*?"<>|\s]+', "_", str(s)).strip("_") or "_"  # noqa: E731
                 sub = os.path.join(out, folder, "animations", *([safe(form)] if form else []), safe(c["action"]),
                                    *([safe(c["variant"])] if c.get("variant") else []))
-                fs, _ = write_sequence(c, sub, fps)
+                fs, _ = write_sequence(c, sub, fps, scale=float((anim or {}).get("scale", 1.0)))
                 files += [{"path": f, "bundle": b, "path_id": pid, "role": "derived"} for f in fs + [os.path.join(sub, "animation.json")]]
     return {"files": files, "counts": {"animations": len(files)}}

@@ -55,6 +55,7 @@ bool is_selected(const char *key);
 void set_selected(Card *c, bool on);
 void config_set(const char *k, cJSON *v);
 void start_export(void);
+void start_anim_export(const char *kind, const char *key, cJSON *anim);
 void want_thumb(Card *c);
 int card_art(const char *key);          // 0 UT1 / 1 UT3 for this identity
 void set_card_art(const char *key, int v);  // key NULL: everyone (clears overrides)

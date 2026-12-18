@@ -33,3 +33,20 @@ def test_write_sequence_exports_fixed_framing_frames_and_a_manifest(tmp_path):
     assert len(files) == 2 and all(Image.open(f).size == Image.open(files[0]).size for f in files)  # one framing for the clip
     m = json.loads((tmp_path / "out" / "animation.json").read_text(encoding="utf-8"))
     assert m["fps"] == 10 and m["frames"] == 2 and m["action"] == "S1" and m["label"] == {"en": "Deflect"} and "pivot" in m
+
+
+def _c(action, choice, end=1.0):
+    return {"action": action, "choice": choice, "params": [{"name": "form", "values": ["base", "Ride"]}, {"name": "promotion", "values": ["b", "a"]}][:len(choice)],
+            "frames": [{"t": 0, "file": None}, {"t": end, "file": None}]}
+
+
+def test_select_keeps_the_asked_actions_and_parameter_values_only():
+    clips = [_c("S1", ["base", "b"]), _c("S1", ["Ride", "b"]), _c("S1", ["Ride", "a"]), _c("S2", ["base", "b"]), {"name": "raw", "frames": []}]
+    assert render.select(clips, None) == clips[:4]  # every valid variant; raw clips aren't animations
+    assert render.select(clips, {"actions": ["S1"], "choice": {"form": "Ride"}}) == clips[1:3]
+    assert render.select(clips, {"actions": ["S1"], "choice": {"form": "Ride", "promotion": "a"}}) == [clips[2]]
+
+
+def test_summary_counts_animations_and_frames_at_the_frame_rate():
+    clips = [_c("S1", ["base", "b"], 1.0), _c("S2", ["base", "b"], 2.0)]
+    assert render.summary(clips, None, fps=10) == {"animations": 2, "frames": 11 + 21, "seconds": 3.0}
