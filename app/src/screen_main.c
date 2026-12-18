@@ -236,6 +236,13 @@ static void inspector(Rectangle R) {
     float x = R.x + 22, y = R.y + 20, w = R.width - 44;
     if (strcmp(last_inspect, A.inspect)) { snprintf(last_inspect, sizeof last_inspect, "%s", A.inspect); clip_i = 0; anim_t = 0; ncorder = 0; }
     cJSON *d = A.detail;
+    if (!d) {  // details on their way: name the clicked identity at once, from its card
+        for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, A.inspect)) {
+            text_clip(F_BODY, jlabel(cJSON_GetObjectItem(A.cards[i].o, "names")), x, y + 20, 21, w, C_CREAM);
+            break;
+        }
+        text(F_BODY, A.inspect, x, y, 13, C_DIM);
+    }
     if (d) {
         cJSON *data = cJSON_GetObjectItem(d, "data");
         const char *who = "", *season = "";

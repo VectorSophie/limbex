@@ -45,6 +45,9 @@ class Server:
         self.app_dir.mkdir(parents=True, exist_ok=True)
         self.wlock = threading.Lock()
         self.pool = ThreadPoolExecutor(16, thread_name_prefix="req")  # previews wait on their pool
+        # grid thumbnails get their own lane, no wider than the preview pool: a cold grid can't hold every request
+        # thread (the clicked card's detail and animation waited behind cards already scrolled away)
+        self.thumbs = ThreadPoolExecutor(PREVIEW_WORKERS, thread_name_prefix="thumb")
         self.jobs = JobManager(self.emit)
         self.cfg_path = self.app_dir / "config.json"
         self.config = dict(DEFAULT_CONFIG)
@@ -151,7 +154,7 @@ class Server:
         fn = self.methods.get(req.get("method"))
         if not fn:
             return self.emit({"id": rid, "error": {"code": "unknown_method", "message": f"Unknown method {req.get('method')!r}."}})
-        self.pool.submit(self._call, rid, fn, req.get("params") or {})
+        (self.thumbs if req.get("method") == "preview.thumb" else self.pool).submit(self._call, rid, fn, req.get("params") or {})
 
     def _call(self, rid, fn, params):
         try:

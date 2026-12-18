@@ -238,3 +238,21 @@ def test_workers_start_while_the_backend_waits_for_requests():
     p = subprocess.run([sys.executable, "-c", code], stdin=subprocess.PIPE, capture_output=True, text=True, timeout=60,
                        cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     assert p.stdout.strip() == "7", p.stderr[-1500:]
+
+
+def test_a_flood_of_thumbnails_does_not_delay_other_requests(tmp_path):
+    """The grid asks a thumbnail per visible card; on a cold cache they used to fill every request thread, so the
+    inspector's detail/animation for the card the user clicked arrived after cards already searched away."""
+    import io, json, time
+    from limbex.backend import server
+    out = io.StringIO()
+    s = server.Server(out, tmp_path)
+    s.methods = dict(s.methods, **{"preview.thumb": lambda s, **kw: time.sleep(1.0) or {"file": None},
+                                   "entity.detail": lambda s, **kw: {"ok": True}})
+    for i in range(40):
+        s.handle(json.dumps({"v": 1, "id": i, "method": "preview.thumb", "params": {}}))
+    t = time.time()
+    s.handle(json.dumps({"v": 1, "id": 99, "method": "entity.detail", "params": {}}))
+    while '"id": 99' not in out.getvalue() and time.time() - t < 10:
+        time.sleep(0.01)
+    assert time.time() - t < 0.5, time.time() - t
