@@ -71,6 +71,11 @@ static int resolve(void) {
     // -I: no PYTHON* env, no user site, and no cwd on sys.path (a json.py where limbex was started would load)
     argv_[n++] = py; argv_[n++] = "-I"; argv_[n++] = "-m"; argv_[n++] = "limbex.backend";
     const char *ad = getenv("LIMBEX_APPDIR");
+    static char portable[1100];
+    if (!(ad && *ad)) {  // portable: an empty portable.txt beside the executable keeps everything in ./data
+        char marker[1100]; snprintf(marker, sizeof marker, "%sportable.txt", GetApplicationDirectory());
+        if (file_exists(marker)) { snprintf(portable, sizeof portable, "%sdata", GetApplicationDirectory()); ad = portable; }
+    }
     if (ad && *ad) { argv_[n++] = "--app-dir"; argv_[n++] = ad; }
     argv_[n] = NULL;
     cmdline[0] = 0;
