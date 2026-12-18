@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 7  # bump when preview output changes: old cached previews are then ignored
+VERSION = 8  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -267,7 +267,57 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             clip["layers"] = [{"front": order > body_order, "frames": lf} for order, lf in sorted(extra, key=lambda x: x[0])]
         clips.append(clip)
     clips.sort(key=lambda c: clip_rank(c["name"]))
+    clips += skill_timelines(reached, {c["name"]: c for c in clips})
     return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
+
+
+SKILL_FPS = 30
+
+
+def skill_timelines(reached, body):
+    """Her skills as the game plays them: TimelineAssets (one per coin: <skill>_Timeline_<n>, chained in order) ->
+    playable clips. The body comes from each animation-track segment of a body clip (clip-in + elapsed x time
+    scale); effects are the objects EffectActivate tracks switch on, with their windows. Particle systems (most
+    skill effects) aren't drawn yet: they are listed so the UI can show their timing."""
+    import re
+    from . import timeline
+    dirs = [o for o in reached.values() if o.type.name == "PlayableDirector"]
+    if not dirs or not body:
+        return []
+    groups = {}
+    for o in reached.values():
+        if o.type.name == "MonoBehaviour" and identities._cls(o) == "TimelineAsset":
+            name = o.peek_name() or ""
+            m = re.match(r"^(.*_Timeline)_(\d+)$", name)
+            groups.setdefault(m[1] if m else name, []).append((int(m[2]) if m else 0, o))
+    out = []
+    for name, tls in sorted(groups.items()):
+        segs, effects, at = [], [], 0.0
+        for _, o in sorted(tls, key=lambda x: x[0]):
+            try:
+                t = timeline.read(o, dirs[0], identities._target, identities._cls, identities._path)
+            except Exception:
+                continue
+            for tr in t["tracks"]:
+                for c in tr["clips"]:
+                    if tr["type"] == "AnimationTrack" and c.get("clip") in body:
+                        segs.append((at + c["start"], c["duration"], c["clip_in"], c["time_scale"] or 1, body[c["clip"]]["frames"]))
+                    elif c.get("target"):
+                        effects.append({"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "target": c["target"]})
+            at += t["duration"]
+        if not segs:
+            continue
+        frames, last = [], None
+        for step in range(int(at * SKILL_FPS) + 1):
+            T = step / SKILL_FPS
+            seg = max((sg for sg in segs if sg[0] <= T < sg[0] + sg[1]), key=lambda sg: sg[0], default=None)
+            if seg:
+                local = seg[2] + (T - seg[0]) * seg[3]
+                last = max((f for f in seg[4] if f["t"] <= local), key=lambda f: f["t"], default=seg[4][0] if seg[4] else last)
+            if last:  # between segments the body holds its last pose
+                frames.append(dict(last, t=round(T, 4)))
+        out.append({"name": name, "timeline": True, "frames": frames, "effects": sorted(effects, key=lambda e: e["t"])})
+    return out
 
 
 def _direct(fn, *a):

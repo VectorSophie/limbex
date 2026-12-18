@@ -373,3 +373,15 @@ def test_preview_frames_record_the_size_of_the_image_they_saved(game_catalog, tm
     r = preview.anim(game_catalog, "identity", "10802", tmp_path)
     frames = [f for c in r["clips"] for f in c["frames"] if f.get("file")]
     assert frames and all(Image.open(f["file"]).size == (f["w"], f["h"]) for f in frames)
+
+
+def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
+    """Ahab's S3 as the game sequences it: coin timelines 1-4 chained, the body clip placed by each timeline's
+    segments, and the effects it switches on with their windows (SKL3_1 at 0.883 s in coin 1)."""
+    from limbex import preview
+    r = preview.anim(game_catalog, "identity", "10808", tmp_path)
+    (tl,) = [c for c in r["clips"] if c["name"] == "Ishmael_Ahab_S3_Timeline"]
+    assert tl.get("timeline") and len(tl["frames"]) > 60 and any(f.get("file") for f in tl["frames"])
+    first = [e for e in tl["effects"] if e["target"].endswith("SKL3_1")]
+    assert first and abs(first[0]["t"] - 0.883) < 0.01 and first[0]["d"] > 0
+    assert max(e["t"] for e in tl["effects"]) > 1.5  # later coins follow the first

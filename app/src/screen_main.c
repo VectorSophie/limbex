@@ -299,7 +299,11 @@ static void inspector(Rectangle R) {
     if (A.anim && !ncorder) order_clips();
     if (!A.anim) { text(F_BODY, T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
     if (!ncorder) { text(F_BODY, T("no battle animation", "전투 애니메이션 없음", "戦闘アニメーションなし"), stg.x + 12, stg.y + 12, 13, C_DIM); return; }
-    if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !clip_i) clip_i = atoi(getenv("LIMBEX_DEMO_CLIP"));  // screenshots
+    if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !clip_i) {  // screenshots: a position, or a clip name
+        const char *dc = getenv("LIMBEX_DEMO_CLIP");
+        clip_i = atoi(dc);
+        for (int q = 0; q < ncorder; q++) if (!strcmp(jstr(cJSON_GetArrayItem(clips, corder[q]), "name"), dc)) clip_i = q;
+    }
     if (clip_i >= ncorder) clip_i = 0;
     cJSON *cl = cJSON_GetArrayItem(clips, corder[clip_i]), *fr = cJSON_GetObjectItem(cl, "frames");
     int nf = cJSON_GetArraySize(fr);
@@ -349,6 +353,14 @@ static void inspector(Rectangle R) {
     text(F_BODY, cn, mid - twidth(F_BODY, cn, 13) / 2, ny + 1, 13, partner ? C_DIM : C_TEXT);
     if (clicked((Rectangle){stg.x, stg.y, stg.width, stg.height - 36})) playing = !playing;
     if (!playing) text(F_BODY, T("paused", "일시정지", "一時停止"), stg.x + 12, stg.y + 10, 12, C_DIM);
+    float ey = stg.y + 28; cJSON *ef;  // skill timelines: the effects switched on right now (particles aren't drawn yet)
+    cJSON_ArrayForEach(ef, cJSON_GetObjectItem(cl, "effects")) {
+        float t0 = jnum(ef, "t", 0), d = jnum(ef, "d", 0);
+        if (anim_t < t0 || anim_t > t0 + d) continue;
+        const char *tg = jstr(ef, "target"), *slash = strrchr(tg, '/');
+        char lb[80]; snprintf(lb, sizeof lb, "+ %s", slash ? slash + 1 : tg); ui_need(lb);
+        text(F_BODY, lb, stg.x + 12, ey, 12, C_ORANGE); ey += 16;
+    }
 }
 
 static void export_bar(int W, int H, float PAD, float BOT) {
