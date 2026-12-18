@@ -90,6 +90,7 @@ foreach ($dir in $names) {
   try {
     # GUI-subsystem exe: redirect to read its output; not -Wait (that waits on the whole tree, a leaked backend would hang)
     $p = Start-Process (Join-Path $P "limbex.exe") -ArgumentList "--selftest" -PassThru -RedirectStandardOutput selftest.out -RedirectStandardError selftest.err
+    $null = $p.Handle  # without touching the handle before exit, ExitCode reads back empty
     if (-not $p.WaitForExit(120000)) { $p.Kill($true); Get-Content selftest.out, selftest.err; throw "selftest hung ($dir)" }
     Get-Content selftest.out, selftest.err
     if ($p.ExitCode -ne 0) { throw "selftest failed in $dir ($($p.ExitCode))" }
