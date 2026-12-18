@@ -390,7 +390,7 @@ def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
 def test_ego_kind_exports_awakening_and_corrosion_art(game_catalog, tmp_path):
     from limbex import catalog, kinds, preview
     catalog.rebuild_entities(game_catalog, GAME)
-    assert len(game_catalog.query("ego", {})) >= 120
+    assert len(game_catalog.query("ego", {})) >= 118  # 123 entries, 5 cinematic variants fold under their parent
     _, man = _export(game_catalog, ["20103"], tmp_path, kind="ego")
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any("/art/awaken/20103_cg" in p for p in paths) and any("/art/corrosion/20103_e_cg" in p for p in paths), paths
@@ -453,3 +453,25 @@ def test_actions_carry_curated_and_game_labels(game_catalog, tmp_path):
     plain = preview.anim(game_catalog, "identity", "10101", tmp_path)  # no curated file: the game's own skill names
     s1 = next(c for c in plain["clips"] if c.get("action") == "S1")
     assert s1["label"]["en"] == "Deflect" and s1["label_source"] == "game"
+
+
+def test_ego_skills_play_their_view_sequences(game_catalog, tmp_path):
+    """E.G.O skills are played by their own SkillViewEGO prefabs; variant sets are real (Magic Bullet's seven bullets,
+    Tears of the Tarnished Blood's Inception / The End)."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    wc = preview.anim(game_catalog, "ego", "20103", tmp_path)  # Wishing Cairn: one timeline per skill
+    acts = {c["action"] for c in wc["clips"] if c.get("timeline")}
+    assert {"Awakening", "Corrosion"} <= acts and all(c["frames"] for c in wc["clips"] if c.get("timeline"))
+    mb = preview.anim(game_catalog, "ego", "21108", tmp_path)
+    for a in ("Awakening", "Corrosion"):
+        assert len({c["variant"] for c in mb["clips"] if c.get("action") == a}) == 7, a
+    tt = preview.anim(game_catalog, "ego", "20608", tmp_path)
+    assert {c["variant"] for c in tt["clips"] if c.get("action") == "Awakening"} == {"yinglog_1", "yinglog_2"}
+
+
+def test_cinematic_ego_entries_fold_under_their_parent(game_catalog):
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    assert kinds.load(game_catalog, "ego", "201011") is None
+    assert [c["id"] for c in kinds.load(game_catalog, "ego", "20101").data["cinematic"]] == [201011]

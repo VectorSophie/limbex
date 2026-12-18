@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 11  # bump when preview output changes: old cached previews are then ignored
+VERSION = 13  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -177,7 +177,7 @@ def _nodes(animator):
     return dict(out)
 
 
-def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None):
+def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None, view_action=None):
     """Clips of the body renderer, plus the other characters drawn in them (partners: [{lang: name}])."""
     root = _obj(bundle, path_id)
     if root is None:
@@ -240,7 +240,7 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             if im:
                 ppu = im.pop("ppu")
             frames.append(dict(im or blank, t=round(t, 4)))
-        clip = {"name": o.peek_name(), "frames": frames}
+        clip = {"name": o.peek_name(), "id": o.path_id, "frames": frames}
         tree = max(trees, key=lambda tr: sum(k in tr for k in layers), default={})
         if main in tree and len(layers) > 1:  # every other renderer the clip drives, placed relative to the body
             end = max([x[0] for x in fr] + [0.0]) + 0.15
@@ -276,7 +276,11 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
         clips.append(clip)
     clips.sort(key=lambda c: clip_rank(c["name"]))
     from . import animset  # actions from the prefab's motion slots; the old name-based grouping where it has none
-    clips += animset.sequences(reached, {c["name"]: c for c in clips}) or skill_timelines(reached, {c["name"]: c for c in clips})
+    if view_action:  # an E.G.O view (sequences per timeline set) or its corroded unit (its own clips)
+        seq = animset.view_sequences(reached, clips, view_action) if view_action != "Corroded" else []
+        raw = [dict(c, name=f"{view_action}/{c['name']}", **({} if view_action == "Corroded" else {"group": "clips"})) for c in clips]
+        return {"clips": seq + raw, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": []}
+    clips += animset.sequences(reached, clips) or skill_timelines(reached, {c["name"]: c for c in clips})
     return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
 
 
@@ -366,12 +370,22 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     if hit:
         return json.loads(Path(hit).read_text(encoding="utf-8"))
     e = kinds.load(cat, kind, key)
-    src = e and kinds.get(kind).anim_source(cat, e)
-    if not src:
-        return {"clips": []}
+    mod = kinds.get(kind)
     d = Path(app_dir) / "previews" / kind / key / "anim"
-    ctx = kinds.get(kind).partners_context(cat, e) if hasattr(kinds.get(kind), "partners_context") else ()
-    r = run(make_anim, src[0], src[1], str(d), *ctx)
+    if e and hasattr(mod, "anim_sources"):  # several prefabs (E.G.O: one view per skill, the corroded unit)
+        clips, bundles = [], set()
+        for b, pid, action in mod.anim_sources(cat, e):
+            r = run(make_anim, b, pid, str(d), None, (), None, None, action)
+            clips += r["clips"]; bundles |= set(r["bundles"])
+        if not clips:
+            return {"clips": []}
+        r = {"clips": clips, "bundles": sorted(bundles)}
+    else:
+        src = e and mod.anim_source(cat, e)
+        if not src:
+            return {"clips": []}
+        ctx = mod.partners_context(cat, e) if hasattr(mod, "partners_context") else ()
+        r = run(make_anim, src[0], src[1], str(d), *ctx)
     out = {"clips": r["clips"], "partners": r.get("partners", [])}
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])

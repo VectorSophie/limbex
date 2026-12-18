@@ -1,0 +1,54 @@
+{
+ "entity": "Magic Bullet (Outis)",
+ "about": "BattleSkillViewEGO_2110811 / _2110821 hold _bulletTimelineInfos[0..6]: one intro + coin list per bullet (bullets 1-3 share intro _1, 4-5 intro _2, 6 its own, 7 intro _4). Which bullet plays is chosen at run time.",
+ "params": {
+  "variant": {
+   "label": {
+    "en": "Bullet",
+    "kr": "탄환",
+    "jp": "弾丸"
+   },
+   "scope": "action",
+   "source": "curated",
+   "confidence": "confirmed",
+   "evidence": "_bulletTimelineInfos index order; per-bullet SFX SFX_MatanOutis_Gak_<step>-<bullet>",
+   "values": {
+    "_bulletTimelineInfos[0]": {
+     "en": "Bullet 1",
+     "kr": "1번째 탄환",
+     "jp": "1発目"
+    },
+    "_bulletTimelineInfos[1]": {
+     "en": "Bullet 2",
+     "kr": "2번째 탄환",
+     "jp": "2発目"
+    },
+    "_bulletTimelineInfos[2]": {
+     "en": "Bullet 3",
+     "kr": "3번째 탄환",
+     "jp": "3発目"
+    },
+    "_bulletTimelineInfos[3]": {
+     "en": "Bullet 4",
+     "kr": "4번째 탄환",
+     "jp": "4発目"
+    },
+    "_bulletTimelineInfos[4]": {
+     "en": "Bullet 5",
+     "kr": "5번째 탄환",
+     "jp": "5発目"
+    },
+    "_bulletTimelineInfos[5]": {
+     "en": "Bullet 6",
+     "kr": "6번째 탄환",
+     "jp": "6発目"
+    },
+    "_bulletTimelineInfos[6]": {
+     "en": "Bullet 7",
+     "kr": "7번째 탄환",
+     "jp": "7発目"
+    }
+   }
+  }
+ }
+}

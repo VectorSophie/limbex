@@ -1,0 +1,29 @@
+{
+ "entity": "Tears of the Tarnished Blood (Hong Lu)",
+ "about": "View 2060811 holds yinglog_1 (Inception, skill 2060811) and yinglog_2 (The End, skill 2060812: intro + 4 coins). No asset references Lord of Hongyuan; whether the interaction changes visuals is not shown by the data, so no separate variant is exposed.",
+ "params": {
+  "variant": {
+   "label": {
+    "en": "Skill",
+    "kr": "스킬",
+    "jp": "スキル"
+   },
+   "scope": "action",
+   "source": "game",
+   "confidence": "confirmed",
+   "evidence": "class fields yinglog_1/yinglog_2; skill names from localization",
+   "values": {
+    "yinglog_1": {
+     "en": "Inception",
+     "kr": "시",
+     "jp": "始"
+    },
+    "yinglog_2": {
+     "en": "The End",
+     "kr": "종",
+     "jp": "終"
+    }
+   }
+  }
+ }
+}

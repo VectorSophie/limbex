@@ -48,6 +48,8 @@ def read(tl, director, target, cls, path):
             if "m_Clip" in at:
                 ac = target(a, *_pp(at["m_Clip"]))
                 r["clip"] = ac.read_typetree().get("m_Name") if ac is not None else None
+                if ac is not None:
+                    r["clip_id"] = ac.path_id  # names repeat ("Recorded" in every E.G.O view): the id identifies
             if isinstance(at.get("exposedReference"), dict):
                 r["target"] = exposed.get(int(at["exposedReference"].get("exposedName") or 0))
             if "eventName" in at:
@@ -67,7 +69,7 @@ def read(tl, director, target, cls, path):
         if _pp(t.get("m_InfiniteClip"))[1]:  # a recorded clip playing for the whole timeline (E.G.O bodies)
             ic = target(o, *_pp(t["m_InfiniteClip"]))
             if ic is not None:
-                tr["infinite"] = ic.read_typetree().get("m_Name")
+                tr["infinite"], tr["infinite_id"] = ic.read_typetree().get("m_Name"), ic.path_id
         tracks.append(tr)
 
     tt = tl.read_typetree()

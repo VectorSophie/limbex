@@ -49,7 +49,7 @@ def test_a_skill_timeline_reads_as_tracks_of_timed_clips_bound_to_her_objects():
     anim, fx, voice = t["tracks"]
     assert anim["type"] == "AnimationTrack" and anim["bound"] == "" and [c["start"] for c in anim["clips"]] == [0, 0.2]
     assert anim["clips"][1] == {"start": 0.2, "duration": 0.9, "clip_in": 0.1, "time_scale": 1.0, "type": "AnimationPlayableAsset",
-                                "name": "S3", "clip": "Ishmael_Ahab_S3"}
+                                "name": "S3", "clip": "Ishmael_Ahab_S3", "clip_id": 2}
     assert anim["markers"] == [{"time": 0.5, "type": "CharacterAppearanceMarker_CameraShaker", "strength": 2.0}]
     assert fx["group"] == "Group" and fx["clips"][0]["target"] == "Pivot/DefaultEffectPivot/SKL3_4"
     assert voice["muted"] and voice["clips"][0]["event"] == "event:/voice/battle_s3_10808_1_1-01"
@@ -67,7 +67,7 @@ def test_infinite_clips_and_the_timeline_marker_track_are_read():
     d = O(sf, 30, "PlayableDirector", {"m_SceneBindings": [], "m_ExposedReferences": {"m_References": []}})
     t = timeline.read(tl, d, lambda o, fid, pid: sf.objects.get(pid), lambda o: o.cls, lambda o: o.path)
     (body,) = [tr for tr in t["tracks"] if tr["type"] == "AnimationTrack"]
-    assert body["infinite"] == "Recorded"
+    assert body["infinite"] == "Recorded" and body["infinite_id"] == 2  # names repeat ("Recorded"): ids identify
     assert t["markers"] == [{"time": 1.25, "type": "SkillViewVoiceMarker", "_voiceIndex": 3}]
 
 

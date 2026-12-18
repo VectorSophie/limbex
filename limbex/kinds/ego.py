@@ -6,7 +6,7 @@ from .. import unity
 from ..sinners import SINNERS
 
 KIND = "ego"
-STATIC = ("ego", "season-info")
+STATIC = ("ego", "season-info", "skill")
 LOC_TABLES = ("Egos", "SeasonTitle", "Characters")
 NAME = {"en": "E.G.O", "kr": "E.G.O", "jp": "E.G.O"}
 FACETS = ("sinner", "season", "risk")
@@ -22,6 +22,11 @@ def _day(iso):
 
 def entities(static, loc):
     windows = sorted((_day(w.get("startDate")), w["seasonId"]) for w in static.get("season-info", []))
+    script = {}  # skill -> the view it plays (skillData actionScript; early E.G.O point one view over)
+    for sk in static.get("skill", []):
+        a = next((d.get("actionScript") for d in sk.get("skillData") or [] if d.get("actionScript")), None)
+        if a and str(a).isdigit():
+            script[sk["id"]] = int(a)
     out = []
     for p in static.get("ego", []):
         i, nn, date = p["id"], int(p.get("characterId") or str(p["id"])[1:3]), p.get("updatedDate")
@@ -38,7 +43,15 @@ def entities(static, loc):
                     sinner_labels={lang: v for lang in ("en", "kr", "jp") if (v := label(loc, "Characters", nn, lang))})
         if inferred:
             data["inferred"] = inferred
+        data["views"] = [{"action": a, "skill": sk, "view": script.get(sk) or sk}
+                         for a, sk in (("Awakening", p.get("awakeningSkillId")), ("Corrosion", p.get("corrosionSkillId"))) if sk]
         out.append(Entity(KIND, str(i), names or {"en": str(i)}, (nn, RISK.index(risk) if risk in RISK else 9, i), data))
+    by_id = {e.key: e for e in out}
+    for e in list(out):  # battle-cinematic entries (201011...): stripped variants playing their parent's view
+        parent = by_id.get(e.key[:-1]) if len(e.key) == 6 else None
+        if parent is not None:
+            parent.data.setdefault("cinematic", []).append({"id": int(e.key), "names": e.names, "views": e.data["views"]})
+            out.remove(e)
     return out
 
 
@@ -113,4 +126,18 @@ def thumb_source(db, e, variant="ut1"):
 
 
 def anim_source(db, e):
-    return None  # E.G.O skill animations: after the skill-mechanics research
+    return None
+
+
+def anim_sources(db, e):
+    """[(bundle, path_id, action)]: each skill's SkillViewEGO prefab, then the corroded unit's ErosionAppearance."""
+    out = []
+    for v in e.data.get("views") or []:
+        r = next((r for r in db.select(type="GameObject", name_glob=f"SkillViewEGO_{v['view']}") if "SkillViewEGO_" in r[4]), None)
+        if r:
+            out.append((r[0], r[1], v["action"]))
+    cs = e.data.get("corrosion_skill")
+    r = next((r for r in db.select(type="GameObject", name_glob=f"*ErosionAppearance*{cs}*") if r[4].endswith(".prefab")), None) if cs else None
+    if r:
+        out.append((r[0], r[1], "Corroded"))
+    return out
