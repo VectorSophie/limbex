@@ -54,3 +54,13 @@ def test_groups_that_only_carry_markers_are_branches_too():
         {"type": "CharacterAppearanceTimelineTrack", "name": "a", "group": "KnockBack_true", "bound": None, "clips": [], "markers": [{"time": 0, "type": "Stun"}]},
         {"type": "CharacterAppearanceTimelineTrack", "name": "b", "group": "KnockBack_false", "bound": None, "clips": [], "markers": [{"time": 1, "type": "Stun"}]}]}
     assert {b["variant"] for b in animset.branches([t])} == {"KnockBack_false", "KnockBack_true"}
+
+
+def test_muted_groups_stay_branches():
+    """The asset's mute flag isn't 'unused': Index Yi Sang's Sizzling Wound S3 (group 1) is authored all muted and the
+    game unmutes it in code."""
+    reads = [_tl(("0", "X"), ("1", "Y"))]
+    for tr in reads[0]["tracks"]:
+        tr["muted"] = tr["group"] == "1"
+    assert {b["variant"] for b in animset.branches(reads)} == {"0", "1"}
+    assert animset._plays(reads[0]["tracks"][1], {"1"})

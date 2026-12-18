@@ -660,3 +660,12 @@ def test_exported_frames_match_the_inspector_compositor(game_catalog, tmp_path):
     box = render.bounds([render.parts(c, t) for t in ts])
     want = render.compose(c, ts[10], box)
     assert ImageChops.difference(Image.open(f).convert("RGBA"), want).getbbox() is None
+
+
+def test_ego_names_its_abnormality_and_every_ego_labels_promotion(game_catalog, tmp_path):
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    assert kinds.load(game_catalog, "ego", "20102").data["abnormality"]["en"] == "Scorched Girl"
+    r = preview.anim(game_catalog, "ego", "20103", tmp_path)
+    p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "promotion")
+    assert p["label"]["en"] == "Threadspin" and set(p["labels"]) == {"promotion_Before", "promotion_After"} and not r["stale"]

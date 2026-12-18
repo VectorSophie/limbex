@@ -9,7 +9,7 @@ KIND = "ego"
 STATIC = ("ego", "season-info", "skill")
 LOC_TABLES = ("Egos", "SeasonTitle", "Characters")
 NAME = {"en": "E.G.O", "kr": "E.G.O", "jp": "E.G.O"}
-FACETS = ("sinner", "season", "risk")
+FACETS = ("sinner", "season", "risk", "abnormality")
 RISK = ("ZAYIN", "TETH", "HE", "WAW", "ALEPH")
 CONTENTS = (("art", {"en": "Art", "kr": "아트", "jp": "アート"}, True),
             ("icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
@@ -48,6 +48,11 @@ def entities(static, loc, cat=None):
         data["views"] = [{"action": a, "skill": sk, "view": script.get(sk) or sk}
                          for a, sk in (("Awakening", p.get("awakeningSkillId")), ("Corrosion", p.get("corrosionSkillId"))) if sk]
         out.append(Entity(KIND, str(i), names or {"en": str(i)}, (nn, RISK.index(risk) if risk in RISK else 9, i), data))
+    from .. import curated
+    links = curated.load_links("ego_abnormality")  # curated from the game's own abName (base E.G.O: none)
+    for e in out:
+        if e.key in links:
+            e.data["abnormality"] = links[e.key]["abnormality"]
     by_id = {e.key: e for e in out}
     for e in list(out):  # battle-cinematic entries (201011...): stripped variants playing their parent's view
         parent = by_id.get(e.key[:-1]) if len(e.key) == 6 else None
@@ -62,7 +67,8 @@ def facets(e):
     s = SINNERS[d["sinner"] - 1] if 1 <= d["sinner"] <= 12 else None
     return [Facet("sinner", str(d["sinner"]), {**({"en": s.name, "kr": s.speaker} if s else {"en": str(d["sinner"])}), **d.get("sinner_labels", {})}),
             Facet("season", "unlisted" if d["season"] is None else str(d["season"]), d.get("season_labels", {})),
-            Facet("risk", d["risk"], {lang: d["risk"] for lang in ("en", "kr", "jp")})]
+            Facet("risk", d["risk"], {lang: d["risk"] for lang in ("en", "kr", "jp")})] + (
+        [Facet("abnormality", d["abnormality"].get("en", ""), d["abnormality"], "curated")] if d.get("abnormality") else [])
 
 
 def contents(e, counts):

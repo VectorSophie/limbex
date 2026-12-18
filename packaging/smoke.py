@@ -16,7 +16,7 @@ import time
 
 IMPORTS = ("import limbex, limbex.backend.server, UnityPy, UnityPy.export, UnityPy.UnityPyBoost, PIL.Image, lz4, brotli, "
            "etcpak, astc_encoder, texture2ddecoder"
-           "; from limbex import curated; assert curated.load('identity', '10115'), 'curated labels missing'")  # UnityPyBoost: else UnityPy silently falls back to slow Python
+           "; from limbex import curated; assert curated.load('identity', '10115') and curated.load_links('ego_abnormality'), 'curated labels missing'")  # UnityPyBoost: else UnityPy silently falls back to slow Python
 HELLO_S = 20
 
 

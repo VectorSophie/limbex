@@ -29,3 +29,21 @@ def test_each_parameter_gets_its_curated_label_and_value_labels():
     assert p[0]["label"] == {"en": "Bullet"} and p[0]["labels"] == {"b0": {"en": "Bullet 1"}}
     assert "label" not in p[1] and p[1]["labels"] == {}  # unlabelled: internal names
     assert out["stale"] == []
+
+
+def test_kind_defaults_apply_under_entity_labels_and_are_never_stale(tmp_path, monkeypatch):
+    import json
+    (tmp_path / "ego").mkdir()
+    (tmp_path / "ego" / "_default.json").write_text(json.dumps({"params": {"promotion": {"label": {"en": "Threadspin"},
+                                                                 "values": {"promotion_Before": {"en": "Below III"}, "promotion_After": {"en": "III+"}}}}}))
+    (tmp_path / "ego" / "1.json").write_text(json.dumps({"params": {"variant": {"values": {"b0": {"en": "Bullet 1"}}}}}))
+    monkeypatch.setattr(curated, "HERE", tmp_path)
+    e = curated.load("ego", "1")
+    assert set(e["params"]) == {"promotion", "variant"} and curated.load("ego", "2")["params"]["promotion"]["label"] == {"en": "Threadspin"}
+    out = curated.annotate([{"action": "A", "choice": ["b0"], "params": [{"name": "set", "values": ["b0"]}]}], e)
+    assert out["stale"] == []  # the defaults' promotion values aren't in this entity: not stale
+
+
+def test_ego_abnormality_links_ship_and_parse():
+    links = curated.load_links("ego_abnormality")
+    assert len(links) > 100 and "about" not in links and all("abnormality" in v for v in links.values())

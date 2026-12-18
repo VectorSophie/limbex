@@ -19,7 +19,7 @@ build-backend = "setuptools.build_meta"
 include = ["limbex", "limbex.*"]  # every subpackage (backend, kinds); a bare list silently dropped them
 
 [tool.setuptools.package-data]
-limbex = ["curated/*/*.json"]  # curated labels ship with the engine
+limbex = ["curated/*.json", "curated/*/*.json"]  # curated labels ship with the engine
 
 [tool.pytest.ini_options]
 addopts = "-m 'not game'"
