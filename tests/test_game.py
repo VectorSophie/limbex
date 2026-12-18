@@ -85,7 +85,6 @@ def _clip_use(cat, key):
 
 @pytest.fixture(scope="module")
 def with_partners(game_catalog, tmp_path_factory):
-    from limbex import kinds
     out = tmp_path_factory.mktemp("partners")
     r, man = _export(game_catalog, ["10813", "10808"], out)
     return {it["key"]: it["files"] for it in man["items"]}
@@ -198,8 +197,7 @@ def test_every_skel_reads_back(cases):
 
 
 def test_cutin_by_reference_ishmael_2080121(game_catalog, tmp_path):
-    from limbex import extras, identities
-    from limbex.sinners import pick
+    from limbex import extras
     rows = game_catalog.select(container_glob="*/SkillViewEGO_2080121(Clone).*")
     b = rows[0][0]
     n = extras.export_whole((b, "ego/cutins/SkillViewEGO_2080121(Clone)"), str(tmp_path))
@@ -367,7 +365,6 @@ def test_ut3_card_art_differs_from_ut1(game_catalog, tmp_path):
 
 def test_preview_frames_record_the_size_of_the_image_they_saved(game_catalog, tmp_path):
     """Atlas sprites are stored trimmed: drawing the trimmed PNG into the untrimmed rect squished 10802's poses."""
-    import json as js
     from PIL import Image
     from limbex import preview
     r = preview.anim(game_catalog, "identity", "10802", tmp_path)
@@ -388,7 +385,7 @@ def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
 
 
 def test_ego_kind_exports_awakening_and_corrosion_art(game_catalog, tmp_path):
-    from limbex import catalog, kinds, preview
+    from limbex import catalog, preview
     catalog.rebuild_entities(game_catalog, GAME)
     assert len(game_catalog.query("ego", {})) >= 118  # 123 entries, 5 cinematic variants fold under their parent
     _, man = _export(game_catalog, ["20103"], tmp_path, kind="ego")
@@ -430,7 +427,6 @@ def test_alternate_forms_are_exported(game_catalog, tmp_path):
 def test_action_variants_come_from_timeline_groups_and_never_mix(game_catalog, tmp_path):
     """Index Nursefather Yi Sang: every motion slot's timelines hold a normal (group 0) and a Phase 2 (group 1) body
     track; each variant plays only its own art."""
-    import os as _os
     from limbex import preview
     r = preview.anim(game_catalog, "identity", "10115", tmp_path)
     s1 = {c["variant"]: c for c in r["clips"] if c.get("action") == "S1"}

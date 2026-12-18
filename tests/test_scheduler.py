@@ -154,11 +154,6 @@ def test_invoke_frees_cycles_after_each_unit():
         gc.enable()
 
 
-def test_scan_procs_bounded_by_memory():
-    assert scheduler.scan_procs(127, 16000) == 16000 // scheduler.SCAN_MB
-    assert scheduler.scan_procs(4, 100000) == 4
-    assert scheduler.scan_procs(8, 10) == 1
-
 
 def test_unit_bigger_than_budget_and_free_memory_fails_with_a_reason(monkeypatch):
     reset()

@@ -279,6 +279,9 @@ def _rescan(job, s):
     e = s.state.get("env") or env_detect(s)
     if e["status"] != "ok":
         raise Failure(e["status"], e["fix"])
+    if s.catalog.meta("demo"):  # tools/demo_data.py: invented entities, nothing to scan (a rescan would erase them)
+        s.state["ready"] = True
+        return {"changed": 0, "failed": 0, "total": 0, "entities": s.catalog.counts()["entities"]}
     v = unity.set_unity_version(paths.game_data(e["game"]))
     job.progress("index", 0, 0)
     from .lifetime import worker_init
@@ -360,7 +363,11 @@ def _need_ready(s):
         g = s.catalog.meta("game")
         if not g or not s.catalog.counts()["bundles"]:
             raise Failure("not_ready", "The game hasn't been indexed yet.")
-        unity.use_cab_map(s.catalog.cab_map(), unity.set_unity_version(paths.game_data(g)))
+        try:
+            v = unity.set_unity_version(paths.game_data(g))
+        except Exception:  # install gone or a demo catalog: cached previews still work, extraction reports its own error
+            v = unity.UnityPy.config.FALLBACK_UNITY_VERSION
+        unity.use_cab_map(s.catalog.cab_map(), v)
         s.state["ready"] = True
 
 
@@ -417,7 +424,7 @@ def export_plan(s, selection, options=None):
 def _export_job(job, s, selection, o, out_dir):
     from .. import deps, export, unity
     from .lifetime import worker_init
-    from .scheduler import Scheduler, default_budget
+    from .scheduler import Scheduler
     conv = None
     if o.formats != "original":
         conv = deps.converter(s.config, s.app_dir)[0]

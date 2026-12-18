@@ -234,6 +234,5 @@ def test_scheduled_scan_cancel_keeps_what_finished(tmp_path, monkeypatch):
 
 
 def test_scan_estimate_comes_from_the_header(tmp_path):
-    from limbex import bundlehead
     f = tmp_path / "plain.assets"; f.write_bytes(b"\0" * 2_000_000)
     assert catalog.scan_mb(str(f)) >= 2 * 2  # not a bundle: the full loader, sized by the file

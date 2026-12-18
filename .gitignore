@@ -18,6 +18,7 @@ screenshots/
 /dist/
 # belt and braces: no game art, audio, fonts, Spine data, caches or catalogs (the repo has none of its own)
 *.png
+!docs/images/*.png
 *.jpg
 *.jpeg
 *.webp

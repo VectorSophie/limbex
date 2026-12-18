@@ -20,11 +20,6 @@ class Cancelled(Exception):
     pass
 
 
-class ExportError(Exception):
-    def __init__(self, code, message, detail=None):
-        super().__init__(message)
-        self.code, self.message, self.detail = code, message, detail or {}
-
 
 @dataclass
 class Options:

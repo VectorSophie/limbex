@@ -92,18 +92,6 @@ def clip_frames(clip):
     return clip_tracks(clip.read_typetree())[1]
 
 
-def split_layers(frames):
-    """Sprites one clip shows, split by renderer: the one with the most distinct sprites is the character's body
-    (owned); any other renderer is someone else drawn alongside (a partner: referenced). -> (body, other) PPtr lists."""
-    layers = {}
-    for _, p, path in frames:
-        layers.setdefault(path, {})[(p["m_FileID"], p["m_PathID"])] = p
-    if not layers:
-        return [], []
-    main = max(layers, key=lambda k: len(layers[k]))
-    return list(layers[main].values()), [p for k, v in layers.items() if k != main for p in v.values()]
-
-
 _ENVS = OrderedDict()
 
 

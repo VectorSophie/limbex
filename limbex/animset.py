@@ -118,10 +118,6 @@ def branches(reads):
     return out
 
 
-def branch_params(brs):
-    return brs[0]["params"] if brs else []
-
-
 def _plays(tr, groups):
     g = _top(tr["group"])  # muted tracks still count: the game unmutes the chosen branch in code (Index Yi Sang S3)
     return g is None or bool(LAYER.search(g)) or g in groups or not (tr.get("clips") or tr.get("infinite") or tr.get("markers"))

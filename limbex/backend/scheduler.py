@@ -17,16 +17,11 @@ from multiprocessing import get_context
 
 BASE_MB, PER_MB = 95, 29
 DEP_MB = 12   # per MB of dependency bundles: only what the unit references is decoded (fit on Hanafuda/LCB Ishmael)
-SCAN_MB = 700  # peak per indexing process
 STARVE_S = 3   # how long others' reservations may sit unchanged before this run's smallest unit runs alone
 
 
 def estimate_mb(bundle_bytes, dep_bytes=0):
     return BASE_MB + PER_MB * bundle_bytes / 1e6 + DEP_MB * dep_bytes / 1e6
-
-
-def scan_procs(workers, budget_mb):
-    return max(1, min(workers, int(budget_mb // SCAN_MB)))
 
 
 def available_mb():

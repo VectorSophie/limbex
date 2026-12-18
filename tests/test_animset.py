@@ -45,7 +45,7 @@ def test_unknown_groups_in_different_coins_are_sequential_not_alternatives():
 def test_each_branch_names_its_choice_per_parameter():
     b = animset.branches([_tl(("add_1", ""), ("add_2", ""), ("isErode", ""))])
     assert [x["choice"] for x in b][:2] == [["add_1", "isErode"], ["add_1", "!isErode"]]
-    assert [(p["name"], p["values"]) for p in animset.branch_params(b)] == [("add", ["add_1", "add_2"]), ("iserode", ["isErode", "!isErode"])]
+    assert [(p["name"], p["values"]) for p in b[0]["params"]] == [("add", ["add_1", "add_2"]), ("iserode", ["isErode", "!isErode"])]
 
 
 def test_groups_that_only_carry_markers_are_branches_too():

@@ -170,8 +170,6 @@ def finish(db, e, base, options, converter, records=None):
     """After the workers: Spine atlas pages from other bundles, case-only name clashes, layered rigs combined into one
     skeleton, then .skel conversion if asked. Updates `records` for renamed files. -> new file records (provenance:
     bundle/path_id for game objects, sources for files derived from other exported files)."""
-    import glob as _glob
-    from .. import spine
     # base is the sinner folder (or the export root): post-pass only this identity's own folder(s), not its siblings
     roots = {os.path.join(base, os.path.relpath(r["path"], base).split(os.sep)[0]) for r in records or ()}
     roots = sorted(r for r in roots if os.path.isdir(r)) or [str(base)]
