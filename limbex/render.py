@@ -93,28 +93,48 @@ def summary(clips, anim=None, fps=30):
     return {"animations": len(sel), "frames": sum(n), "seconds": round(sum(x - 1 for x in n) / fps, 2)}
 
 
-def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False, scale=1.0):
-    """A clip as numbered PNGs with one framing for the whole clip, plus animation.json (timing, ids, labels, the
-    pivot's position in the frame). -> (files, manifest)."""
+def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False, scale=1.0, fmt="png"):
+    """A clip with one framing for the whole clip, plus animation.json (timing, ids, labels, the pivot's position in
+    the frame). fmt: png (numbered frames), sheet (one grid PNG, frame rects in the manifest), webp (lossless) or gif
+    (animated). -> (files, manifest)."""
     import json
+    import math
     import os
+    from PIL import Image
     os.makedirs(out_dir, exist_ok=True)
     ts = times(clip, fps)
-    ps = [parts(clip, t, scenery) for t in ts]
-    box = bounds(ps)
-    files = []
-    for i, t in enumerate(ts):
-        f = os.path.join(out_dir, f"frame_{i:04d}.png")
-        im = compose(clip, t, box, background, scenery)
-        if scale != 1:
-            from PIL import Image
-            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
-        im.save(f, compress_level=4)
+    box = bounds([parts(clip, t, scenery) for t in ts])
+
+    def frames():  # one at a time: long animations would not fit in memory as a list
+        for t in ts:
+            im = compose(clip, t, box, background, scenery)
+            yield im if scale == 1 else im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+    files, extra, n = [], {}, len(ts)
+    if fmt == "sheet":
+        cols = math.ceil(math.sqrt(n)); rows = math.ceil(n / cols)
+        sheet, rects = None, []
+        for i, im in enumerate(frames()):
+            if sheet is None:
+                fw, fh = im.size
+                sheet = Image.new("RGBA", (cols * fw, rows * fh), background)
+            x, y = (i % cols) * fw, (i // cols) * fh
+            sheet.paste(im, (x, y)); rects.append([x, y, fw, fh])
+        f = os.path.join(out_dir, "sheet.png"); sheet.save(f, compress_level=4); files.append(f)
+        extra = {"sheet": rects, "frame_size": [fw, fh]}
+    elif fmt in ("webp", "gif"):
+        it = frames(); first = next(it)
+        f = os.path.join(out_dir, f"animation.{fmt}")
+        first.save(f, save_all=True, append_images=it, duration=round(1000 / fps), loop=0,
+                   **({"lossless": True} if fmt == "webp" else {"disposal": 2}))
         files.append(f)
+        extra = {"frame_size": list(first.size)}
+    else:
+        for i, im in enumerate(frames()):
+            f = os.path.join(out_dir, f"frame_{i:04d}.png"); im.save(f, compress_level=4); files.append(f)
     m = {"name": clip.get("name"), "action": clip.get("action"), "variant": clip.get("variant"), "label": clip.get("label"),
-         "variant_label": clip.get("variant_label"), "timelines": clip.get("timelines"), "fps": fps, "frames": len(files),
-         "duration": round(len(files) / fps, 4), "scale": scale, "pivot": [round(-box[0] * scale, 1), round(-box[1] * scale, 1)],
-         "choice": dict(zip([p["name"] for p in clip.get("params") or []], clip.get("choice") or [])),
+         "variant_label": clip.get("variant_label"), "timelines": clip.get("timelines"), "format": fmt, "fps": fps, "frames": n,
+         "duration": round(n / fps, 4), "scale": scale, "pivot": [round(-box[0] * scale, 1), round(-box[1] * scale, 1)],
+         "choice": dict(zip([p["name"] for p in clip.get("params") or []], clip.get("choice") or [])), **extra,
          "effects": clip.get("effects", []), "audio": clip.get("audio", []), "note": "particle effects are listed, not drawn"}
     with open(os.path.join(out_dir, "animation.json"), "w", encoding="utf-8") as fh:
         json.dump(m, fh, ensure_ascii=False, indent=1)
@@ -141,6 +161,6 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
                 safe = lambda s: re.sub(r'[\\/:*?"<>|\s]+', "_", str(s)).strip("_") or "_"  # noqa: E731
                 sub = os.path.join(out, folder, "animations", *([safe(form)] if form else []), safe(c["action"]),
                                    *([safe(c["variant"])] if c.get("variant") else []))
-                fs, _ = write_sequence(c, sub, fps, scale=float((anim or {}).get("scale", 1.0)))
+                fs, _ = write_sequence(c, sub, fps, scale=float((anim or {}).get("scale", 1.0)), fmt=(anim or {}).get("format", "png"))
                 files += [{"path": f, "bundle": b, "path_id": pid, "role": "derived"} for f in fs + [os.path.join(sub, "animation.json")]]
     return {"files": files, "counts": {"animations": len(files)}}

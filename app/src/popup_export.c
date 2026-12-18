@@ -26,7 +26,7 @@ static void on_saved(cJSON *res, cJSON *err, void *ud) { (void)res; (void)ud; if
 void popup_export(void) {
     int W = ui_w(), H = ui_h();
     DrawRectangle(0, 0, W, H, (Color){0, 0, 0, 150});
-    Rectangle P = {W / 2.f - 390, H / 2.f - 330, 780, 660};
+    Rectangle P = {W / 2.f - 390, H / 2.f - 345, 780, 690};
     DrawRectangleRec(P, C_INK);  // the game's panel sprite is partly transparent
     nine(UI_PANEL, P, .6f, WHITE);
     static bool asked; if (!asked) { asked = true; call("preset.list", NULL, on_presets, NULL); }
@@ -77,6 +77,12 @@ void popup_export(void) {
         int ns = choice(x + 470, y, scl, 3, sc);
         if (nf != fc) { cJSON_DeleteItemFromObject(an, "fps"); cJSON_AddNumberToObject(an, "fps", fpsv[nf]); }
         if (ns != sc) { cJSON_DeleteItemFromObject(an, "scale"); cJSON_AddNumberToObject(an, "scale", scv[ns]); }
+        y += 32;
+        static const char *fmv[] = {"png", "sheet", "webp", "gif"};
+        const char *fml[] = {T("PNG frames", "PNG 프레임", "PNG フレーム"), T("Sprite sheet", "스프라이트 시트", "スプライトシート"), "WebP", "GIF"};
+        int fo = 0; for (int i = 0; i < 4; i++) if (!strcmp(jstr(an, "format"), fmv[i])) fo = i;
+        int nfo = choice(x + 170, y, fml, 4, fo);
+        if (nfo != fo) { cJSON_DeleteItemFromObject(an, "format"); cJSON_AddStringToObject(an, "format", fmv[nfo]); }
         y += 32;
     }
     const char *fv[] = {"original", "converted", "both"}, *fl[] = {T("Original .json", "원본 .json", "元の .json"), T("Converted .skel", "변환 .skel", "変換 .skel"), T("Both", "둘 다", "両方")};

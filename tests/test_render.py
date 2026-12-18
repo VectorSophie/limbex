@@ -50,3 +50,20 @@ def test_select_keeps_the_asked_actions_and_parameter_values_only():
 def test_summary_counts_animations_and_frames_at_the_frame_rate():
     clips = [_c("S1", ["base", "b"], 1.0), _c("S2", ["base", "b"], 2.0)]
     assert render.summary(clips, None, fps=10) == {"animations": 2, "frames": 11 + 21, "seconds": 3.0}
+
+
+def test_write_sequence_as_a_sheet_or_animated_image(tmp_path):
+    import json
+    body = _png(tmp_path, "b.png", 10, 20, (255, 0, 0, 255))
+    clip = {"name": "S1", "action": "S1", "frames": [{"t": 0, "file": body, "px": 5, "py": 20, "w": 10, "h": 20},
+                                                      {"t": 0.1, "file": body, "px": 2, "py": 20, "w": 10, "h": 20},
+                                                      {"t": 0.2, "file": body, "px": 0, "py": 20, "w": 10, "h": 20}]}  # distinct: webp merges repeats
+    files, m = render.write_sequence(clip, tmp_path / "sheet", fps=10, fmt="sheet")
+    sheet = Image.open(next(f for f in files if f.endswith("sheet.png")))
+    fw, fh = m["frame_size"]
+    assert m["frames"] == 3 and len(m["sheet"]) == 3 and sheet.size[0] >= fw and sheet.size[0] * sheet.size[1] >= 3 * fw * fh
+    for fmt in ("webp", "gif"):
+        files, m = render.write_sequence(clip, tmp_path / fmt, fps=10, fmt=fmt)
+        im = Image.open(next(f for f in files if f.endswith("." + fmt)))
+        assert getattr(im, "n_frames", 1) == 3, fmt
+    assert json.loads((tmp_path / "gif" / "animation.json").read_text())["format"] == "gif"
