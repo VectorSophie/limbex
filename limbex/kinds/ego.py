@@ -104,7 +104,7 @@ def plan(db, e, options):
     if srcs:
         from .. import curated
         extra.append(Job(srcs[0][0] + "#animations", srcs[0][0], os.path.getsize(srcs[0][0]) if os.path.exists(srcs[0][0]) else 0,
-                         "limbex.render:export_entity", {"sources": [[b, pid, a, None] for b, pid, a in srcs], "folder": sub, "out": None,
+                         "limbex.render:export_entity", {"sources": [[b, pid, a, None] for b, pid, a, _ in srcs], "folder": sub, "out": None,
                                                          "want": None, "png": "fast", "labels": {"entry": curated.load(KIND, e.key)}}, db.dep_bytes(srcs[0][0])))
     return extra + [Job(b, b, os.path.getsize(b) if os.path.exists(b) else 0, "limbex.kinds.ego:export_items",
                 {"bundle": b, "items": its, "folder": sub, "out": None, "want": None, "png": "fast"}, db.dep_bytes(b))
@@ -143,9 +143,9 @@ def anim_sources(db, e):
     for v in e.data.get("views") or []:
         r = next((r for r in db.select(type="GameObject", name_glob=f"SkillViewEGO_{v['view']}") if "SkillViewEGO_" in r[4]), None)
         if r:
-            out.append((r[0], r[1], v["action"]))
+            out.append((r[0], r[1], v["action"], None))
     cs = e.data.get("corrosion_skill")
     r = next((r for r in db.select(type="GameObject", name_glob=f"*ErosionAppearance*{cs}*") if r[4].endswith(".prefab")), None) if cs else None
     if r:
-        out.append((r[0], r[1], "Corroded"))
+        out.append((r[0], r[1], "Corroded", None))
     return out

@@ -139,14 +139,15 @@ def plan(db, e, options):
     out = [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
            for j in jobs]
-    src = anim_source(db, e)
-    if src and jobs:  # assembled animation frames: built by the worker from the prefab, written only when asked for
+    srcs = anim_sources(db, e)
+    if srcs and jobs:  # assembled animation frames: built by the worker from the prefab, written only when asked for
         from .. import curated
         j0 = jobs[0]  # what partners_context returns, already in the job (calling it here would recurse into plan)
         ctx = [j0.get("characters", {}), j0.get("me", []), j0.get("sinners"), j0.get("nn")]
-        out.append(Job(src[0] + "#animations", src[0], os.path.getsize(src[0]) if os.path.exists(src[0]) else 0, "limbex.render:export_entity",
-                       {"sources": [[src[0], src[1], None, ctx]], "folder": jobs[0]["folder"], "out": None, "want": None, "png": "fast",
-                        "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(src[0])))
+        b0 = srcs[0][0]
+        out.append(Job(b0 + "#animations", b0, os.path.getsize(b0) if os.path.exists(b0) else 0, "limbex.render:export_entity",
+                       {"sources": [[b, pid, None, ctx, form] for b, pid, _, form in srcs], "folder": jobs[0]["folder"], "out": None, "want": None, "png": "fast",
+                        "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(b0)))
     return out
 
 
@@ -222,9 +223,20 @@ def thumb_source(db, e, variant="ut1"):
     return best[1:] if best else None
 
 
-def anim_source(db, e):
+def anim_sources(db, e):
+    """[(bundle, path_id, None, form)]: the main prefab, then each alternate form (<main stem>_<Form>Appearance: Wild
+    Hunt's Ride...), the same rule as the export plan. Form is None when there is only the one prefab."""
     pre = re.compile(rf"(?:^|/){e.key}_[^/]+Appear\w*\.prefab$")
-    for b, pid, t, n, c in _prefabs(db, e):
-        if t == "GameObject" and pre.search(c) and "/Fools_" not in c:
-            return b, pid
-    return None
+    ps = sorted((os.path.basename(c)[:-len(".prefab")], b, pid) for b, pid, t, n, c in _prefabs(db, e)
+                if t == "GameObject" and pre.search(c) and "/Fools_" not in c)
+    if not ps:
+        return []
+    main = min(ps, key=lambda p: len(p[0]))
+    stem = main[0][:-len("Appearance")]
+    forms = [(b, pid, None, r[len(stem) + 1:].removesuffix("Appearance")) for r, b, pid in ps if r != main[0] and r.startswith(stem + "_")]
+    return [(main[1], main[2], None, "base" if forms else None)] + forms
+
+
+def anim_source(db, e):
+    s = anim_sources(db, e)
+    return s[0][:2] if s else None

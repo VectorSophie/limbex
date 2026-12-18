@@ -105,14 +105,16 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
         return {"files": [], "counts": {}}
     files = []
     with tempfile.TemporaryDirectory() as tmp:
-        for b, pid, action, ctx in sources:
+        for b, pid, action, ctx, *form in sources:  # form: an alternate-form prefab's name, its own folder level
+            form = form[0] if form else None
             r = preview.make_anim(b, pid, tmp, *(ctx or (None, (), None, None)), action)
             lab = curated.annotate(r["clips"], (labels or {}).get("entry") or {}, (labels or {}).get("game"))
             for c in lab["clips"]:
                 if not c.get("action"):
                     continue
                 safe = lambda s: re.sub(r'[\\/:*?"<>|\s]+', "_", str(s)).strip("_") or "_"  # noqa: E731
-                sub = os.path.join(out, folder, "animations", safe(c["action"]), *([safe(c["variant"])] if c.get("variant") else []))
+                sub = os.path.join(out, folder, "animations", *([safe(form)] if form else []), safe(c["action"]),
+                                   *([safe(c["variant"])] if c.get("variant") else []))
                 fs, _ = write_sequence(c, sub, fps)
                 files += [{"path": f, "bundle": b, "path_id": pid, "role": "derived"} for f in fs + [os.path.join(sub, "animation.json")]]
     return {"files": files, "counts": {"animations": len(files)}}

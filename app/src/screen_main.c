@@ -413,7 +413,7 @@ static void inspector(Rectangle R) {
         if (cJSON_GetArraySize(vals) < 2) continue;
         bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
         const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
-                       : generic ? T("Variant", "변형", "バリエーション") : pn;
+                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "form") ? T("Form", "형태", "形態") : pn;
         ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
         float vx0 = x + twidth(F_BODY, pl, 12) + 12, vx = vx0;  // values wrap like the action chips
         cJSON_ArrayForEach(v, vals) {

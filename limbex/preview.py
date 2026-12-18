@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 15  # bump when preview output changes: old cached previews are then ignored
+VERSION = 16  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -372,20 +372,21 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     e = kinds.load(cat, kind, key)
     mod = kinds.get(kind)
     d = Path(app_dir) / "previews" / kind / key / "anim"
-    if e and hasattr(mod, "anim_sources"):  # several prefabs (E.G.O: one view per skill, the corroded unit)
-        clips, bundles = [], set()
-        for b, pid, action in mod.anim_sources(cat, e):
-            r = run(make_anim, b, pid, str(d), None, (), None, None, action)
-            clips += r["clips"]; bundles |= set(r["bundles"])
-        if not clips:
-            return {"clips": []}
-        r = {"clips": clips, "bundles": sorted(bundles)}
-    else:
-        src = e and mod.anim_source(cat, e)
-        if not src:
-            return {"clips": []}
-        ctx = mod.partners_context(cat, e) if hasattr(mod, "partners_context") else ()
-        r = run(make_anim, src[0], src[1], str(d), *ctx)
+    srcs = (mod.anim_sources(cat, e) if hasattr(mod, "anim_sources") else
+            [(*src[:2], None, None)] if (src := mod.anim_source(cat, e)) else []) if e else []
+    if not srcs:  # several prefabs: E.G.O (a view per skill, the corroded unit), identities' alternate forms
+        return {"clips": []}
+    ctx = mod.partners_context(cat, e) if hasattr(mod, "partners_context") else (None, (), None, None)
+    forms = [f for *_, f in srcs if f]
+    clips, bundles, partners = [], set(), []
+    for b, pid, action, form in srcs:
+        r = run(make_anim, b, pid, str(d), *ctx, action)
+        bundles |= set(r["bundles"]); partners += [p for p in r.get("partners", []) if p not in partners]
+        clips += [c if not form else dict(c, name=f"{form}/{c['name']}" if not c.get("action") else c["name"],
+                                          variant=" · ".join(x for x in (form, c.get("variant")) if x),
+                                          choice=[form, *c.get("choice", [])], params=[{"name": "form", "values": forms}, *c.get("params", [])])
+                  for c in r["clips"]]
+    r = {"clips": clips, "bundles": sorted(bundles), "partners": partners}
     out = {"clips": r["clips"], "partners": r.get("partners", [])}
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])
