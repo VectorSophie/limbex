@@ -208,11 +208,11 @@ def preflight(min_free_mb, max_load):
         load = (_win_busy_seconds() - t0) / 2.0 / cpus
     else:
         load = os.getloadavg()[0] / cpus
-    desc = (f"{platform.system()} {platform.release()} · {platform.processor() or platform.machine()} · {cpus} logical CPUs · "
-            f"{free / 1000:.1f} GB available · CPU load {load * 100:.0f} %")
+    desc = (f"{platform.system()} {platform.release()}, {platform.processor() or platform.machine()}, {cpus} logical CPUs, "
+            f"{free / 1000:.1f} GB available, CPU load {load * 100:.0f} %")  # ASCII: Windows consoles may be cp949
     reasons = ([f"only {free / 1000:.1f} GB available (needs {min_free_mb / 1000:.1f} GB)"] if free < min_free_mb else []) + \
               ([f"CPU already {load * 100:.0f} % busy (limit {max_load * 100:.0f} %)"] if load > max_load else [])
-    return not reasons, desc + ("" if not reasons else " — not running: " + "; ".join(reasons))
+    return not reasons, desc + ("" if not reasons else " -- not running: " + "; ".join(reasons))
 
 
 def main():
