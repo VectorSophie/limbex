@@ -363,3 +363,13 @@ def test_ut3_card_art_differs_from_ut1(game_catalog, tmp_path):
     a, b = (preview.thumb(game_catalog, "identity", "10813", tmp_path, variant=v) for v in ("ut1", "ut3"))
     assert a and b and a != b and open(a, "rb").read() != open(b, "rb").read()
     assert preview.thumb(game_catalog, "identity", "10101", tmp_path, variant="ut3") is None  # base identity: no UT3
+
+
+def test_preview_frames_record_the_size_of_the_image_they_saved(game_catalog, tmp_path):
+    """Atlas sprites are stored trimmed: drawing the trimmed PNG into the untrimmed rect squished 10802's poses."""
+    import json as js
+    from PIL import Image
+    from limbex import preview
+    r = preview.anim(game_catalog, "identity", "10802", tmp_path)
+    frames = [f for c in r["clips"] for f in c["frames"] if f.get("file")]
+    assert frames and all(Image.open(f["file"]).size == (f["w"], f["h"]) for f in frames)

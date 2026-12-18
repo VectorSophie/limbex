@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 6  # bump when preview output changes: old cached previews are then ignored
+VERSION = 7  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -211,8 +211,13 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             except Exception:
                 return None
         w, h = sd.m_Rect.width, sd.m_Rect.height
-        return {"file": str(f), "px": round(sd.m_Pivot.x * w, 1), "py": round((1 - sd.m_Pivot.y) * h, 1), "w": int(w), "h": int(h),
-                "ppu": sd.m_PixelsToUnits or 100}
+        from PIL import Image
+        iw, ih = Image.open(f).size  # atlas sprites are stored trimmed: the PNG is the textureRect, not the whole rect
+        off = getattr(getattr(sd, "m_RD", None), "textureRectOffset", None)
+        ox, oy = (off.x, off.y) if off is not None and (iw, ih) != (int(w), int(h)) else (0.0, 0.0)
+        # pivot measured from the saved image's top-left (offset is from the rect's bottom-left)
+        return {"file": str(f), "px": round(sd.m_Pivot.x * w - ox, 1), "py": round((1 - sd.m_Pivot.y) * h - (h - oy - ih), 1),
+                "w": iw, "h": ih, "ppu": sd.m_PixelsToUnits or 100}
     blank = {"file": None, "px": 0, "py": 0, "w": 0, "h": 0}
     for o in reached.values():
         if o.type.name != "AnimationClip":

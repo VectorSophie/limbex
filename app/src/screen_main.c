@@ -306,15 +306,20 @@ static void inspector(Rectangle R) {
     if (!nf) return;
     float dur = jnum(cJSON_GetArrayItem(fr, nf - 1), "t", 0) + 0.15f;
     if (playing) anim_t = fmodf(anim_t + GetFrameTime(), dur);
-    int k = 0; float maxh = 1;
+    int k = 0; float up = 1, down = 0, left = 1, right = 1;  // the clip's extent around its pivot (feet)
     for (int q = 0; q < nf; q++) {
         cJSON *f = cJSON_GetArrayItem(fr, q);
         if (jnum(f, "t", 0) <= anim_t) k = q;
-        maxh = fmaxf(maxh, fmaxf(jnum(f, "h", 0), jnum(f, "py", 0)));
+        float px = jnum(f, "px", 0), py = jnum(f, "py", 0), fw = jnum(f, "w", 0), fh = jnum(f, "h", 0);
+        if (fw > 0) { up = fmaxf(up, py); down = fmaxf(down, fh - py); left = fmaxf(left, px); right = fmaxf(right, fw - px); }
         tex_file(jstr(f, "file"));  // warm the whole clip
     }
     cJSON *f = cJSON_GetArrayItem(fr, k);
-    float sc = fminf((stg.height - 70) / maxh, 1), base = stg.y + stg.height - 42, mid = stg.x + stg.width / 2;
+    // fill the stage (height or width, whichever runs out first), up to 2x on big windows; feet stay on the floor line
+    float sc = fminf(fminf((stg.height - 64) / (up + down), (stg.width - 24) / (left + right)), 2);
+    float top = stg.y + 22, room = stg.height - 64;  // between the top edge and the clip name row
+    float base = top + (room - (up + down) * sc) / 2 + up * sc;  // centred when width is what limits the scale
+    float mid = stg.x + stg.width / 2 + (left - right) * sc / 2;  // centre the clip's box, not its pivot
     DrawEllipse(mid, base, 70, 9, (Color){0, 0, 0, 120});
     ui_scissor(stg.x + 2, stg.y + 2, stg.width - 4, stg.height - 4);
     cJSON *lays = cJSON_GetObjectItem(cl, "layers");
