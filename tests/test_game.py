@@ -527,3 +527,21 @@ def test_ego_view_renderers_sit_at_their_own_place(game_catalog, tmp_path):
     assert maps and not any(ly["front"] for ly in maps)
     t = next(f["t"] for f in maps[0]["frames"] if f.get("file") and f.get("on"))
     assert len(render.parts(c, t, scenery=True)) > len(render.parts(c, t))  # the map only when asked for
+
+
+def test_particle_data_is_exported_raw_with_textures_and_timing(game_catalog, tmp_path):
+    """Particles aren't drawn yet: their systems, renderers, materials, textures, meshes, transforms and the effect
+    windows of every action/variant are kept for later (Magic Bullet's full sequence; Ahab)."""
+    import json as js
+    _, man = _export(game_catalog, ["21108"], tmp_path, kind="ego", contents={"ego": ["particles"]})
+    paths = {f["path"] for it in man["items"] for f in it["files"]}
+    sysf = next(p for p in paths if p.endswith("/particles/systems.json"))
+    d = js.loads((tmp_path / sysf).read_text(encoding="utf-8"))
+    s = d["systems"][0]
+    assert len(d["systems"]) > 50 and {"path", "transform", "system", "renderer", "materials"} <= set(s)
+    assert "InitialModule" in s["system"] and all(m in d["materials"] for m in s["materials"])
+    assert any(m["shader"] for m in d["materials"].values())
+    assert any(p.endswith(".png") and "/particles/textures/" in p for p in paths)
+    tm = js.loads((tmp_path / sysf.replace("systems.json", "timing.json")).read_text(encoding="utf-8"))
+    mb = [a for a in tm if a["action"] in ("Awakening", "Corrosion")]
+    assert len(mb) == 28 and all(a["effects"] for a in mb)  # 7 bullets x promotion before/after x 2 skills

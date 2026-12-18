@@ -527,6 +527,10 @@ static void inspector(Rectangle R) {
     if (clicked((Rectangle){stg.x, stg.y, stg.width, stg.height - 40})) playing = !playing;
     if (!playing) text(F_BODY, T("paused", "일시정지", "一時停止"), stg.x + 12, stg.y + 10, 12, C_DIM);
     float ey = stg.y + 28; cJSON *ef;  // skill timelines: the effects switched on right now (particles aren't drawn yet)
+    if (cJSON_GetArraySize(cJSON_GetObjectItem(cl, "effects"))) {  // never pass this off as the complete animation
+        const char *nt = T("Effects not drawn: sprites only", "이펙트 미표시: 스프라이트만", "エフェクト未描画: スプライトのみ");
+        ui_need(nt); text(F_BODY, nt, stg.x + stg.width - 12 - twidth(F_BODY, nt, 11), stg.y + 10, 11, C_DIM);
+    }
     cJSON_ArrayForEach(ef, cJSON_GetObjectItem(cl, "effects")) {
         float t0 = jnum(ef, "t", 0), d = jnum(ef, "d", 0);
         if (anim_t < t0 || anim_t > t0 + d) continue;

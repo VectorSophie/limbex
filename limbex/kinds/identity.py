@@ -18,7 +18,8 @@ CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
             ("spine_sd", {"en": "SD Spine", "kr": "SD 스파인", "jp": "SD Spine"}, True),
             ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True),
-            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False))  # assembled frames, every action/variant
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),  # assembled frames, every action/variant
+            ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False))
 
 
 APRIL_FOOLS_FROM = 400000  # 400025-400036: one per sinner, released for April Fools
@@ -145,9 +146,10 @@ def plan(db, e, options):
         j0 = jobs[0]  # what partners_context returns, already in the job (calling it here would recurse into plan)
         ctx = [j0.get("characters", {}), j0.get("me", []), j0.get("sinners"), j0.get("nn")]
         b0 = srcs[0][0]
-        out.append(Job(b0 + "#animations", b0, os.path.getsize(b0) if os.path.exists(b0) else 0, "limbex.render:export_entity",
-                       {"sources": [[b, pid, None, ctx, form] for b, pid, _, form in srcs], "folder": jobs[0]["folder"], "out": None, "want": None, "png": "fast",
-                        "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(b0)))
+        for what, fn in (("animations", "limbex.render:export_entity"), ("particles", "limbex.particles:export_entity")):
+            out.append(Job(f"{b0}#{what}", b0, os.path.getsize(b0) if os.path.exists(b0) else 0, fn,
+                           {"sources": [[b, pid, None, ctx, form] for b, pid, _, form in srcs], "folder": jobs[0]["folder"], "out": None, "want": None,
+                            "png": "fast", "labels": {"entry": curated.load(KIND, e.key), "game": e.data.get("motions")}}, db.dep_bytes(b0)))
     return out
 
 
