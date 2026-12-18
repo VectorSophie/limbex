@@ -185,7 +185,7 @@ def build(target, exe, build_dir, out, dry, vcredist=None, packaging_test=False)
             ("runtime/", f"CPython {pins['python'][target]['version']} ({pins['python'][target]['url'].rsplit('/', 1)[-1]})"),
             ("runtime/…/site-packages/", f"{len(pins['wheels'][target])} pinned wheels"),
             ("app/limbex/", "engine source"), ("tools/vgmstream/", pins["vgmstream"][target]["url"].rsplit("/", 1)[-1]),
-            ("licenses/", "third-party licence texts"), ("THIRD_PARTY_NOTICES.md", ""), ("README.txt", ""),
+            ("licenses/", "third-party licence texts"), ("LICENSE", "limbex's own (MIT)"), ("THIRD_PARTY_NOTICES.md", ""), ("README.txt", ""),
             ("limbex-cli" + (".cmd" if target == "win64" else ""), "command-line exporter on the bundled runtime")]
     print(f"{name}:")
     for p, what in plan:
@@ -217,6 +217,7 @@ def build(target, exe, build_dir, out, dry, vcredist=None, packaging_test=False)
         src = next(p for p in (src / "LICENSE", src.parent / "LICENSE") if p.is_file())  # raylib's SOURCE_DIR is its src/
         shutil.copy2(src, lic / dst)
     shutil.copy2(HERE.parent / "THIRD_PARTY_NOTICES.md", stage)
+    shutil.copy2(HERE.parent / "LICENSE", stage)
     shutil.copy2(HERE / "README.txt", stage)
     if target == "win64":  # the command-line exporter, on the bundled interpreter (-I: no PYTHON* env, no cwd on sys.path)
         (stage / "limbex-cli.cmd").write_text('@"%~dp0runtime\\python.exe" -I -m limbex %*\r\n', encoding="ascii", newline="")

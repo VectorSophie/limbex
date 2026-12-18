@@ -1,9 +1,18 @@
 [project]
 name = "limbex"
 version = "0.3.0"
-description = "Extract a Limbus Company sinner's art, animations and voice from your own game install"
-requires-python = ">=3.9"
+description = "Browse and export Limbus Company art, animations and audio from your own game install"
+readme = "README.md"
+license = "MIT"  # limbex's own code; not game assets, not separately licensed tools (THIRD_PARTY_NOTICES.md)
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "VectorSophie"}]
+requires-python = ">=3.9"  # unit suite checked on 3.9, 3.10, 3.11; packages bundle 3.12
 dependencies = ["UnityPy>=1.20", "Pillow"]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: Microsoft :: Windows", "Operating System :: POSIX :: Linux",
+               "Topic :: Multimedia :: Graphics", "Topic :: Games/Entertainment"]
+
+[project.urls]
+Source = "https://github.com/VectorSophie/limbex"
 
 [project.optional-dependencies]
 fmod = ["fmod_toolkit>=0.1.3"]  # CLI-only fallback when vgmstream-cli isn't installed; bundles FMOD, never in packages
@@ -12,7 +21,7 @@ fmod = ["fmod_toolkit>=0.1.3"]  # CLI-only fallback when vgmstream-cli isn't ins
 limbex = "limbex.__main__:main"
 
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]  # PEP 639 licence fields
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

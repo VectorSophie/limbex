@@ -112,10 +112,10 @@ download:
 | SpineSkeletonDataConverter v3.8 (`.exe`) | only after you accept its licence in the app | the author's GitHub release | SHA-256 pinned in the source; a mismatch is discarded | `<data folder>/tools/` |
 
 On Linux the converter isn't downloaded: limbex uses one built from the `tools/SpineSkeletonDataConverter`
-submodule of a source checkout, or one you pick. Building limbex from source downloads its pinned dependencies
-(raylib, cJSON, the fallback font; packages also pin the Python runtime, wheels and vgmstream), each checked
-against a SHA-256 in `app/CMakeLists.txt` or `packaging/pins.json`. No telemetry, update checks or other requests
-exist.
+submodule of a source checkout, or one you pick. Building limbex from source downloads its build dependencies:
+raylib and cJSON at fixed git tags, and the fallback font checked against a SHA-256 (`app/CMakeLists.txt`);
+building a package also downloads the Python runtime, wheels and vgmstream, each checked against a SHA-256 in
+`packaging/pins.json`. No telemetry, update checks or other requests exist.
 
 ## Platforms
 

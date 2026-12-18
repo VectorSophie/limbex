@@ -1,5 +1,9 @@
 # Third-party software in this package
 
+limbex's own source code is MIT-licensed (see `LICENSE`). That licence covers limbex only: not the components
+below, which keep their own licences, not separately licensed external tools such as the Spine converter, and not
+any game content.
+
 limbex ships no game data. Everything it shows or exports is read from your own Limbus Company install on your
 computer. Limbus Company and its art, fonts, audio and text belong to Project Moon.
 
