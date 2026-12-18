@@ -240,3 +240,25 @@ def test_cancel_and_failures_give_back_every_reservation_while_others_run():
     assert all(r.ok for r in again) and b.free() == 3100
     b.give("previews")
     assert b.free() == 4000
+
+
+def test_waiting_behind_busy_work_is_not_starvation(monkeypatch):
+    """Other runs that keep starting and finishing units are progress: the waiting run queues behind them instead of
+    pushing its unit through alone past the budget (seen on a busy Windows laptop: that unit then failed for memory)."""
+    reset()
+    monkeypatch.setattr(scheduler, "STARVE_S", 0.3)
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 64000)
+    b = scheduler.Budget(3000)
+    stop = time.time() + 1.0
+
+    def churn():  # another run's units: a new reservation every 50 ms, always leaving too little room
+        k = 0
+        while time.time() < stop:
+            b.force(f"other:{k}", 2500); b.give(f"other:{k - 1}"); k += 1; time.sleep(0.05)
+        b.give(f"other:{k - 1}")
+    th = threading.Thread(target=churn); th.start()
+    t = time.time()
+    res = sched(b).run([job("j", 20)], None, lambda: False)  # ~675 MB: only fits once the others are done
+    took = time.time() - t
+    th.join()
+    assert res[0].ok and took >= 0.9, took

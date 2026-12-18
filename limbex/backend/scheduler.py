@@ -18,7 +18,7 @@ from multiprocessing import get_context
 BASE_MB, PER_MB = 95, 29
 DEP_MB = 12   # per MB of dependency bundles: only what the unit references is decoded (fit on Hanafuda/LCB Ishmael)
 SCAN_MB = 700  # peak per indexing process
-STARVE_S = 3   # how long a run waits for memory others hold before running its smallest unit alone
+STARVE_S = 3   # how long others' reservations may sit unchanged before this run's smallest unit runs alone
 
 
 def estimate_mb(bundle_bytes, dep_bytes=0):
@@ -148,6 +148,7 @@ class Scheduler:
             fu = ex.submit(invoke, j.fn, {k: v for k, v in j.args.items() if k != "_limit"})
             inflight[fu] = (j, attempt, giant, key)
         ex = self.executor(self.workers); self.pools.append(ex)
+        seen = None  # others' reservations when this run last had to wait
         try:
             while (queue or inflight) and not (cancelled() and not inflight):
                 alone = any(g for _, _, g, _ in inflight.values())
@@ -188,6 +189,9 @@ class Scheduler:
                     alone = True
                 if not inflight:
                     if queue and not cancelled():  # others hold the budget (previews, another job): wait for room...
+                        held = set(self.budget.held)
+                        if held != seen:  # ...counting from their last change: busy neighbours are progress
+                            seen, waited = held, 0
                         waited = waited or time.time()
                         if time.time() - waited > STARVE_S:  # ...but not forever: the smallest runs alone if it fits
                             j, attempt, solo = queue.pop()
