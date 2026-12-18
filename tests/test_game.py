@@ -441,3 +441,15 @@ def test_action_variants_come_from_timeline_groups_and_never_mix(game_catalog, t
     got1 = {f["file"] for f in s1["1"]["frames"] if f.get("file")}
     assert got0 and got0 <= p1 and got1 and got1 <= p2
     assert {c["action"] for c in r["clips"] if c.get("action")} >= {f"S{i}" for i in range(1, 10)}
+
+
+def test_actions_carry_curated_and_game_labels(game_catalog, tmp_path):
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "identity", "10115", tmp_path)
+    s3 = next(c for c in r["clips"] if c.get("action") == "S3" and c["variant"] == "1")
+    assert s3["label"]["en"] == "Scythe" and s3["label_source"] == "curated" and s3["variant_label"]["en"] == "Sizzling Wound"
+    assert r["stale"] == [] and r["params"]["variant"]["scope"] == "global"
+    plain = preview.anim(game_catalog, "identity", "10101", tmp_path)  # no curated file: the game's own skill names
+    s1 = next(c for c in plain["clips"] if c.get("action") == "S1")
+    assert s1["label"]["en"] == "Deflect" and s1["label_source"] == "game"

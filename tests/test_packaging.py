@@ -202,5 +202,5 @@ def test_the_wheel_carries_every_engine_module(tmp_path):
     assert r.returncode == 0, r.stderr[-2000:]
     (whl,) = tmp_path.glob("limbex-*.whl")
     inside = set(zipfile.ZipFile(whl).namelist())
-    want = {p.relative_to(root).as_posix() for p in (root / "limbex").rglob("*.py")}
+    want = {p.relative_to(root).as_posix() for p in (root / "limbex").rglob("*") if p.suffix in (".py", ".json") and "__pycache__" not in p.parts}
     assert want <= inside, sorted(want - inside)[:5]

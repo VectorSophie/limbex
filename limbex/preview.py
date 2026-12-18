@@ -352,6 +352,16 @@ def thumb(cat, kind, key, app_dir, size=256, run=_direct, variant="ut1"):
 
 
 def anim(cat, kind, key, app_dir, run=_direct):
+    """Preview animation data, its actions labelled: curated annotations over the game's own skill names (not cached:
+    a curated file edit shows at once)."""
+    from . import curated
+    raw = _anim(cat, kind, key, app_dir, run)
+    e = kinds.load(cat, kind, key)
+    lab = curated.annotate(raw.get("clips", []), curated.load(kind, key), (e.data.get("motions") if e else None))
+    return dict(raw, clips=lab["clips"], params=lab["params"], stale=lab["stale"])
+
+
+def _anim(cat, kind, key, app_dir, run=_direct):
     hit = cat.preview_get(kind, key, f"anim@{VERSION}")
     if hit:
         return json.loads(Path(hit).read_text(encoding="utf-8"))

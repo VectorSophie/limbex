@@ -1,0 +1,23 @@
+{
+  "entity": "The House of Spiders: The Index Nursefather Yi Sang",
+  "about": "Motion slots S1-S9 are the nine weapons Oracle Device [Caduceus] rolls per coin (buffs YisangWeapon01-09). The weapon-to-slot choice is game code; this map comes from the effect names in each slot's timelines (Fx_Slash_S2_Axe, _Ripper, _Lance, _Hammer, _Whip), a rendered contact sheet and the RienWeapon icons (rapier: swept guard, stiletto: jagged blade). Checked against data of 2026-12-18 (after the 2026-02-26 rapier/stiletto fix).",
+  "actions": {
+    "S1": {"label": {"en": "Bastard sword", "kr": "바스타드 소드", "jp": "バスタードソード"}, "source": "curated", "confidence": "inferred", "evidence": "long single blade; buff YisangWeapon03Greatsword is named 'bastard sword'"},
+    "S2": {"label": {"en": "Hatchet", "kr": "손도끼", "jp": "手斧"}, "source": "curated", "confidence": "confirmed", "evidence": "effect Fx_Slash_S2_Axe"},
+    "S3": {"label": {"en": "Scythe", "kr": "낫", "jp": "大鎌"}, "source": "curated", "confidence": "confirmed", "evidence": "rendered scythe; effect Fx_Slash_S3_Ripper"},
+    "S4": {"label": {"en": "Rapier", "kr": "레이피어", "jp": "レイピア"}, "source": "curated", "confidence": "inferred", "evidence": "swept guard as on the RienWeapon04Rapier icon"},
+    "S5": {"label": {"en": "Stiletto", "kr": "스틸레토", "jp": "スティレット"}, "source": "curated", "confidence": "inferred", "evidence": "jagged blade as on the RienWeapon02Stiletto icon"},
+    "S6": {"label": {"en": "Lance", "kr": "랜스", "jp": "ランス"}, "source": "curated", "confidence": "confirmed", "evidence": "effect Fx_Pierce_Stronge_Lance"},
+    "S7": {"label": {"en": "Sledgehammer", "kr": "해머", "jp": "ハンマー"}, "source": "curated", "confidence": "confirmed", "evidence": "effect Fx_Slash_Hammer"},
+    "S8": {"label": {"en": "Greatsword", "kr": "대검", "jp": "大剣"}, "source": "curated", "confidence": "inferred", "evidence": "oversized blade; buff YisangWeapon06Ultragreatsword"},
+    "S9": {"label": {"en": "Whip", "kr": "채찍", "jp": "鞭"}, "source": "curated", "confidence": "confirmed", "evidence": "effect Fx_Slash_Whip; buff YisangWeapon08Chain"},
+    "S10": {"label": {"en": "Furioso-Replica", "kr": "퓨리오소-레플리카", "jp": "フリオーソ-レプリカ"}, "source": "curated", "confidence": "inferred", "evidence": "9-coin sequence (5.6 s) in the S10 slot"},
+    "S11": {"label": {"en": "Transformation", "kr": "변신", "jp": "変身"}, "source": "curated", "confidence": "inferred", "evidence": "_Special clip with smoke/blood effects; mask comes off"}
+  },
+  "params": {
+    "variant": {"label": {"en": "Form", "kr": "형태", "jp": "形態"}, "scope": "global", "source": "curated", "confidence": "confirmed",
+                "evidence": "group 0 plays YiSang_Index_father_*, group 1 plays *_Phase2_*; names are the game's buffs BurningWoundYisangMask / BurningWoundYisang",
+                "values": {"0": {"en": "Wound-casing Mask", "kr": "상처를 가린 가면", "jp": "傷を隠した仮面"},
+                           "1": {"en": "Sizzling Wound", "kr": "이글거리는 상처", "jp": "じりじりと焼ける傷"}}}
+  }
+}

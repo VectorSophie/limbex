@@ -167,3 +167,14 @@ def test_alternate_form_prefabs_are_planned_too():
         ("10710_Heathclif_WHuntAppearance", "10710_WHunt", "b1"),
         ("10710_Heathclif_WHunt_RideAppearance", "10710_WHunt/forms/Ride", "b2")]
     assert jobs[1]["form"] == "Ride" and "form" not in jobs[0]
+
+
+def test_identity_motions_get_their_skill_names():
+    from limbex.kinds import identity
+    static = {"personality": [{"id": 10101, "characterId": 1, "rank": 1, "season": 1}],
+              "skill": [{"id": 1010101, "skillData": [{"skillMotion": "S1"}, {"gaksungLevel": 2}]}, {"id": 1010103, "skillData": [{"skillMotion": "S3"}]},
+                        {"id": 1020101, "skillData": [{"skillMotion": "S1"}]}]}
+    loc = {"en": {"Skills": {1010101: {"levelList": [{"name": "Deflect"}]}, 1010103: {"levelList": [{"name": "Overbreathe"}]}}},
+           "kr": {"Skills": {1010101: {"levelList": [{"name": "\ud758\ub824\ubcf4\ub0b4\uae30"}]}}}}
+    (e,) = identity.entities(static, loc)
+    assert e.data["motions"] == {"S1": {"en": "Deflect", "kr": "\ud758\ub824\ubcf4\ub0b4\uae30"}, "S3": {"en": "Overbreathe"}}

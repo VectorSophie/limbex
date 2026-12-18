@@ -8,8 +8,8 @@ from .. import identities
 from ..sinners import SINNERS
 
 KIND = "identity"
-STATIC = ("personality", "season-info", "vending-machine")
-LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters")
+STATIC = ("personality", "season-info", "vending-machine", "skill")
+LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters", "Skills")
 NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}
 FACETS = ("sinner", "season", "association", "trait")
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
@@ -44,7 +44,22 @@ def entities(static, loc):
             out[-1].data.update(season="april_fools", season_labels=dict(APRIL_FOOLS),
                                 inferred={"season": f"ids from {APRIL_FOOLS_FROM} are April Fools entries; the game lists season {p.get('season')}"})
     _release_seasons(out, static, loc)
+    _motion_names(out, static, loc)
     return out
+
+
+def _motion_names(out, static, loc):
+    """motion (S1, S2...) -> the player-facing name of the skill that plays it (skill ids are <identity id>NN)."""
+    by_id = {e.key: e for e in out}
+    for sk in sorted(static.get("skill", []), key=lambda s: s["id"]):
+        e = by_id.get(str(sk["id"] // 100))
+        m = next((d.get("skillMotion") for d in sk.get("skillData") or [] if d.get("skillMotion")), None)  # later levels inherit it
+        if e is None or not m or m in e.data.setdefault("motions", {}):
+            continue
+        names = {lang: lv[0]["name"] for lang in ("en", "kr", "jp")
+                 if (lv := (loc.get(lang, {}).get("Skills", {}).get(sk["id"]) or {}).get("levelList")) and lv[0].get("name")}
+        if names:
+            e.data["motions"][m] = {k: v.strip('"') for k, v in names.items()}
 
 
 GENERAL = {"en": "Standard", "kr": "상시", "jp": "常設"}
