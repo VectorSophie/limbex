@@ -228,6 +228,7 @@ def main():
     ap.add_argument("--min-free-mb", type=float, default=6000, help="preflight: refuse below this much available memory")
     ap.add_argument("--max-load", type=float, default=0.25, help="preflight: refuse above this CPU load (0-1)")
     a = ap.parse_args()
+    sys.stdout.reconfigure(errors="replace")  # a cp949 console must not lose the results
     ok, machine = preflight(a.min_free_mb, a.max_load)
     print(machine, flush=True)
     if not ok:
@@ -243,9 +244,9 @@ def main():
             be = Backend(py, app_dir)
             be.call("env.set", game_dir=a.game, cache_dir=a.cache)
             r, wall, pss = measure(be, lambda: be.job("env.rescan"))
-            rows.append(f"| {rt} | cold index | — | auto | — | {wall:.1f} | {pss} | {r.get('entities')} | — | — | — |")
+            rows.append(f"| {rt} | cold index | - | auto | - | {wall:.1f} | {pss} | {r.get('entities')} | - | - | - |")
             r, wall, pss = measure(be, lambda: be.job("env.rescan"))
-            rows.append(f"| {rt} | warm rescan | — | auto | — | {wall:.1f} | {pss} | {r.get('entities')} | — | — | — |")
+            rows.append(f"| {rt} | warm rescan | - | auto | - | {wall:.1f} | {pss} | {r.get('entities')} | - | - | - |")
             first = True
             for w in a.workers.split(","):
                 for b in a.budget.split(","):
@@ -264,26 +265,26 @@ def main():
                 out = Path(tempfile.mkdtemp(prefix="limbex-bench-out-"))
                 try:
                     r, wall, pss = measure(be, lambda: be.job("skin.extract"))
-                    rows.append(f"| {rt} | interface resources (first launch) | — | — | — | {wall:.1f} | {pss} | — | — | — | — |")
+                    rows.append(f"| {rt} | interface resources (first launch) | - | - | - | {wall:.1f} | {pss} | - | - | - | - |")
                     r, wall, pss = measure(be, lambda: be.call("preview.anim", kind="identity", key="10109"))
-                    rows.append(f"| {rt} | first animation preview | 10109 | — | — | {wall:.1f} | {pss} | {len(r['clips'])} clips | — | — | — |")
+                    rows.append(f"| {rt} | first animation preview | 10109 | - | - | {wall:.1f} | {pss} | {len(r['clips'])} clips | - | - | - |")
                     sel = [{"kind": "identity", "key": "10109", "anim": {"actions": ["S3"]}}]
                     opts = {"container": "folder", "contents": {"identity": ["animations"]}}
                     r, wall, pss = measure(be, lambda: be.job("export.start", selection=sel, options=opts, out_dir=str(out)))
                     frames = len(list(out.rglob("frame_*.png")))
-                    rows.append(f"| {rt} | animation export | 10109 S3, all variants | — | — | {wall:.1f} | {pss} | {frames} frames | "
-                                f"— | {du_mb(out):.0f} | {len(r['failed'])} |")
+                    rows.append(f"| {rt} | animation export | 10109 S3, all variants | - | - | {wall:.1f} | {pss} | {frames} frames | "
+                                f"- | {du_mb(out):.0f} | {len(r['failed'])} |")
                 finally:
                     shutil.rmtree(out, ignore_errors=True)
                 be.close()
                 t = time.time()
                 be = Backend(py, app_dir)
                 st = be.call("catalog.status")
-                rows.append(f"| {rt} | warm start (to catalog ready) | — | — | — | {time.time() - t:.1f} | — | — | — | — | "
-                            f"{sum(st['entities'].values())} entities | — | — | — |")
+                rows.append(f"| {rt} | warm start (to catalog ready) | - | - | - | {time.time() - t:.1f} | - | - | - | - | "
+                            f"{sum(st['entities'].values())} entities | - | - | - |")
                 d = Path(app_dir)
-                rows.append(f"| {rt} | data folder | — | — | — | — | — | — | — | — | catalog {du_mb(d / 'catalog.sqlite'):.0f} MB, "
-                            f"previews {du_mb(d / 'previews'):.0f} MB, skin {du_mb(d / 'skin'):.0f} MB | — | — | — |")
+                rows.append(f"| {rt} | data folder | - | - | - | - | - | - | - | - | catalog {du_mb(d / 'catalog.sqlite'):.0f} MB, "
+                            f"previews {du_mb(d / 'previews'):.0f} MB, skin {du_mb(d / 'skin'):.0f} MB | - | - | - |")
                 print("\n".join(rows[-4:]), flush=True)
             be.close()
         finally:
