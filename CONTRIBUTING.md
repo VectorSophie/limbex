@@ -4,7 +4,8 @@ Thanks for helping. You don't need to understand the whole codebase to fix somet
 one of four places, described below.
 
 **One rule above all: never commit game data.** No sprites, textures, fonts, audio, bundles, Spine files,
-screenshots showing game art, extracted output or catalog files, not even as test fixtures. Tests read your own
+screenshots showing game art (the README's own images in `docs/images/` are the maintainer's exception), extracted
+output or catalog files, not even as test fixtures. Tests read your own
 install at run time. `.gitignore` blocks the common file types as a safety net; the rule is still yours to follow.
 
 ## Setting up

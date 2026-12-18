@@ -23,10 +23,7 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-![limbex: a grid of identities grouped by team, and the inspector playing a skill animation with its form selector](docs/images/limbex.png)
-<p align="center"><sub>The window on demonstration data (<code>tools/demo_data.py</code>): invented characters drawn in
-code, and the built-in interface limbex uses before it has read the game's own interface art. With your install it
-shows the game's identities, E.G.O and enemies.</sub></p>
+![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
 > **Status: 0.3.0, pre-release, not yet published.** Identities and E.G.O are the supported scope: all 211
 > identities and 118 E.G.O index, preview and export, checked by a 63-test regression suite run against a real
@@ -47,8 +44,9 @@ not of reading files.
 
 It is not a game modding framework, a Unity renderer or a combat simulator. It doesn't render particle systems or
 play Spine animations; it exports their data for tools that do, and says where something isn't drawn. It contains
-no game data: the repository and packages hold only code, documentation, small hand-written metadata and original
-demonstration art. The game's content belongs to Project Moon; use what you export for personal projects and mods,
+no game data: the release packages hold only code and small hand-written metadata, and the repository adds
+documentation and the screenshots above. The game's content belongs to Project Moon; use what you export for
+personal projects and mods,
 and don't re-upload it.
 
 | Category | Browse | Preview | Export | Status |
@@ -79,7 +77,9 @@ limbex-cli ishmael,faust --only art,voice,skel --zip          # two sinners, voi
 limbex-cli all -y --game "D:/Limbus Company" --cache "D:/cache/ProjectMoon_LimbusCompany" --out D:/out
 ```
 
-![The export options panel: archive type, folder layout, PNG compression, animation frame rate, scale and format, Spine format](docs/images/export-options.png)
+![Magic Bullet's corrosion skill in the inspector: one row picks the bullet (1–7), another the inferred Threadspin background, with frame counts for exporting this variant or every one](docs/images/animation-variants.png)
+
+![The export options panel over the inspector: archive type, folder layout, PNG compression, animation frame rate, scale and format, Spine format and version](docs/images/export-options.png)
 
 ## Technology
 

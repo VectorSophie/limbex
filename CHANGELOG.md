@@ -25,7 +25,7 @@ experimental.
 - MegaDot + spine-godot compatibility tests (local runtime) covering the whole Spine roster.
 - MIT licence for limbex's own code.
 - `tools/demo_data.py`: a demonstration data folder (invented characters, art drawn in code) to try the window
-  without the game; the README screenshots come from it.
+  without the game.
 - Benchmark script measures Windows memory and busy cores, warm start, cache sizes and an animation export.
 
 ### Fixed

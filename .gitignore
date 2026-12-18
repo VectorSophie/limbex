@@ -11,7 +11,7 @@ __pycache__/
 *.egg-info/
 tools/bin/
 tools/SpineSkeletonDataConverter/build/
-# screenshots show game art: keep local
+# screenshots show game art: keep local (docs/images/ holds the README's, by the maintainer's choice)
 screenshots/
 .superpowers/
 /build/
