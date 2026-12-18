@@ -8,7 +8,7 @@ from .. import identities
 from ..sinners import SINNERS
 
 KIND = "identity"
-STATIC = ("personality",)
+STATIC = ("personality", "season-info", "vending-machine")
 LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters")
 NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}
 FACETS = ("sinner", "season", "association", "trait")
@@ -43,7 +43,31 @@ def entities(static, loc):
         if i >= APRIL_FOOLS_FROM:  # the game files these under season 0 (Base); grouping them apart is limbex's call
             out[-1].data.update(season="april_fools", season_labels=dict(APRIL_FOOLS),
                                 inferred={"season": f"ids from {APRIL_FOOLS_FROM} are April Fools entries; the game lists season {p.get('season')}"})
+    _release_seasons(out, static, loc)
     return out
+
+
+GENERAL = {"en": "Standard", "kr": "상시", "jp": "常設"}
+
+
+def _release_seasons(out, static, loc):
+    """season = release season for every identity: the game tags only seasonal (1-8) and Walpurgis (91xx) ones; general
+    identities say 0 and two say nothing, so their release date (updatedDate) is placed in the game's own season
+    dates (season-info). general = sold by the game's general dispenser (vending machine 0)."""
+    day = lambda iso: int(iso[:10].replace("-", "")) if iso else 0  # noqa: E731
+    windows = sorted((day(w.get("startDate")), w["seasonId"]) for w in static.get("season-info", []))
+    general = {c["id"] for m in static.get("vending-machine", []) if m.get("id") == 0
+               for g in m.get("groups", []) for c in g.get("contents", []) if c.get("type") == "PERSONALITY"}
+    raw = {str(p["id"]): p for p in static.get("personality", [])}
+    for e in out:
+        d, p = e.data, raw[e.key]
+        d["general"] = int(e.key) in general
+        s, date = p.get("season"), p.get("updatedDate")
+        if d["season"] == "april_fools" or (isinstance(s, int) and s != 0) or not windows or not date:
+            continue  # seasonal and Walpurgis: the game says which
+        n = max((sid for start, sid in windows if start <= date), default=windows[0][1])
+        d.update(season=n, season_labels={lang: season_label(loc, n, lang) for lang in ("en", "kr", "jp")},
+                 inferred={"season": f"released {date}, inside season {n}'s dates (the game lists season {s})"})
 
 
 def facets(e):
@@ -51,6 +75,8 @@ def facets(e):
     s = SINNERS[d["sinner"] - 1] if 1 <= d["sinner"] <= 12 else None
     fs = [Facet("sinner", str(d["sinner"]), {**({"en": s.name, "kr": s.speaker} if s else {"en": str(d["sinner"])}), **d.get("sinner_labels", {})}),
           Facet("season", "unlisted" if d["season"] is None else str(d["season"]), d.get("season_labels", {}))]
+    # season, with general identities pulled out into their own group (the "separate general" switch groups by this)
+    fs.append(Facet("season_split", "general", dict(GENERAL)) if d.get("general") else Facet("season_split", fs[1].value, fs[1].labels))
     fs += [Facet("association", a, d["labels"][a]) for a in d["associations"]]
     fs += [Facet("trait", k, d["labels"][k]) for k in d["keywords"] if k not in SKIP_KEYWORDS]
     return fs

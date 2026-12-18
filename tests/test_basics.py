@@ -66,7 +66,9 @@ def test_own_sheet_and_sprite_dir():
     assert identities._sprite_dir("skill5_1", "CromerS5_SDAtlas", False, "10808", True) == "other"
     assert identities._sprite_dir("skill1_1", None, False, "10813", True) == "other"     # Hanafuda's partner
     assert identities._sprite_dir("skill1_1", None, False, "10814", False) == "poses"    # no sheet of her own
-    assert identities._sprite_dir("10813_gacksung", None, False, "10813", True) == "portraits"
+    assert identities._sprite_dir("10813_gacksung", None, False, "10813", True) == "portraits/ut3"   # uptie 3 art
+    assert identities._sprite_dir("10813_normal_info", None, False, "10813", True) == "portraits/ut1"
+    assert identities._sprite_dir("1081301", None, False, "10813", True) == "portraits"
 
 
 def test_route():
@@ -132,3 +134,23 @@ def test_thumbnail_variants_ut1_and_ut3():
     e = Entity("identity", "10813", {}, (), {})
     assert identity.thumb_source(DB(), e) == ("b", 1) and identity.thumb_source(DB(), e, "ut3") == ("b", 2)
     assert identity.thumb_source(DB(), Entity("identity", "10101", {}, (), {}), "ut3") is None
+
+
+def test_release_season_from_the_game_season_dates_and_general_from_its_dispenser():
+    """season = release season for everyone (the game tags general identities 0 and two not at all); `general` = sold
+    by the game's general dispenser (machine 0), so the UI can pull them into their own group on request."""
+    from limbex.kinds import identity
+    P = lambda i, s, d, **kw: dict(id=i, characterId=int(str(i)[1:3]), rank=3, season=s, updatedDate=d, **kw)  # noqa: E731
+    static = {
+        "personality": [P(10101, 0, 20230227, unitKeywordList=["BASE_APPEARANCE"]), P(10103, 1, 20230301),
+                        P(10105, 0, 20230701), P(10311, None, 20250306), P(10813, 9107, 20251106), P(400025, 0, 20260326)],
+        "season-info": [{"seasonId": 1, "endDate": "2023-05-31T21:00:00.000Z"},
+                        {"seasonId": 2, "startDate": "2023-05-31T21:00:00.000Z", "endDate": "2024-10-09T21:00:00.000Z"},
+                        {"seasonId": 5, "startDate": "2024-10-09T21:00:00.000Z", "endDate": "2099-12-31T14:59:59.999Z"}],
+        "vending-machine": [{"id": 0, "groups": [{"contents": [{"type": "PERSONALITY", "id": 10105}, {"type": "PERSONALITY", "id": 10311}]}]}]}
+    e = {x.key: x for x in identity.entities(static, {})}
+    assert {k: e[k].data["season"] for k in e} == {"10101": 1, "10103": 1, "10105": 2, "10311": 5, "10813": 9107, "400025": "april_fools"}
+    assert {k for k in e if e[k].data.get("general")} == {"10105", "10311"}
+    assert "season" in e["10311"].data["inferred"] and "inferred" not in e["10103"].data
+    split = lambda k: dict((f.facet, f.value) for f in identity.facets(e[k]))["season_split"]  # noqa: E731
+    assert [split(k) for k in ("10105", "10311", "10103")] == ["general", "general", "1"]

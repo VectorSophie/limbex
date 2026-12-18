@@ -159,8 +159,8 @@ def _sprite_dir(name, sheet_name, own_sheet, iid, has_own_sheet):
         return "poses" if own_sheet else "other"
     if name.lower().startswith("fx"):
         return "fx"
-    if name.startswith(iid):
-        return "portraits"
+    if name.startswith(iid):  # <id>_normal* = uptie 1 art, <id>_gacksung* = uptie 3
+        return "portraits/ut3" if "_gacksung" in name else "portraits/ut1" if "_normal" in name else "portraits"
     if POSE.match(name):  # loose pose: hers only if she has no sheet of her own (e.g. 10814)
         return "other" if has_own_sheet else "poses"
     return "other"

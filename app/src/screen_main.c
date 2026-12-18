@@ -73,8 +73,10 @@ static int gkey_cmp(const void *a, const void *b) {
     if (!*x->value != !*y->value) return *x->value ? -1 : 1;  // "none" last
     return strcmp(x->label, y->label);
 }
+static bool split_general;  // season grouping: general identities (the game's general dispenser) in their own group
 static void build_groups(int cols) {
     const char *gf = facet_name(A.group);
+    if (split_general && !strcmp(gf, "season")) gf = "season_split";
     static GKey keys[1024]; int nkeys = 0;
     int cap = A.ncards * 4 + 1, nm = 0;
     int *member = malloc(sizeof(int) * cap), *mkey = malloc(sizeof(int) * cap);
@@ -89,7 +91,8 @@ static void build_groups(int cols) {
                 k = nkeys++; GKey *g = &keys[k];
                 snprintf(g->value, sizeof g->value, "%s", v);
                 char *end; g->num = strtod(v, &end); g->numeric = *v && !*end;
-                g->label = *v ? facet_label(gf, v) : T("None", "없음", "なし");
+                g->label = !*v ? T("None", "없음", "なし") : strcmp(gf, "season_split") ? facet_label(gf, v)
+                         : !strcmp(v, "general") ? T("Standard", "상시", "常設") : facet_label("season", v);
             }
             if (k >= 0 && nm < cap) { member[nm] = i; mkey[nm++] = k; }
         }
@@ -201,6 +204,11 @@ static void header(int W, float PAD) {
         const char *t = facet_title(facet_name(g)); Font f = head_or_body(t);
         if (toggle_text(f, t, gx, gy, 13, A.group == g)) { A.group = g; scroll_y = 0; }
         gx += twidth(f, t, 13) + 20;
+    }
+    if (!strcmp(facet_name(A.group), "season")) {
+        const char *l = T("Separate standard", "상시 분리", "常設を分ける");
+        if (checkbox(gx + 4, gy - 1, l, &split_general)) scroll_y = 0;
+        gx += twidth(F_BODY, l, 14) + 44;
     }
     Rectangle sr = {gx + 20, gy - 5, 280, 24};
     if (IsKeyPressed(KEY_SLASH) && !A.search_edit && !A.popup) { A.search_edit = true; GetCharPressed(); }
