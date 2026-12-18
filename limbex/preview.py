@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 5  # bump when preview output changes: old cached previews are then ignored
+VERSION = 6  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 

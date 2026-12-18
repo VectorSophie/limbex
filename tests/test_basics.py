@@ -94,3 +94,16 @@ def test_cli_index_reads_what_the_scanner_returns(tmp_path, monkeypatch):
     rows, cabs = index.build(str(tmp_path / "cache"), str(tmp_path / "out"), "2022.3", 1, log=lambda *a: None)
     assert len(rows) == 2 and len(cabs) == 2 and all(v.endswith("__data") for v in cabs.values())
     assert index.build(str(tmp_path / "cache"), str(tmp_path / "out"), "2022.3", 1, log=lambda *a: None)[1] == cabs  # cached
+
+
+def test_thumbnail_falls_back_to_the_profile_portrait():
+    """The 4000xx event entries have no card art, only Unit/Profile/Normal/<id>_normal_profile: better than a blank."""
+    from limbex.kinds import identity
+    from limbex.kinds import Entity
+
+    class DB:
+        def select(self, type=None, name_glob=None):
+            rows = {"400025_normal": [], "400025_normal_profile": [("b", 7, "Sprite", "400025_normal_profile",
+                                                                       "Assets/Resources_moved/Sprite/Unit/Profile/Normal/400025_normal_profile.png")]}
+            return rows.get(name_glob, [])
+    assert identity.thumb_source(DB(), Entity("identity", "400025", {}, (), {})) == ("b", 7)

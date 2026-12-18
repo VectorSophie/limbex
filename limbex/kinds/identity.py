@@ -157,6 +157,9 @@ def thumb_source(db, e):
             for rank, pat in enumerate(THUMB):
                 if pat.format(k=e.key) in c and (best is None or rank < best[0]):
                     best = (rank, b, pid)
+    if best is None:  # event entries (4000xx) have no card art, only a profile portrait
+        best = next(((0, b, pid) for b, pid, t, n, c in db.select(type="Sprite", name_glob=f"{e.key}_normal_profile")
+                     if t == "Sprite" and f"/Unit/Profile/Normal/{e.key}_normal_profile." in c), None)
     return best[1:] if best else None
 
 
