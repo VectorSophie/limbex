@@ -465,9 +465,12 @@ def test_ego_skills_play_their_view_sequences(game_catalog, tmp_path):
     assert {"Awakening", "Corrosion"} <= acts and all(c["frames"] for c in wc["clips"] if c.get("timeline"))
     mb = preview.anim(game_catalog, "ego", "21108", tmp_path)
     for a in ("Awakening", "Corrosion"):
-        assert len({c["variant"] for c in mb["clips"] if c.get("action") == a}) == 7, a
+        assert len({c["choice"][0] for c in mb["clips"] if c.get("action") == a}) == 7, a  # the bullet
+    for c in (c for c in wc["clips"] if c.get("timeline")):  # promotion_Before / After drive the same backdrop: never both
+        assert ("promotion", ["promotion_Before", "promotion_After"]) in [(p["name"], p["values"]) for p in c["params"]]
+        assert sum(x.startswith("promotion_") for x in c["choice"]) == 1
     tt = preview.anim(game_catalog, "ego", "20608", tmp_path)
-    assert {c["variant"] for c in tt["clips"] if c.get("action") == "Awakening"} == {"yinglog_1", "yinglog_2"}
+    assert {c["choice"][0] for c in tt["clips"] if c.get("action") == "Awakening"} == {"yinglog_1", "yinglog_2"}
 
 
 def test_cinematic_ego_entries_fold_under_their_parent(game_catalog):

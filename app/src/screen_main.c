@@ -251,7 +251,8 @@ static void keyboard(int cols, bool was_editing) {
 
 // ── animation explorer: actions grouped, contextual variants, playback (data: preview.anim clips)
 static int view_i = 2, grp_i = 0, loop_on = 1, speed_i = 2, advanced, scrubbing;
-static char act_key[96], var_sel[32];
+static char act_key[96], psel[8][2][64];  // psel: chosen value per parameter name (a Form stays across actions)
+static int npsel;
 static const char *GROUPS[] = {"idle/move", "skills", "defense", "reactions", "extra", "clips"};
 static const char *group_title(int g) {
     const char *t[6][3] = {{"IDLE/MOVE", "대기/이동", "待機/移動"}, {"SKILLS", "스킬", "スキル"}, {"DEFENSE", "방어", "防御"},
@@ -271,20 +272,30 @@ static const char *clip_label(cJSON *c) {  // curated or game label, else the in
     const char *a = jstr(c, "action"); if (*a) return a;
     const char *n = jstr(c, "name"), *u = strrchr(n, '_'); return u ? u + 1 : n;
 }
-static bool has_variant(cJSON *c, const char *v) {
-    cJSON *x; cJSON_ArrayForEach(x, cJSON_GetObjectItem(c, "variants")) if (!strcmp(x->valuestring, v)) return true;
-    return false;
+static const char *sel_get(const char *name) {
+    for (int i = 0; i < npsel; i++) if (!strcmp(psel[i][0], name)) return psel[i][1];
+    return NULL;
 }
-static int pick_clip(cJSON *clips) {  // the clip for (act_key, var_sel); -1 if the key isn't in this entity
-    int n = cJSON_GetArraySize(clips), first = -1;
+static void sel_set(const char *name, const char *v) {
+    int i = 0; while (i < npsel && strcmp(psel[i][0], name)) i++;
+    if (i == 8) return;
+    if (i == npsel) npsel++;
+    snprintf(psel[i][0], 64, "%s", name); snprintf(psel[i][1], 64, "%s", v);
+}
+static int pick_clip(cJSON *clips) {  // act_key's clip whose choice matches the most selected parameter values; -1 if absent
+    int n = cJSON_GetArraySize(clips), best = -1, bs = -1;
     for (int i = 0; i < n; i++) {
         cJSON *c = cJSON_GetArrayItem(clips, i);
         if (strcmp(clip_key(c), act_key)) continue;
-        if (first < 0) first = i;
-        const char *v = jstr(c, "variant");
-        if (!*v || !has_variant(c, var_sel) || !strcmp(v, var_sel)) return !*v || has_variant(c, var_sel) ? i : first;
+        cJSON *ps = cJSON_GetObjectItem(c, "params"), *ch = cJSON_GetObjectItem(c, "choice");
+        int sc = 0, k = 0; cJSON *p;
+        cJSON_ArrayForEach(p, ps) {
+            const char *v = sel_get(jstr(p, "name")); cJSON *cv = cJSON_GetArrayItem(ch, k++);
+            sc += v && cJSON_IsString(cv) && !strcmp(v, cv->valuestring);
+        }
+        if (sc > bs) { bs = sc; best = i; }
     }
-    return first;
+    return best;
 }
 
 static void inspector(Rectangle R) {
@@ -369,6 +380,8 @@ static void inspector(Rectangle R) {
     y += 22;
     if (A.demo && getenv("LIMBEX_DEMO_CLIP") && !act_key[0]) {  // screenshots: an action or clip name
         snprintf(act_key, sizeof act_key, "%s", getenv("LIMBEX_DEMO_CLIP"));
+        char sel[256]; snprintf(sel, sizeof sel, "%s", getenv("LIMBEX_DEMO_SEL") ? getenv("LIMBEX_DEMO_SEL") : "");  // name=value,...
+        for (char *t = strtok(sel, ","); t; t = strtok(NULL, ",")) { char *eq = strchr(t, '='); if (eq) { *eq = 0; sel_set(t, eq + 1); } }
         for (int i = 0; i < nclips; i++) if (!strcmp(clip_key(cJSON_GetArrayItem(clips, i)), act_key)) grp_i = clip_group(cJSON_GetArrayItem(clips, i));
     }
     float ax = x;  // action chips of the group (unique keys, in the backend's order)
@@ -391,34 +404,30 @@ static void inspector(Rectangle R) {
     y += 22;
     int ci = pick_clip(clips);
     if (ci < 0) return;
-    cJSON *cl = cJSON_GetArrayItem(clips, ci), *vs = cJSON_GetObjectItem(cl, "variants");
-    if (cJSON_GetArraySize(vs) > 1) {  // this action's variants (labelled when curated, internal names otherwise)
-        cJSON *pv = cJSON_GetObjectItem(cJSON_GetObjectItem(A.anim, "params"), "variant");
-        const char *pl = cJSON_IsObject(cJSON_GetObjectItem(pv, "label")) ? jlabel(cJSON_GetObjectItem(pv, "label")) : T("Variant", "변형", "バリエーション");
-        const char *labels[8]; int nv = 0, cur = 0;
-        cJSON *v; cJSON_ArrayForEach(v, vs) {
-            if (nv == 8) break;
-            const char *lab = v->valuestring;
-            for (int i = 0; i < nclips; i++) {
-                cJSON *c = cJSON_GetArrayItem(clips, i);
-                if (!strcmp(clip_key(c), act_key) && !strcmp(jstr(c, "variant"), v->valuestring) && cJSON_IsObject(cJSON_GetObjectItem(c, "variant_label")))
-                    lab = jlabel(cJSON_GetObjectItem(c, "variant_label"));
-            }
-            if (!strcmp(jstr(cl, "variant"), v->valuestring)) cur = nv;
-            ui_need(lab); labels[nv++] = lab;
-        }
+    cJSON *cl = cJSON_GetArrayItem(clips, ci), *ps = cJSON_GetObjectItem(cl, "params"), *p;
+    int pk = 0;
+    cJSON_ArrayForEach(p, ps) {  // one row per parameter (curated labels, internal names otherwise)
+        cJSON *vals = cJSON_GetObjectItem(p, "values"), *labs = cJSON_GetObjectItem(p, "labels"), *v;
+        cJSON *cv = cJSON_GetArrayItem(cJSON_GetObjectItem(cl, "choice"), pk++);
+        const char *cur = cJSON_IsString(cv) ? cv->valuestring : "", *pn = jstr(p, "name");
+        if (cJSON_GetArraySize(vals) < 2) continue;
+        bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
+        const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
+                       : generic ? T("Variant", "변형", "バリエーション") : pn;
         ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
         float vx0 = x + twidth(F_BODY, pl, 12) + 12, vx = vx0;  // values wrap like the action chips
-        for (int i = 0; i < nv; i++) {
-            Font vf = head_or_body(labels[i]); float tw = twidth(vf, labels[i], 13);
+        cJSON_ArrayForEach(v, vals) {
+            cJSON *l = cJSON_GetObjectItem(labs, v->valuestring);
+            const char *lab = cJSON_IsObject(l) ? jlabel(l) : v->valuestring; ui_need(lab);
+            Font vf = head_or_body(lab); float tw = twidth(vf, lab, 13);
             if (vx + tw > x + w) { vx = vx0; y += 20; }
-            if (toggle_text(vf, labels[i], vx, y, 13, i == cur) && i != cur) {
-                snprintf(var_sel, sizeof var_sel, "%s", cJSON_GetArrayItem(vs, i)->valuestring); anim_t = 0;
-            }
+            bool on = !strcmp(cur, v->valuestring);
+            if (toggle_text(vf, lab, vx, y, 13, on) && !on) { sel_set(pn, v->valuestring); anim_t = 0; }
             vx += tw + 14;
         }
-        y += 24;
+        y += 22;
     }
+    if (pk) y += 2;
     Rectangle stg = {x - 6, y, w + 12, R.y + R.height - y - 18};
     nine(UI_INSET, stg, 1, WHITE);
     cJSON *fr = cJSON_GetObjectItem(cl, "frames");

@@ -6,6 +6,8 @@ timelines it plays, one per coin) and each timeline's GroupTracks (top-level gro
 between at run time: Index Yi Sang's normal / Phase2 sets, Ahab's Normal / Upgrade...). Names only label what the
 data already shows; curated labels (limbex/curated) annotate, they never decide what exists.
 """
+import re
+
 from . import identities, timeline
 
 FPS = 30
@@ -41,6 +43,81 @@ def motion_slots(reached):
             if tls:
                 out.append((m.get("_motiondetail"), tls))
     return out
+
+
+LAYER = re.compile(r"^(front|back)$|^donotadj|fx|effect|preview|damage|camera|track group", re.I)  # folders: play together
+PAIRS = {"normal": "upgrade", "nonebuff": "buff", "off": "on", "false": "true", "before": "after"}  # base -> alternative
+TOGGLES = {"iserode", "cartridge", "realisation", "upgrade", "buff", "follower", "unitid"}  # a lone one: on or off
+
+
+def _stem(g):
+    low = g.lower()
+    if g.isdigit():
+        return "#"
+    if low in PAIRS or low in PAIRS.values():
+        return PAIRS.get(low, low)
+    return low.rsplit("_", 1)[0] if "_" in g else None
+
+
+def branches(reads):
+    """The valid group selections of a sequence -> [{"variant": key or None, "groups": set of top-level groups to play}].
+    Folder groups (front/back, FX...) always play. Among the rest, groups of one timeline are alternatives when they
+    drive the same object (cameras aside) or share a name family (0/1, promotion_Before/After, UnitID_n, Normal/Upgrade);
+    unknown names with siblings are exposed one by one. A lone condition (isErode, cartridge...) is on or off; any other
+    lone group plays. Groups in different timelines (coins) are sequential, never alternatives."""
+    parent, bound, layers = {}, {}, set()
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+    for t in reads:
+        here = {}
+        for tr in t["tracks"]:
+            g = _top(tr["group"])
+            if g is None or not (tr.get("clips") or tr.get("infinite")):
+                continue
+            if LAYER.search(g):
+                layers.add(g)
+                continue
+            parent.setdefault(g, g)
+            here.setdefault(g, set())
+            if tr.get("bound") and "camera" not in tr["bound"].lower():
+                here[g].add(tr["bound"])
+        for g, bs in here.items():
+            bound.setdefault(g, set()).update(bs)
+        gs = list(here)
+        for i, x in enumerate(gs):
+            for y in gs[i + 1:]:
+                if (_stem(x) or "?") == (_stem(y) or "?") or here[x] & here[y]:
+                    parent[find(x)] = find(y)
+    comps = {}
+    for g in parent:
+        comps.setdefault(find(g), []).append(g)
+    always, choices = set(layers), []
+    for c in comps.values():
+        c.sort(key=lambda g: (g.lower().rsplit("_", 1)[-1] not in PAIRS, g))  # base first: Normal, Before, off...
+        name = _stem(c[0]) or c[0].lower()
+        if len(c) > 1:
+            choices.append((name if _stem(c[0]) else "branch", [(g, {g}) for g in c]))
+        elif c[0].lower() in TOGGLES or (_stem(c[0]) or "") in TOGGLES:
+            choices.append((name, [(c[0], {c[0]}), ("!" + c[0], set())]))
+        else:
+            always.add(c[0])
+    out = [{"variant": None, "groups": set(always), "choice": [], "params": []}]
+    for name, ch in choices:
+        out = [{"variant": " · ".join(x for x in (o["variant"], k) if x), "groups": o["groups"] | gs, "choice": o["choice"] + [k],
+                "params": o["params"] + [{"name": name, "values": [x for x, _ in ch]}]} for o in out for k, gs in ch]
+    return out
+
+
+def branch_params(brs):
+    return brs[0]["params"] if brs else []
+
+
+def _plays(tr, groups):
+    g = _top(tr["group"])
+    return g is None or bool(LAYER.search(g)) or g in groups or not (tr.get("clips") or tr.get("infinite"))
 
 
 def _top(group):
@@ -101,15 +178,14 @@ def sequences(reached, clips):
                 reads.append(timeline.read(o, dirs[0], identities._target, identities._cls, identities._path))
             except Exception:
                 continue
-        groups = sorted({_top(tr["group"]) for t in reads for tr in t["tracks"] if tr["type"] == "AnimationTrack" and tr["group"]
-                         and (any(_lookup(body, c.get("clip"), c.get("clip_id")) for c in tr["clips"])
-                              or _lookup(body, tr.get("infinite"), tr.get("infinite_id")))})
-        for v in groups or [None]:
+        brs = branches(reads)
+        variants = [b["variant"] for b in brs if b["variant"]]
+        for br in brs:
+            v = br["variant"]
             segs, effects, at = [], [], 0.0
             for t in reads:
                 for tr in t["tracks"]:
-                    g = _top(tr["group"])
-                    if g is not None and g != v:
+                    if not _plays(tr, br["groups"]):
                         continue
                     if tr["type"] == "AnimationTrack":
                         ic = _lookup(body, tr.get("infinite"), tr.get("infinite_id"))
@@ -124,7 +200,8 @@ def sequences(reached, clips):
                 continue
             frames, layers = _sample(segs, at, body)
             out.append({"name": name if v is None else f"{name} · {v}", "action": name, "slot": detail, "group": slot_group(name),
-                        "variant": v, "variants": groups, "timelines": [t["name"] for t in reads], "timeline": True,
+                        "variant": v, "variants": variants, "choice": br["choice"], "params": br["params"],
+                        "timelines": [t["name"] for t in reads], "timeline": True,
                         "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"])})
     return out
 
@@ -175,15 +252,22 @@ def view_sequences(reached, clips, action):
         pa = dirs[0].read_typetree().get("m_PlayableAsset") or {}
         o = identities._target(dirs[0], pa.get("m_FileID", 0), pa.get("m_PathID", 0)) if pa.get("m_PathID") else None
         sets = {"": [o]} if o is not None else {}
-    out, names = [], sorted(k for k in sets if k)
+    out, names, built = [], sorted(k for k in sets if k), []
     for key, tls in sets.items():
-        tracks, effects, at = {}, [], 0.0
+        reads = []
         for o in tls:
             try:
-                t = timeline.read(o, dirs[0], identities._target, identities._cls, identities._path)
+                reads.append(timeline.read(o, dirs[0], identities._target, identities._cls, identities._path))
             except Exception:
                 continue
+        built += [(key, tls, reads, br) for br in branches(reads)]
+    allv = [" · ".join(x for x in (k, br["variant"]) if x) for k, _, _, br in built]
+    for key, tls, reads, br in built:
+        tracks, effects, at = {}, [], 0.0
+        for t in reads:
             for i, tr in enumerate(t["tracks"]):
+                if not _plays(tr, br["groups"]):
+                    continue
                 if tr["type"] == "AnimationTrack":
                     ic = _lookup(body, tr.get("infinite"), tr.get("infinite_id"))
                     segs = ([(at, t["duration"], 0.0, 1.0, ic)] if ic else []) + [
@@ -202,7 +286,10 @@ def view_sequences(reached, clips, action):
             lf, _ = _sample(segs, at, body)
             if lf:
                 layers.append({"front": True, "frames": [dict(f, on=True, dx=0, dy=0, sx=1, sy=1) for f in lf]})
-        out.append({"name": f"{action} · {key}" if key else action, "action": action, "group": "skills", "variant": key or None,
-                    "variants": names, "timelines": [o.peek_name() for o in tls], "timeline": True,
+        v = " · ".join(x for x in (key, br["variant"]) if x) or None
+        sp = [{"name": "set", "values": names}] if key else []
+        out.append({"name": f"{action} · {v}" if v else action, "action": action, "group": "skills", "variant": v,
+                    "variants": [x for x in allv if x], "choice": ([key] if key else []) + br["choice"], "params": sp + br["params"],
+                    "timelines": [o.peek_name() for o in tls], "timeline": True,
                     "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"])})
     return out

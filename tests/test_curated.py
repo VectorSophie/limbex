@@ -19,3 +19,13 @@ def test_curated_labels_annotate_discovered_actions_and_report_stale_ones():
 def test_shipped_curated_files_parse():
     assert curated.load("identity", "10115")["actions"]["S3"]["label"]["en"] == "Scythe"
     assert curated.load("identity", "99999") == {}
+
+
+def test_each_parameter_gets_its_curated_label_and_value_labels():
+    entry = {"params": {"variant": {"label": {"en": "Bullet"}, "values": {"b0": {"en": "Bullet 1"}}}}}
+    ps = [{"name": "set", "values": ["b0", "b1"]}, {"name": "promotion", "values": ["promotion_Before", "promotion_After"]}]
+    out = curated.annotate([{"action": "Corrosion", "variant": "b0 · promotion_Before", "choice": ["b0", "promotion_Before"], "params": ps}], entry)
+    p = out["clips"][0]["params"]
+    assert p[0]["label"] == {"en": "Bullet"} and p[0]["labels"] == {"b0": {"en": "Bullet 1"}}
+    assert "label" not in p[1] and p[1]["labels"] == {}  # unlabelled: internal names
+    assert out["stale"] == []
