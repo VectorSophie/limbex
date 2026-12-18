@@ -18,6 +18,7 @@ computer. Limbus Company and its art, fonts, audio and text belong to Project Mo
 | texture2ddecoder, etcpak, astc-encoder-py, tpk_ar | MIT / Apache-2.0 / BSD (see each `.dist-info`) | `…/site-packages/` | https://github.com/K0lb3 |
 | fsspec | BSD-3-Clause | `…/site-packages/fsspec` | https://github.com/fsspec/filesystem_spec |
 | attrs | MIT | `…/site-packages/attrs` | https://github.com/python-attrs/attrs |
+| archspec | Apache-2.0 OR MIT | `…/site-packages/archspec` | https://github.com/archspec/archspec — licence in its `.dist-info` |
 | vgmstream r2168 | ISC (+ bundled codec licences) | `tools/vgmstream/` | https://github.com/vgmstream/vgmstream — licence files in `tools/vgmstream/` |
 
 Not included: the Spine converter (SpineSkeletonDataConverter by wang606, PolyForm Noncommercial 1.0.0). limbex
