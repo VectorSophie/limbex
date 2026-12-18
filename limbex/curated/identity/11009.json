@@ -1,0 +1,17 @@
+{
+ "entity": "Dawn Office Fixer Sinclair",
+ "about": "Two prefabs: base and *_Awaken (timelines SInclair_Philip_Awaken_*). Awaken is the Volatile E.G.O::Waxen Pinion state of passive 'Unstable Shell of Ego'; in it Stigmatize becomes Blazing Strike. Groups 0/1/2 inside the Awaken clips are unlabelled (group 2 tracks are muted in the timelines).",
+ "params": {
+  "form": {
+   "label": {"en": "Form", "kr": "형태", "jp": "形態"},
+   "scope": "global",
+   "source": "game",
+   "confidence": "confirmed",
+   "evidence": "passive 1100902 'Unstable Shell of Ego': 'enter the Volatile E.G.O::Waxen Pinion state'; skills reference 'When in a Volatile E.G.O state'",
+   "values": {
+    "base": {"en": "Normal", "kr": "일반", "jp": "通常"},
+    "Awaken": {"en": "Volatile E.G.O::Waxen Pinion", "kr": "불안정 E.G.O::밀랍날개", "jp": "不安定E.G.O::蜜蝋の翼"}
+   }
+  }
+ }
+}

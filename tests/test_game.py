@@ -380,7 +380,7 @@ def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
     segments, and the effects it switches on with their windows (SKL3_1 at 0.883 s in coin 1)."""
     from limbex import preview
     r = preview.anim(game_catalog, "identity", "10808", tmp_path)
-    (tl,) = [c for c in r["clips"] if c.get("action") == "S3" and c.get("variant") in (None, "Normal")][:1]
+    (tl,) = [c for c in r["clips"] if c.get("action") == "S3" and "Normal" in (c.get("choice") or [])][:1]
     assert tl.get("timeline") and len(tl["frames"]) > 60 and any(f.get("file") for f in tl["frames"])
     first = [e for e in tl["effects"] if e["target"].endswith("SKL3_1")]
     assert first and abs(first[0]["t"] - 0.883) < 0.01 and first[0]["d"] > 0
@@ -622,3 +622,41 @@ def test_story_art_folders_and_npcs_are_browsable_and_export(game_catalog, tmp_p
     k = next(k for k in npc if "Newbie_A" in k)
     _, man = _export(game_catalog, [k], tmp_path / "n", kind="npc")
     assert any(f["path"].endswith(".png") for it in man["items"] for f in it["files"])
+
+
+def test_conditional_endings_and_additional_actors_are_separate_parameters(game_catalog, tmp_path):
+    """Ahab S3: knockback ending x Normal/Upgrade (independent, 4 combinations); Faust (10216) following another unit's
+    skill: whose (UnitID_n, 3 branches); W Corp Yi Sang S3: Normal / Success ending."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+
+    def params(key, action):
+        cs = [c for c in preview.anim(game_catalog, "identity", key, tmp_path)["clips"] if c.get("action") == action]
+        return cs, {p["name"]: p["values"] for c in cs for p in c.get("params", [])}
+    cs, ps = params("10808", "S3")
+    assert ps.get("knockback") == ["KnockBack_false", "KnockBack_true"] and ps.get("upgrade") == ["Normal", "Upgrade"]
+    assert len({tuple(c["choice"]) for c in cs}) == 4
+    _, ps = params("10216", "Follow S8")  # CharacterAppearanceFollowProfile: her part in another unit's skill
+    assert ps.get("unitid") == ["UnitID_10216", "UnitID_10316", "UnitID_11017"]
+    _, ps = params("10106", "S3")
+    assert ps.get("yisang_wcorp") == ["Yisang_WCorp_Normal", "Yisang_WCorp_Success"]
+
+
+def test_exported_frames_match_the_inspector_compositor(game_catalog, tmp_path):
+    from PIL import ImageChops, Image
+    from limbex import catalog, preview, render
+    catalog.rebuild_entities(game_catalog, GAME)
+    clips = preview.anim(game_catalog, "identity", "10106", tmp_path / "app")["clips"]
+    c = next(c for c in clips if c.get("action") == "S1" and c.get("timeline"))
+    sel = [{"kind": "identity", "key": "10106", "anim": {"actions": ["S1"]}}]
+    from limbex import export, unity
+    from limbex.backend import scheduler
+    from limbex.backend.lifetime import worker_init
+    s = scheduler.Scheduler(2, scheduler.default_budget(), {}, initializer=worker_init,
+                            initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    export.run(game_catalog, sel, export.Options(contents={"identity": ["animations"]}), tmp_path / "o", s, None, lambda: False, "t")
+    f = next((tmp_path / "o").rglob("animations/S1/frame_0010.png"))
+    ts = render.times(c, 30)
+    box = render.bounds([render.parts(c, t) for t in ts])
+    want = render.compose(c, ts[10], box)
+    assert ImageChops.difference(Image.open(f).convert("RGBA"), want).getbbox() is None

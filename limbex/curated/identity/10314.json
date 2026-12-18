@@ -1,0 +1,17 @@
+{
+ "entity": "The Index Proxy - Effloresced E.G.O::Procuration Don Quixote",
+ "about": "Two prefabs: base and *_Awaken (timelines Donquixote_Index_Disciple_Awaken_*, incl. Transform). Awaken is the Effloresced E.G.O::Procuration state of passive 'Unlock / Effloresced E.G.O::Procuration'; its skills are Let These Hands be the Proxy with Which... / Procuration: Engrave / Procuration: Annihilate / Compulsory Unlock (the engine still shows the base skill names on those clips). Groups 0/1 in Awaken S3 are unlabelled.",
+ "params": {
+  "form": {
+   "label": {"en": "Form", "kr": "형태", "jp": "形態"},
+   "scope": "global",
+   "source": "game",
+   "confidence": "confirmed",
+   "evidence": "passive 1031404 'Unlock / Effloresced E.G.O::Procuration': 'consume 15 SP to enter Effloresced E.G.O::Procuration state'",
+   "values": {
+    "base": {"en": "Normal", "kr": "일반", "jp": "通常"},
+    "Awaken": {"en": "Effloresced E.G.O::Procuration", "kr": "개화 E.G.O::대행", "jp": "開花E.G.O::代行"}
+   }
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "entity": "Haute Couture:: Le Noir Footwear Hall Ryoshu",
+ "about": "Group Realisation (effect-only tracks, e.g. Fx_PC_Ryoshu_LaNoir_RealisationTrail1) is a lone toggle. Its name is the game's status id RealisationAlly/Realisation = 'Armure Éveillée', which her skills consume.",
+ "params": {
+  "realisation": {
+   "label": {
+    "en": "Armure Éveillée",
+    "kr": "아르뮈르 에비이예",
+    "jp": "アルミュール・エヴェイエ"
+   },
+   "scope": "global",
+   "source": "game",
+   "confidence": "inferred",
+   "evidence": "group name = status id Realisation/RealisationAlly (Localize Bufs: 'Armure Éveillée'); skills 1041601-05 consume [RealisationAlly]",
+   "values": {
+    "Realisation": {
+     "en": "With Armure Éveillée",
+     "kr": "아르뮈르 에비이예 있음",
+     "jp": "アルミュール・エヴェイエあり"
+    },
+    "!Realisation": {
+     "en": "Without Armure Éveillée",
+     "kr": "아르뮈르 에비이예 없음",
+     "jp": "アルミュール・エヴェイエなし"
+    }
+   }
+  }
+ }
+}

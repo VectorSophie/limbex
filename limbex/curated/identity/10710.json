@@ -1,0 +1,17 @@
+{
+ "entity": "Wild Hunt Heathcliff",
+ "about": "Two prefabs: the base one and *_Ride (timelines Heathclif_WHunt_Ride_*). Ride is Heathcliff mounted on Dullahan, the status his passive 'Dullahan' and skill 'O Dullahan...!' grant; the wiki calls gaining it 'mounts Dullahan'.",
+ "params": {
+  "form": {
+   "label": {"en": "Form", "kr": "형태", "jp": "形態"},
+   "scope": "global",
+   "source": "https://limbuscompany.wiki.gg/wiki/Wild_Hunt_Heathcliff",
+   "confidence": "confirmed",
+   "evidence": "Ride prefab = *_Ride timelines incl. Ride_Start; wiki passive: 'Lose 5 SP every time this unit mounts Dullahan'; game passive/status name Dullahan (듀라한 / デュラハン)",
+   "values": {
+    "base": {"en": "Without Dullahan", "kr": "듀라한 없음", "jp": "デュラハンなし"},
+    "Ride": {"en": "Mounted on Dullahan", "kr": "듀라한 탑승", "jp": "デュラハン騎乗"}
+   }
+  }
+ }
+}

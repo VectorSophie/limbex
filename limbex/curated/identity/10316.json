@@ -1,0 +1,29 @@
+{
+ "entity": "Wedge Office Fixer Don Quixote",
+ "about": "Link skills (timelines <id>_S5_Link_*, _S8_Solo_*) hold groups UnitID_<identity id>, each driving that identity's actor. The values are labelled with the game's identity names; whether the groups play together (all present partners) or as alternatives is not established.",
+ "params": {
+  "unitid": {
+   "label": {
+    "en": "Partner identity",
+    "kr": "협력 인격",
+    "jp": "協力人格"
+   },
+   "scope": "action",
+   "source": "game",
+   "confidence": "confirmed",
+   "evidence": "UnitID_<n> = identity id n (Localize Personalities); group tracks play that identity's animations (e.g. Donquixote_Wedge_*, Faust_Yuna_S6)",
+   "values": {
+    "UnitID_10316": {
+     "en": "Wedge Office Fixer Don Quixote",
+     "kr": "쐐기 사무소 해결사 돈키호테",
+     "jp": "楔事務所 フィクサー ドンキホーテ"
+    },
+    "UnitID_11017": {
+     "en": "Wedge Office Fixer Sinclair",
+     "kr": "쐐기 사무소 해결사 싱클레어",
+     "jp": "楔事務所 フィクサー シンクレア"
+    }
+   }
+  }
+ }
+}

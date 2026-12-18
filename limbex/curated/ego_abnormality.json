@@ -1,0 +1,957 @@
+{
+ "about": "E.G.O id -> the Abnormality it is extracted from. Source \"game\": the abName field of the E.G.O skills (Localize/*/Skills_Ego*.json), checked against limbuscompany.wiki.gg List_of_Abnormalities. Base E.G.O (manifested by the Sinner) are left out.",
+ "20102": {
+  "abnormality": {
+   "en": "Scorched Girl",
+   "kr": "불타버린 소녀",
+   "jp": "燃え尽きた少女"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20103": {
+  "abnormality": {
+   "en": "Pagoda Veneration",
+   "kr": "탑돌이",
+   "jp": "塔右饒"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20104": {
+  "abnormality": {
+   "en": "Wayward Passenger",
+   "kr": "길 잃은 승객",
+   "jp": "道を失った乗客"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20105": {
+  "abnormality": {
+   "en": "Drifting Fox",
+   "kr": "떠돌이 여우",
+   "jp": "さすらいの狐"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20106": {
+  "abnormality": {
+   "en": "Portrait of a Certain Day",
+   "kr": "어느 날의 초상",
+   "jp": "在りし日の肖像"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20107": {
+  "abnormality": {
+   "en": "Der Fluchschütze",
+   "kr": "흉탄의 사수",
+   "jp": "凶弾の射手"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20108": {
+  "abnormality": {
+   "en": "Butterfly of Entangled Lives [羅生蝶]",
+   "kr": "나생접[羅生蝶]",
+   "jp": "羅生蝶"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20109": {
+  "abnormality": {
+   "en": "Funeral of the Dead Butterflies",
+   "kr": "죽은 나비들의 장례",
+   "jp": "死んだ蝶たちの葬儀"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20202": {
+  "abnormality": {
+   "en": "Headless Ichthys",
+   "kr": "단수어",
+   "jp": "断首魚"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20203": {
+  "abnormality": {
+   "en": "Hurting Teddy Bear",
+   "kr": "아파하는 테디",
+   "jp": "痛がるテディ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20204": {
+  "abnormality": {
+   "en": "Alleyway Watchdog",
+   "kr": "골목파수견",
+   "jp": "路地の番犬"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20205": {
+  "abnormality": {
+   "en": "Skin Prophet",
+   "kr": "살갗 예언자",
+   "jp": "皮膚の予言者"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20206": {
+  "abnormality": {
+   "en": "Time Duck",
+   "kr": "시간오리",
+   "jp": "時間アヒル"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20207": {
+  "abnormality": {
+   "en": "Rose Hunter",
+   "kr": "장미 사냥꾼",
+   "jp": "薔薇の狩人"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20208": {
+  "abnormality": {
+   "en": "Sleeping Bag of a Bygone Day",
+   "kr": "지난 날의 침낭",
+   "jp": "過ぎ去りし日の寝袋"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20209": {
+  "abnormality": {
+   "en": "Kal'tsit",
+   "kr": "켈시",
+   "jp": "ケルシー"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20210": {
+  "abnormality": {
+   "en": "Ardor Blossom Moth",
+   "kr": "홍염나방",
+   "jp": "紅炎蛾"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20211": {
+  "abnormality": {
+   "en": "Hollowed Man",
+   "kr": "구멍난 사람",
+   "jp": "穴の開いた人"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20302": {
+  "abnormality": {
+   "en": "Headless Ichthys",
+   "kr": "단수어",
+   "jp": "断首魚"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20303": {
+  "abnormality": {
+   "en": "Alleyway Watchdog",
+   "kr": "골목파수견",
+   "jp": "路地の番犬"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20304": {
+  "abnormality": {
+   "en": "Basilisoup",
+   "kr": "바질리스프크",
+   "jp": "バジリスープク"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20305": {
+  "abnormality": {
+   "en": "Pagoda Veneration",
+   "kr": "탑돌이",
+   "jp": "塔右饒"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20306": {
+  "abnormality": {
+   "en": "Dreaming Electric Sheep",
+   "kr": "꿈꾸는 전기양",
+   "jp": "夢見る電気羊"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20307": {
+  "abnormality": {
+   "en": "Four-hundred Roses",
+   "kr": "사백송이의 장미",
+   "jp": "四百輪の薔薇"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20308": {
+  "abnormality": {
+   "en": "So That No One Will Cry",
+   "kr": "누구도 울지 않도록",
+   "jp": "誰も泣かぬように"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20309": {
+  "abnormality": {
+   "en": "The Queen of Hatred",
+   "kr": "증오의 여왕",
+   "jp": "憎しみの女王"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20310": {
+  "abnormality": {
+   "en": "Will You Play?",
+   "kr": "놀아줄래",
+   "jp": "あそんで？"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20402": {
+  "abnormality": {
+   "en": "Scorched Girl",
+   "kr": "불타버린 소녀",
+   "jp": "燃え尽きた少女"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20403": {
+  "abnormality": {
+   "en": "Spider Bud",
+   "kr": "거미봉오리",
+   "jp": "蜘蛛のつぼみ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20404": {
+  "abnormality": {
+   "en": "Spider Bud",
+   "kr": "거미봉오리",
+   "jp": "蜘蛛のつぼみ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20405": {
+  "abnormality": {
+   "en": "Wellcheers",
+   "kr": "웰치어스",
+   "jp": "ウェルチアース"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20406": {
+  "abnormality": {
+   "en": "Dream-Devouring Siltcurrent",
+   "kr": "꿈먹는 탁류",
+   "jp": "夢貪る濁流"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20407": {
+  "abnormality": {
+   "en": "Spiral of Contempt",
+   "kr": "경멸의 나선",
+   "jp": "軽蔑の螺旋"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20408": {
+  "abnormality": {
+   "en": "Sleeping Bag of a Bygone Day",
+   "kr": "지난 날의 침낭",
+   "jp": "過ぎ去りし日の寝袋"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20409": {
+  "abnormality": {
+   "en": "Butterfly of Entangled Lives [羅生蝶]",
+   "kr": "나생접[羅生蝶]",
+   "jp": "羅生蝶"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20502": {
+  "abnormality": {
+   "en": "You Want To Get Beat? Hurtily?",
+   "kr": "너 맞아볼래? 매우?",
+   "jp": "お前ぶたれたい？しこたま？"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20503": {
+  "abnormality": {
+   "en": "Heavenly Executor’s Scribe",
+   "kr": "하늘 집행관의 보좌",
+   "jp": "天の執行官の補佐"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20504": {
+  "abnormality": {
+   "en": "Brazen Bull",
+   "kr": "놋쇠 황소",
+   "jp": "真鍮の雄牛"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20505": {
+  "abnormality": {
+   "en": "Forsaken Murderer",
+   "kr": "버려진 살인마",
+   "jp": "捨てられた殺人鬼"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20506": {
+  "abnormality": {
+   "en": "Dreaming Electric Sheep",
+   "kr": "꿈꾸는 전기양",
+   "jp": "夢見る電気羊"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20507": {
+  "abnormality": {
+   "en": "Four-hundred Roses",
+   "kr": "사백송이의 장미",
+   "jp": "四百輪の薔薇"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20508": {
+  "abnormality": {
+   "en": "Steam Transport Machine",
+   "kr": "증기 운반 기계",
+   "jp": "蒸気運搬機械"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20509": {
+  "abnormality": {
+   "en": "Geseundae",
+   "kr": "그슨대",
+   "jp": "グスンデ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20510": {
+  "abnormality": {
+   "en": "Hollowed Man",
+   "kr": "구멍난 사람",
+   "jp": "穴の開いた人"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20602": {
+  "abnormality": {
+   "en": "Pink Shoes",
+   "kr": "분홍신",
+   "jp": "桃色の靴"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20603": {
+  "abnormality": {
+   "en": "Wayward Passenger",
+   "kr": "길 잃은 승객",
+   "jp": "道を失った乗客"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20604": {
+  "abnormality": {
+   "en": "Wellcheers",
+   "kr": "웰치어스",
+   "jp": "ウェルチアース"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20605": {
+  "abnormality": {
+   "en": "Ambling Pearl",
+   "kr": "걷는 진주",
+   "jp": "歩く真珠"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20606": {
+  "abnormality": {
+   "en": "Blubbering Toad",
+   "kr": "울음 두꺼비",
+   "jp": "泣きヒキガエル"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20607": {
+  "abnormality": {
+   "en": "Rose Hunter",
+   "kr": "장미 사냥꾼",
+   "jp": "薔薇の狩人"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20608": {
+  "abnormality": {
+   "en": "Yinglong",
+   "kr": "응룡",
+   "jp": "応龍"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20609": {
+  "abnormality": {
+   "en": "Ling",
+   "kr": "링",
+   "jp": "リィン"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20610": {
+  "abnormality": {
+   "en": "Resident of Metropolaris",
+   "kr": "메트로폴라리스의 주민",
+   "jp": "メトロポラリスの住民"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20611": {
+  "abnormality": {
+   "en": "The Knight of Despair",
+   "kr": "절망의 기사",
+   "jp": "絶望の騎士"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20702": {
+  "abnormality": {
+   "en": "Alleyway Watchdog",
+   "kr": "골목파수견",
+   "jp": "路地の番犬"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20703": {
+  "abnormality": {
+   "en": "Shock Centipede",
+   "kr": "충격 지네",
+   "jp": "衝撃ムカデ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20704": {
+  "abnormality": {
+   "en": "My Form Empties",
+   "kr": "나는 비워내느니",
+   "jp": "我、空に至れり"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20705": {
+  "abnormality": {
+   "en": "Sandolph",
+   "kr": "산돌프",
+   "jp": "サンドルフ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20706": {
+  "abnormality": {
+   "en": "The King in Binds",
+   "kr": "묶인 왕",
+   "jp": "縛られた王"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20707": {
+  "abnormality": {
+   "en": "Der Fluchschütze",
+   "kr": "흉탄의 사수",
+   "jp": "凶弾の射手"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20708": {
+  "abnormality": {
+   "en": "Clockwork-Time-Roly-Poly",
+   "kr": "태엽장치시간오뚝이",
+   "jp": "ゼンマイ装置時間起き上がりこぼし"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20709": {
+  "abnormality": {
+   "en": "Kqe-1j-23",
+   "kr": "Kqe-1j-23",
+   "jp": "Kqe-1j-23"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20802": {
+  "abnormality": {
+   "en": "Pink Shoes",
+   "kr": "분홍신",
+   "jp": "桃色の靴"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20803": {
+  "abnormality": {
+   "en": "Ardor Blossom Moth",
+   "kr": "홍염나방",
+   "jp": "紅炎蛾"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20804": {
+  "abnormality": {
+   "en": "Brazen Bull",
+   "kr": "놋쇠 황소",
+   "jp": "真鍮の雄牛"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20805": {
+  "abnormality": {
+   "en": "Dream-Devouring Siltcurrent",
+   "kr": "꿈먹는 탁류",
+   "jp": "夢貪る濁流"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20806": {
+  "abnormality": {
+   "en": "Fairy Festival",
+   "kr": "요정의 축제",
+   "jp": "妖精の祭典"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20807": {
+  "abnormality": {
+   "en": "Portrait of a Certain Day",
+   "kr": "어느 날의 초상",
+   "jp": "在りし日の肖像"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20808": {
+  "abnormality": {
+   "en": "Cozy Bed",
+   "kr": "아늑한 침대",
+   "jp": "心地よいベッド"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20809": {
+  "abnormality": {
+   "en": "Centipede Apostle",
+   "kr": "지네사도",
+   "jp": "百足の使徒"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20810": {
+  "abnormality": {
+   "en": "Skadi",
+   "kr": "스카디",
+   "jp": "スカジ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20811": {
+  "abnormality": {
+   "en": "Yinglong",
+   "kr": "응룡",
+   "jp": "応龍"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20902": {
+  "abnormality": {
+   "en": "Scorched Girl",
+   "kr": "불타버린 소녀",
+   "jp": "燃え尽きた少女"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20903": {
+  "abnormality": {
+   "en": "Baba Yaga",
+   "kr": "바바야가",
+   "jp": "バーバヤーガ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20904": {
+  "abnormality": {
+   "en": "Ambling Pearl",
+   "kr": "걷는 진주",
+   "jp": "歩く真珠"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20905": {
+  "abnormality": {
+   "en": "Heavenly Executor’s Scribe",
+   "kr": "하늘 집행관의 보좌",
+   "jp": "天の執行官の補佐"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20906": {
+  "abnormality": {
+   "en": "The Red Shoes",
+   "kr": "빨간 구두",
+   "jp": "赤い靴"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20907": {
+  "abnormality": {
+   "en": "Hurting Teddy Bear",
+   "kr": "아파하는 테디",
+   "jp": "痛がるテディ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20908": {
+  "abnormality": {
+   "en": "Burning Duchess",
+   "kr": "작열공작",
+   "jp": "灼熱公爵"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20909": {
+  "abnormality": {
+   "en": "Sunset Wayfarer",
+   "kr": "노을 나그네",
+   "jp": "夕焼けの旅人"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "20910": {
+  "abnormality": {
+   "en": "Wandering Heart",
+   "kr": "길 잃은 마음",
+   "jp": "道を失った心"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21002": {
+  "abnormality": {
+   "en": "Doomsday Calendar",
+   "kr": "종말달력",
+   "jp": "終末カレンダー"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21003": {
+  "abnormality": {
+   "en": "Basilisoup",
+   "kr": "바질리스프크",
+   "jp": "バジリスープク"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21004": {
+  "abnormality": {
+   "en": "Faelantern",
+   "kr": "요정초롱",
+   "jp": "妖精提灯"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21005": {
+  "abnormality": {
+   "en": "Skin Prophet",
+   "kr": "살갗 예언자",
+   "jp": "皮膚の予言者"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21006": {
+  "abnormality": {
+   "en": "Blubbering Toad",
+   "kr": "울음 두꺼비",
+   "jp": "泣きヒキガエル"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21007": {
+  "abnormality": {
+   "en": "Hurting Teddy Bear",
+   "kr": "아파하는 테디",
+   "jp": "痛がるテディ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21008": {
+  "abnormality": {
+   "en": "Yinglong",
+   "kr": "응룡",
+   "jp": "応龍"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21009": {
+  "abnormality": {
+   "en": "Singing Machine",
+   "kr": "노래하는 기계",
+   "jp": "歌う機械"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21102": {
+  "abnormality": {
+   "en": "Ebony Queen's Apple",
+   "kr": "흑단여왕의 사과",
+   "jp": "黒檀女王の林檎"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21103": {
+  "abnormality": {
+   "en": "My Form Empties",
+   "kr": "나는 비워내느니",
+   "jp": "我、空に至れり"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21104": {
+  "abnormality": {
+   "en": "Drifting Fox",
+   "kr": "떠돌이 여우",
+   "jp": "さすらいの狐"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21105": {
+  "abnormality": {
+   "en": "Sandolph",
+   "kr": "산돌프",
+   "jp": "サンドルフ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21106": {
+  "abnormality": {
+   "en": "The King in Binds",
+   "kr": "묶인 왕",
+   "jp": "縛られた王"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21107": {
+  "abnormality": {
+   "en": "Wayward Passenger",
+   "kr": "길 잃은 승객",
+   "jp": "道を失った乗客"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21108": {
+  "abnormality": {
+   "en": "Der Freischütz",
+   "kr": "마탄의 사수",
+   "jp": "魔弾の射手"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21109": {
+  "abnormality": {
+   "en": "Will You Play?",
+   "kr": "놀아줄래",
+   "jp": "あそんで？"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21202": {
+  "abnormality": {
+   "en": "Golden Apple",
+   "kr": "황금빛의 사과",
+   "jp": "黄金色の林檎"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21203": {
+  "abnormality": {
+   "en": "Faelantern",
+   "kr": "요정초롱",
+   "jp": "妖精提灯"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21204": {
+  "abnormality": {
+   "en": "Shock Centipede",
+   "kr": "충격 지네",
+   "jp": "衝撃ムカデ"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21205": {
+  "abnormality": {
+   "en": "Sign of Roses",
+   "kr": "장미 표지판",
+   "jp": "薔薇の表示板"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21206": {
+  "abnormality": {
+   "en": "Portrait of a Certain Day",
+   "kr": "어느 날의 초상",
+   "jp": "在りし日の肖像"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21207": {
+  "abnormality": {
+   "en": "Funeral of the Dead Butterflies",
+   "kr": "죽은 나비들의 장례",
+   "jp": "死んだ蝶たちの葬儀"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21208": {
+  "abnormality": {
+   "en": "Cozy Bed",
+   "kr": "아늑한 침대",
+   "jp": "心地よいベッド"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21209": {
+  "abnormality": {
+   "en": "Młynar",
+   "kr": "무에나",
+   "jp": "ムリナール"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ },
+ "21210": {
+  "abnormality": {
+   "en": "Kqe-1j-23",
+   "kr": "Kqe-1j-23",
+   "jp": "Kqe-1j-23"
+  },
+  "source": "game",
+  "confidence": "confirmed"
+ }
+}

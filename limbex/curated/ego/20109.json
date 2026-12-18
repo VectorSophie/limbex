@@ -1,0 +1,17 @@
+{
+ "entity": "Solemn Lament (Yi Sang)",
+ "about": "Every E.G.O view has two mutually exclusive timeline groups promotion_Before / promotion_After that toggle (m_IsActive) objects outside the view prefab; in Dimension Shredder (21107) the same groups are bound to the view's SkillMaps (battle background) object. Game code names them with the battle map/skybox (promotionMapSprite, nonPromotionSkyboxMat, SetSkyboxPromotionBefore), and the wiki says Threadspin Tier 3 replaces the battle background with the Abnormality's during the E.G.O animation. The Before/After = below/at Threadspin III mapping is inferred from that, not stated by a source.",
+ "params": {
+  "promotion": {
+   "label": {"en": "Threadspin", "kr": "환상 해석 단계", "jp": "幻想解析段階"},
+   "scope": "global",
+   "source": "https://limbuscompany.wiki.gg/wiki/E.G.O/Gameplay",
+   "confidence": "inferred",
+   "evidence": "global-metadata symbols promotionMapSprite / nonPromotionSkyboxMat / skyboxMat_promotionBefore; wiki: 'reaching Threadspin Tier 3 will cause the battle background to be replaced by the Abnormality's ... during the E.G.O's attack animation'; tier term from Localize ego_gacksung_grade",
+   "values": {
+    "promotion_Before": {"en": "Below Threadspin III (battle background)", "kr": "환상 해석 3단계 미만 (전투 배경)", "jp": "幻想解析3段階未満（戦闘背景）"},
+    "promotion_After": {"en": "Threadspin III+ (Abnormality background)", "kr": "환상 해석 3단계 이상 (환상체 배경)", "jp": "幻想解析3段階以上（幻想体背景）"}
+   }
+  }
+ }
+}

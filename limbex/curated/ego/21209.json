@@ -1,0 +1,29 @@
+{
+ "entity": "Unbrilliant Glory (Gregor)",
+ "about": "Awakening view has timelineInfo_1 (timelines SkillViewEGO_2120911_*) and timelineInfo_2 (intro + SkillViewEGO_2120912_*): the two Awakening skills 2120911 / 2120912; 2120912 activates instead at 1+ [MlynarWaiting].",
+ "params": {
+  "set": {
+   "label": {
+    "en": "Skill",
+    "kr": "스킬",
+    "jp": "スキル"
+   },
+   "scope": "action",
+   "source": "game",
+   "confidence": "confirmed",
+   "evidence": "timeline names carry the skill ids; names from Localize Skills_Ego (2120911 'Unbrilliant Glory - Flowing', 2120912 '... - Incandescence')",
+   "values": {
+    "timelineInfo_1": {
+     "en": "Unbrilliant Glory - Flowing",
+     "kr": "눈부시지 않은 영광 - 유수(流水)",
+     "jp": "輝かざる栄光 - 流水"
+    },
+    "timelineInfo_2": {
+     "en": "Unbrilliant Glory - Incandescence",
+     "kr": "눈부시지 않은 영광 - 광휘(光輝)",
+     "jp": "輝かざる栄光 - 光輝"
+    }
+   }
+  }
+ }
+}

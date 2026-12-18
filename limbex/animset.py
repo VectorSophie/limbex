@@ -75,7 +75,7 @@ def branches(reads):
         here = {}
         for tr in t["tracks"]:
             g = _top(tr["group"])
-            if g is None or not (tr.get("clips") or tr.get("infinite")):
+            if g is None or not (tr.get("clips") or tr.get("infinite") or tr.get("markers")):
                 continue
             if LAYER.search(g):
                 layers.add(g)
@@ -117,7 +117,20 @@ def branch_params(brs):
 
 def _plays(tr, groups):
     g = _top(tr["group"])
-    return g is None or bool(LAYER.search(g)) or g in groups or not (tr.get("clips") or tr.get("infinite"))
+    return g is None or bool(LAYER.search(g)) or g in groups or not (tr.get("clips") or tr.get("infinite") or tr.get("markers"))
+
+
+def follow_profiles(reached):
+    """[(slot detail, [TimelineAssets])] from CharacterAppearanceFollowProfile: what the unit plays when it follows
+    another unit's skill (additional actors; UnitID_n groups inside pick the lead unit)."""
+    out = []
+    for o in reached.values():
+        if o.type.name == "MonoBehaviour" and identities._cls(o) == "CharacterAppearanceFollowProfile":
+            t = o.read_typetree()
+            tls = [identities._target(o, r.get("m_FileID", 0), r["m_PathID"]) for r in t.get("timelines") or [] if r.get("m_PathID")]
+            if tls and t.get("motion") is not None:
+                out.append((t["motion"], [x for x in tls if x is not None]))
+    return out
 
 
 def _top(group):
@@ -167,8 +180,8 @@ def sequences(reached, clips):
         return []
     body = _index(clips)
     out, seen = [], set()
-    for detail, tls in slots:
-        name = slot_name(detail)
+    for detail, tls, follow in [(d, t, False) for d, t in slots] + [(d, t, True) for d, t in follow_profiles(reached)]:
+        name = ("Follow " if follow else "") + slot_name(detail)
         if name in seen:  # several appearance components can repeat a slot
             continue
         seen.add(name)
@@ -182,7 +195,7 @@ def sequences(reached, clips):
         variants = [b["variant"] for b in brs if b["variant"]]
         for br in brs:
             v = br["variant"]
-            segs, effects, audio, at = [], [], [], 0.0
+            segs, effects, audio, events, at = [], [], [], [], 0.0
             for t in reads:
                 for tr in t["tracks"]:
                     if not _plays(tr, br["groups"]):
@@ -197,15 +210,16 @@ def sequences(reached, clips):
                                 for c in tr["clips"] if c.get("target")]
                     audio += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "event": c["event"]}
                               for c in tr["clips"] if c.get("event")]
+                    events += [dict(mk, t=round(at + mk["time"], 3)) for mk in tr.get("markers") or []]  # moves, stuns...: listed, not applied
                 at += t["duration"]
             if not segs:
                 continue
             frames, layers = _sample(segs, at, body)
-            out.append({"name": name if v is None else f"{name} · {v}", "action": name, "slot": detail, "group": slot_group(name),
+            out.append({"name": name if v is None else f"{name} · {v}", "action": name, "slot": detail, "group": "extra" if follow else slot_group(name),
                         "variant": v, "variants": variants, "choice": br["choice"], "params": br["params"],
                         "timelines": [t["name"] for t in reads], "timeline": True,
                         "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"]),
-                        "audio": sorted(audio, key=lambda e: e["t"])})
+                        "audio": sorted(audio, key=lambda e: e["t"]), "events": sorted(events, key=lambda e: e["t"])})
     return out
 
 
@@ -271,7 +285,7 @@ def view_sequences(reached, clips, action, placer=None):
         built += [(key, tls, reads, br) for br in branches(reads)]
     allv = [" · ".join(x for x in (k, br["variant"]) if x) for k, _, _, br in built]
     for key, tls, reads, br in built:
-        tracks, effects, audio, at = {}, [], [], 0.0
+        tracks, effects, audio, events, at = {}, [], [], [], 0.0
         for t in reads:
             for i, tr in enumerate(t["tracks"]):
                 if not _plays(tr, br["groups"]):
@@ -287,6 +301,7 @@ def view_sequences(reached, clips, action, placer=None):
                             for c in tr["clips"] if c.get("target")]
                 audio += [{"t": round(at + c["start"], 3), "d": round(c["duration"], 3), "event": c["event"]}
                           for c in tr["clips"] if c.get("event")]
+                events += [dict(mk, t=round(at + mk["time"], 3)) for mk in tr.get("markers") or []]  # moves, stuns...: listed, not applied
             at += t["duration"]
         if not tracks:
             continue
@@ -322,5 +337,5 @@ def view_sequences(reached, clips, action, placer=None):
                     "variants": [x for x in allv if x], "choice": ([key] if key else []) + br["choice"], "params": sp + br["params"],
                     "timelines": [o.peek_name() for o in tls], "timeline": True,
                     "frames": frames, "layers": layers, "effects": sorted(effects, key=lambda e: e["t"]),
-                        "audio": sorted(audio, key=lambda e: e["t"])})
+                        "audio": sorted(audio, key=lambda e: e["t"]), "events": sorted(events, key=lambda e: e["t"])})
     return out

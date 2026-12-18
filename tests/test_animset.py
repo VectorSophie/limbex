@@ -46,3 +46,11 @@ def test_each_branch_names_its_choice_per_parameter():
     b = animset.branches([_tl(("add_1", ""), ("add_2", ""), ("isErode", ""))])
     assert [x["choice"] for x in b][:2] == [["add_1", "isErode"], ["add_1", "!isErode"]]
     assert animset.branch_params(b) == [{"name": "add", "values": ["add_1", "add_2"]}, {"name": "iserode", "values": ["isErode", "!isErode"]}]
+
+
+def test_groups_that_only_carry_markers_are_branches_too():
+    """Ahab S3's KnockBack_true / _false hold only marker tracks (stun timing, relative vs to-target moves)."""
+    t = {"name": "t", "duration": 1.0, "tracks": [
+        {"type": "CharacterAppearanceTimelineTrack", "name": "a", "group": "KnockBack_true", "bound": None, "clips": [], "markers": [{"time": 0, "type": "Stun"}]},
+        {"type": "CharacterAppearanceTimelineTrack", "name": "b", "group": "KnockBack_false", "bound": None, "clips": [], "markers": [{"time": 1, "type": "Stun"}]}]}
+    assert {b["variant"] for b in animset.branches([t])} == {"KnockBack_false", "KnockBack_true"}

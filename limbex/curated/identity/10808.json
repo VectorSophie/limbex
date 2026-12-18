@@ -1,0 +1,29 @@
+{
+ "entity": "The Pequod Captain Ishmael",
+ "about": "S3 Harpoon of Obsession: groups Normal / Upgrade in its last timeline; Upgrade adds a longer camera, extra effects (FX_PC_5_Ishmael_Ahab_3S, _Smoking, _SKL4_S_Arrow) and a character-appearance track. The wiki gallery lists 'Skill 3 (On Kill/Stagger Conditional)' and the skill has an [EndSkill] 'if target is Staggered or defeated' effect. KnockBack_true/false is unlabelled.",
+ "params": {
+  "upgrade": {
+   "label": {
+    "en": "Ending",
+    "kr": "마무리",
+    "jp": "結末"
+   },
+   "scope": "action",
+   "source": "https://limbuscompany.wiki.gg/wiki/The_Pequod_Captain_Ishmael",
+   "confidence": "inferred",
+   "evidence": "wiki gallery caption 'Skill 3 (On Kill/Stagger Conditional)'; only S3's final timeline has the groups",
+   "values": {
+    "Normal": {
+     "en": "Default",
+     "kr": "기본",
+     "jp": "通常"
+    },
+    "Upgrade": {
+     "en": "On kill/Stagger",
+     "kr": "처치/흐트러짐 시",
+     "jp": "撃破/混乱時"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "entity": "W Corp. L3 Cleanup Agent Yi Sang",
+ "about": "S3 (Dimensional Rift) and S4 hold groups Yisang_WCorp_Normal / _Success with different body animation (Yisang_WCorp_ani vs _ani_Success) and voice timing. The wiki gallery lists 'Skill 3 (On Kill Conditional)'; Success is taken as that branch. For S4 the same group names are used and the condition is not confirmed.",
+ "params": {
+  "yisang_wcorp": {
+   "label": {
+    "en": "Ending",
+    "kr": "마무리",
+    "jp": "結末"
+   },
+   "scope": "action",
+   "source": "https://limbuscompany.wiki.gg/wiki/W_Corp._L3_Cleanup_Agent_Yi_Sang",
+   "confidence": "inferred",
+   "evidence": "wiki gallery caption 'Skill 3 (On Kill Conditional)'; Dimensional Rift has an [EnemyKill] effect",
+   "values": {
+    "Yisang_WCorp_Normal": {
+     "en": "Default",
+     "kr": "기본",
+     "jp": "通常"
+    },
+    "Yisang_WCorp_Success": {
+     "en": "On kill",
+     "kr": "처치 시",
+     "jp": "撃破時"
+    }
+   }
+  }
+ }
+}
