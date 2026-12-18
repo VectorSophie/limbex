@@ -205,3 +205,36 @@ def test_catalog_status_reports_incomplete_scans_and_memory(tmp_path):
     st = server.catalog_status(s)
     assert st["complete"] is False and st["scan_errors"] == [["/x/__data", "MemoryError: "]]
     assert st["memory"]["budget_mb"] == round(s.budget.total) and st["memory"]["free_mb"] <= s.budget.total
+
+
+def test_request_lines_reads_whole_lines_until_eof():
+    import os, threading
+    from limbex.backend.__main__ import request_lines
+    r, w = os.pipe()
+    f = open(r, "r", encoding="utf-8", closefd=True)
+
+    def feed():
+        os.write(w, b'{"a": 1}\n{"b"'); os.write(w, b': "\xec\x9d\xb4"}\n'); os.close(w)
+    threading.Thread(target=feed).start()
+    assert list(request_lines(f)) == ['{"a": 1}\n', '{"b": "\uc774"}\n']
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows: a pending pipe read stalls spawn-started workers")
+def test_workers_start_while_the_backend_waits_for_requests():
+    """The backend's main thread waits for requests while job threads start worker pools. On Windows a synchronous
+    read left pending on the stdin pipe stalled every spawned worker (indexing never started on a real laptop)."""
+    import os, subprocess, textwrap
+    code = textwrap.dedent("""
+        import sys, threading
+        from concurrent.futures import ProcessPoolExecutor
+        from multiprocessing import get_context
+        from limbex.backend.__main__ import request_lines
+        if __name__ == "__main__":
+            f = open(sys.stdin.fileno(), "r", encoding="utf-8", closefd=False)
+            threading.Thread(target=lambda: list(request_lines(f)), daemon=True).start()
+            with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as ex:
+                print(ex.submit(abs, -7).result(timeout=30), flush=True)
+    """)
+    p = subprocess.run([sys.executable, "-c", code], stdin=subprocess.PIPE, capture_output=True, text=True, timeout=60,
+                       cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert p.stdout.strip() == "7", p.stderr[-1500:]
