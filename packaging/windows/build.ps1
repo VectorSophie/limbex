@@ -76,7 +76,9 @@ $zip = (Get-Item dist/limbex-*-win64.zip | Sort-Object LastWriteTime | Select-Ob
 
 # Smoke: unpack under Korean and Japanese folder names, no Python on PATH, fresh app data each time
 $tmp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
-foreach ($dir in @("한글 경로", "日本語 パス")) {
+# Korean and Japanese folder names, from code points: Windows PowerShell 5 reads a BOM-less script in the ANSI code page
+$names = @(-join [char[]](0xD55C, 0xAE00, 0x20, 0xACBD, 0xB85C), -join [char[]](0x65E5, 0x672C, 0x8A9E, 0x20, 0x30D1, 0x30B9))
+foreach ($dir in $names) {
   $D = Join-Path $tmp "limbex-smoke\$dir"; Remove-Item -Recurse -Force $D -ErrorAction SilentlyContinue
   $A = Join-Path $tmp "limbex-smoke\app-data-$($dir.GetHashCode())"; Remove-Item -Recurse -Force $A -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $D, $A | Out-Null
