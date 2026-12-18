@@ -606,3 +606,19 @@ def test_audio_banks_are_browsable_by_category_and_export_as_wav(game_catalog, t
     _, man = _export(game_catalog, [bgm], tmp_path, kind="audio")
     wavs = [f["path"] for it in man["items"] for f in it["files"] if f["path"].endswith(".wav")]
     assert wavs and all(w.startswith("Audio/BGM/") for w in wavs)
+
+
+def test_story_art_folders_and_npcs_are_browsable_and_export(game_catalog, tmp_path):
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    st = {e["key"]: e for e in game_catalog.query("story", {})}
+    types = {f["value"] for f in game_catalog.facets("story") if f["facet"] == "type"}
+    assert len(st) > 50 and {"cg", "standing"} <= types and "cg/Ep1" in st
+    npc = {e["key"]: e for e in game_catalog.query("npc", {})}
+    assert len(npc) > 100
+    _, man = _export(game_catalog, ["cg/Ep1"], tmp_path / "s", kind="story")
+    pngs = [f["path"] for it in man["items"] for f in it["files"] if f["path"].endswith(".png")]
+    assert len(pngs) >= 50 and all(p.startswith("Story/CG/Ep1/") for p in pngs)
+    k = next(k for k in npc if "Newbie_A" in k)
+    _, man = _export(game_catalog, [k], tmp_path / "n", kind="npc")
+    assert any(f["path"].endswith(".png") for it in man["items"] for f in it["files"])

@@ -21,6 +21,9 @@ static const char *facet_title(const char *f) {
     if (!strcmp(f, "trait")) return T("TRAIT", "특성", "特性");
     if (!strcmp(f, "risk")) return T("RISK LEVEL", "위험도", "危険度");
     if (!strcmp(f, "sin")) return T("SIN", "죄악", "罪悪");
+    if (!strcmp(f, "type")) return T("TYPE", "종류", "種類");
+    if (!strcmp(f, "episode") || !strcmp(f, "chapter")) return T("CHAPTER", "장", "章");
+    if (!strcmp(f, "category")) return T("CATEGORY", "분류", "分類");
     return f;
 }
 static const char *card_name(Card *c) { return jlabel(cJSON_GetObjectItem(c->o, "names")); }
