@@ -380,7 +380,7 @@ def test_skill_timelines_play_in_the_preview(game_catalog, tmp_path):
     segments, and the effects it switches on with their windows (SKL3_1 at 0.883 s in coin 1)."""
     from limbex import preview
     r = preview.anim(game_catalog, "identity", "10808", tmp_path)
-    (tl,) = [c for c in r["clips"] if c["name"] == "Ishmael_Ahab_S3_Timeline"]
+    (tl,) = [c for c in r["clips"] if c.get("action") == "S3" and c.get("variant") in (None, "Normal")][:1]
     assert tl.get("timeline") and len(tl["frames"]) > 60 and any(f.get("file") for f in tl["frames"])
     first = [e for e in tl["effects"] if e["target"].endswith("SKL3_1")]
     assert first and abs(first[0]["t"] - 0.883) < 0.01 and first[0]["d"] > 0
@@ -424,3 +424,20 @@ def test_alternate_forms_are_exported(game_catalog, tmp_path):
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     ride = [p for p in paths if "/forms/Ride/" in p]
     assert ride and any("/poses/" in p for p in ride), ride[:5]
+
+
+
+def test_action_variants_come_from_timeline_groups_and_never_mix(game_catalog, tmp_path):
+    """Index Nursefather Yi Sang: every motion slot's timelines hold a normal (group 0) and a Phase 2 (group 1) body
+    track; each variant plays only its own art."""
+    import os as _os
+    from limbex import preview
+    r = preview.anim(game_catalog, "identity", "10115", tmp_path)
+    s1 = {c["variant"]: c for c in r["clips"] if c.get("action") == "S1"}
+    assert set(s1) == {"0", "1"} and s1["0"]["variants"] == ["0", "1"]
+    p2 = {f["file"] for c in r["clips"] if c["name"] == "YiSang_Index_father_Phase2_S1" for f in c["frames"] if f.get("file")}
+    p1 = {f["file"] for c in r["clips"] if c["name"] == "YiSang_Index_father_S1" for f in c["frames"] if f.get("file")}
+    got0 = {f["file"] for f in s1["0"]["frames"] if f.get("file")}
+    got1 = {f["file"] for f in s1["1"]["frames"] if f.get("file")}
+    assert got0 and got0 <= p1 and got1 and got1 <= p2
+    assert {c["action"] for c in r["clips"] if c.get("action")} >= {f"S{i}" for i in range(1, 10)}

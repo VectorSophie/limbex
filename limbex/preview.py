@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 10  # bump when preview output changes: old cached previews are then ignored
+VERSION = 11  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -275,7 +275,8 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             clip["layers"] = [{"front": order > body_order, "frames": lf} for order, lf in sorted(extra, key=lambda x: x[0])]
         clips.append(clip)
     clips.sort(key=lambda c: clip_rank(c["name"]))
-    clips += skill_timelines(reached, {c["name"]: c for c in clips})
+    from . import animset  # actions from the prefab's motion slots; the old name-based grouping where it has none
+    clips += animset.sequences(reached, {c["name"]: c for c in clips}) or skill_timelines(reached, {c["name"]: c for c in clips})
     return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
 
 
