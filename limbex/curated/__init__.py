@@ -42,7 +42,8 @@ def annotate(clips, entry, game_labels=None):
                 seen_v.update(p["values"])
                 cp = next((q for q in params.values() if set(q.get("values") or {}) & set(p["values"])), None)
                 ps.append(dict(p, labels={v: cp["values"][v] for v in p["values"] if v in cp["values"]} if cp else {},
-                               **({"label": cp["label"]} if cp and cp.get("label") else {})))
+                               **({"label": cp["label"]} if cp and cp.get("label") else {}),
+                               **({"confidence": cp.get("confidence"), "label_source": cp.get("source")} if cp else {})))
             c = dict(c, params=ps)
         cur = acts.get(a)
         lab, src = (cur["label"], cur.get("source", "curated")) if cur else ((game_labels or {}).get(a), "game") if (game_labels or {}).get(a) else (None, None)

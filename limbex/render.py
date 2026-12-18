@@ -135,6 +135,8 @@ def write_sequence(clip, out_dir, fps=30, background=(0, 0, 0, 0), scenery=False
          "variant_label": clip.get("variant_label"), "timelines": clip.get("timelines"), "format": fmt, "fps": fps, "frames": n,
          "duration": round(n / fps, 4), "scale": scale, "pivot": [round(-box[0] * scale, 1), round(-box[1] * scale, 1)],
          "choice": dict(zip([p["name"] for p in clip.get("params") or []], clip.get("choice") or [])), **extra,
+         "params": [{k: p.get(k) for k in ("name", "values", "basis", "muted", "label", "labels", "confidence", "label_source") if p.get(k) is not None}
+                    for p in clip.get("params") or []],
          "effects": clip.get("effects", []), "audio": clip.get("audio", []), "events": clip.get("events", []),
          "note": "particle effects and timeline events (moves, stuns) are listed, not drawn"}
     with open(os.path.join(out_dir, "animation.json"), "w", encoding="utf-8") as fh:

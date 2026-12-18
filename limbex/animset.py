@@ -65,7 +65,7 @@ def branches(reads):
     drive the same object (cameras aside) or share a name family (0/1, promotion_Before/After, UnitID_n, Normal/Upgrade);
     unknown names with siblings are exposed one by one. A lone condition (isErode, cartridge...) is on or off; any other
     lone group plays. Groups in different timelines (coins) are sequential, never alternatives."""
-    parent, bound, layers = {}, {}, set()
+    parent, bound, layers, live, shared = {}, {}, set(), set(), set()
 
     def find(x):
         while parent[x] != x:
@@ -82,6 +82,8 @@ def branches(reads):
                 continue
             parent.setdefault(g, g)
             here.setdefault(g, set())
+            if not tr.get("muted"):
+                live.add(g)
             if tr.get("bound") and "camera" not in tr["bound"].lower():
                 here[g].add(tr["bound"])
         for g, bs in here.items():
@@ -90,6 +92,8 @@ def branches(reads):
         for i, x in enumerate(gs):
             for y in gs[i + 1:]:
                 if (_stem(x) or "?") == (_stem(y) or "?") or here[x] & here[y]:
+                    if here[x] & here[y]:
+                        shared.update((x, y))
                     parent[find(x)] = find(y)
     comps = {}
     for g in parent:
@@ -98,16 +102,19 @@ def branches(reads):
     for c in comps.values():
         c.sort(key=lambda g: (g.lower().rsplit("_", 1)[-1] not in PAIRS, g))  # base first: Normal, Before, off...
         name = _stem(c[0]) or c[0].lower()
-        if len(c) > 1:
-            choices.append((name if _stem(c[0]) else "branch", [(g, {g}) for g in c]))
+        muted = [g for g in c if g not in live]  # authored muted: the game may unmute it, or it may be an unused take
+        if len(c) > 1:  # how we know they're alternatives: a shared object, a name family, or not at all (unknown)
+            basis = "object" if any(g in shared for g in c) else "family" if _stem(c[0]) else "unknown"
+            choices.append((name if _stem(c[0]) else "branch", [(g, {g}) for g in c], basis, muted))
         elif c[0].lower() in TOGGLES or (_stem(c[0]) or "") in TOGGLES:
-            choices.append((name, [(c[0], {c[0]}), ("!" + c[0], set())]))
+            choices.append((name, [(c[0], {c[0]}), ("!" + c[0], set())], "condition", muted))
         else:
             always.add(c[0])
     out = [{"variant": None, "groups": set(always), "choice": [], "params": []}]
-    for name, ch in choices:
+    for name, ch, basis, muted in choices:
         out = [{"variant": " · ".join(x for x in (o["variant"], k) if x), "groups": o["groups"] | gs, "choice": o["choice"] + [k],
-                "params": o["params"] + [{"name": name, "values": [x for x, _ in ch]}]} for o in out for k, gs in ch]
+                "params": o["params"] + [{"name": name, "values": [x for x, _ in ch], "basis": basis, "muted": muted}]}
+               for o in out for k, gs in ch]
     return out
 
 

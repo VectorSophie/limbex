@@ -68,3 +68,16 @@ def test_jp_labels_from_the_game():
     assert labels[("association", "JEONG")]["jp"] == "定事務所"
     assert labels[("season", "9107")]["jp"] == "ヴァルプルギスの夜 7"
     assert "jp" not in labels[("trait", "FAMILY_GA_CANCELED")]  # no JP text: the app falls back to English, not the raw key
+
+
+def test_a_first_index_already_knows_the_game_for_kinds_that_read_it(tmp_path, monkeypatch):
+    """Audio lists the install's sound banks: the game folder must be known during the first entity build."""
+    from limbex import catalog, kinds, paths
+    from limbex.kinds import audio
+    banks = tmp_path / "banks"; banks.mkdir()
+    (banks / "BGM_Title.bank").write_bytes(b"x"); (banks / "BGM_Title.assets.bank").write_bytes(b"y")
+    monkeypatch.setattr(paths, "bank_dirs", lambda game: [banks])
+    monkeypatch.setattr(kinds, "REGISTRY", {"audio": audio})
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    catalog.rebuild_entities(cat, str(tmp_path / "game"))
+    assert [e["key"] for e in cat.query("audio", {})] == ["BGM_Title"]

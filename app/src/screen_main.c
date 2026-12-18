@@ -432,11 +432,20 @@ static void inspector(Rectangle R) {
         bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
         const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
                        : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "form") ? T("Form", "형태", "形態") : pn;
+        // how sure the choice is: curated as inferred, or alternatives only by guess (unknown names)
+        const char *conf = !strcmp(jstr(p, "confidence"), "inferred") ? T(" (inferred)", " (추정)", " (推定)")
+                         : (!*jstr(p, "confidence") && !strcmp(jstr(p, "basis"), "unknown")) ? T(" (unconfirmed)", " (미확인)", " (未確認)") : "";
+        char plb[96]; snprintf(plb, sizeof plb, "%s%s", pl, conf); pl = plb;
         ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
         float vx0 = x + twidth(F_BODY, pl, 12) + 12, vx = vx0;  // values wrap like the action chips
         cJSON_ArrayForEach(v, vals) {
-            cJSON *l = cJSON_GetObjectItem(labs, v->valuestring);
-            const char *lab = cJSON_IsObject(l) ? jlabel(l) : v->valuestring; ui_need(lab);
+            cJSON *l = cJSON_GetObjectItem(labs, v->valuestring), *mu;
+            const char *lab = cJSON_IsObject(l) ? jlabel(l) : v->valuestring;
+            bool muted = false;
+            cJSON_ArrayForEach(mu, cJSON_GetObjectItem(p, "muted")) if (cJSON_IsString(mu) && !strcmp(mu->valuestring, v->valuestring)) muted = true;
+            char mlab[128];
+            if (muted) { snprintf(mlab, sizeof mlab, "%s%s", lab, T(" (muted)", " (음소거)", " (ミュート)")); lab = mlab; }  // authored muted: maybe unused
+            ui_need(lab);
             Font vf = head_or_body(lab); float tw = twidth(vf, lab, 13);
             if (vx + tw > x + w) { vx = vx0; y += 20; }
             bool on = !strcmp(cur, v->valuestring);

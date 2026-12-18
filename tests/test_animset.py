@@ -45,7 +45,7 @@ def test_unknown_groups_in_different_coins_are_sequential_not_alternatives():
 def test_each_branch_names_its_choice_per_parameter():
     b = animset.branches([_tl(("add_1", ""), ("add_2", ""), ("isErode", ""))])
     assert [x["choice"] for x in b][:2] == [["add_1", "isErode"], ["add_1", "!isErode"]]
-    assert animset.branch_params(b) == [{"name": "add", "values": ["add_1", "add_2"]}, {"name": "iserode", "values": ["isErode", "!isErode"]}]
+    assert [(p["name"], p["values"]) for p in animset.branch_params(b)] == [("add", ["add_1", "add_2"]), ("iserode", ["isErode", "!isErode"])]
 
 
 def test_groups_that_only_carry_markers_are_branches_too():
@@ -64,3 +64,15 @@ def test_muted_groups_stay_branches():
         tr["muted"] = tr["group"] == "1"
     assert {b["variant"] for b in animset.branches(reads)} == {"0", "1"}
     assert animset._plays(reads[0]["tracks"][1], {"1"})
+
+
+def test_parameters_say_how_they_were_inferred_and_which_values_are_muted():
+    obj = animset.branches([_tl(("promotion_Before/back", "Maps"), ("promotion_After/back", "Maps"))])[0]["params"][0]
+    unk = animset.branches([_tl(("B", ""), ("R", ""))])[0]["params"][0]
+    cond = animset.branches([_tl(("isErode", ""))])[0]["params"][0]
+    fam = animset.branches([_tl(("0", "X"), ("1", "Y"))])
+    assert (obj["basis"], unk["basis"], cond["basis"], fam[0]["params"][0]["basis"]) == ("object", "unknown", "condition", "family")
+    reads = [_tl(("0", "X"), ("1", "Y"))]
+    for tr in reads[0]["tracks"]:
+        tr["muted"] = tr["group"] == "1"
+    assert animset.branches(reads)[0]["params"][0]["muted"] == ["1"]  # authored muted: maybe an unused take

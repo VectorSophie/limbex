@@ -285,6 +285,7 @@ def load_static(cat, folders):
 
 def rebuild_entities(cat, game_dir):
     from . import kinds
+    cat.meta("game", game_dir)  # kinds that read the install (audio banks) need it on the very first build
     for kind, mod in kinds.REGISTRY.items():
         static = load_static(cat, mod.STATIC)
         loc = load_loc(game_dir, mod.LOC_TABLES)
