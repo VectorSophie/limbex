@@ -57,6 +57,8 @@ try {
   & "$W\env\Scripts\python" -I (Join-Path $Root "packaging\smoke.py") "$W\env\Scripts\python.exe" --require-vgmstream=no
   if ($LASTEXITCODE) { throw "smoke failed on the wheel install" }
   & "$W\env\Scripts\limbex.exe" --help | Out-Null; if ($LASTEXITCODE) { throw "CLI failed on the wheel install" }
+  & "$W\env\Scripts\python" -I -c "from limbex import curated; assert curated.load('identity', '10115')['actions']['S3']"
+  if ($LASTEXITCODE) { throw "curated labels missing from the wheel install" }
 } finally { Pop-Location }
 
 cmake -S app -B build/app; if ($LASTEXITCODE) { throw "cmake configure failed" }
