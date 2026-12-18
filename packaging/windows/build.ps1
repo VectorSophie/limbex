@@ -14,6 +14,12 @@ Set-Location $Root
 
 function Find-Tool($name, $probe) { try { $v = & $probe 2>$null; if ($LASTEXITCODE -eq 0 -and $v) { return ($v | Select-Object -First 1) } } catch {} return $null }
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+(Get-Process -Id $PID).PriorityClass = "BelowNormal"  # builds run under someone using the machine; children inherit it
+if (-not (Get-Command cmake -ErrorAction SilentlyContinue) -and (Test-Path $vswhere)) {  # VS Build Tools bundle CMake + Ninja
+  $vsi = & $vswhere -latest -products * -property installationPath
+  $bin = Join-Path $vsi "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+  if (Test-Path "$bin\cmake.exe") { $env:PATH = "$bin;$env:PATH" }
+}
 $script:PyCmd = $null; $script:PyVer = $null
 foreach ($c in "python", "py -3.12") {  # setup-python in CI isn't registered with the py launcher; a dev box may be
   $exe, $rest = $c -split " "
