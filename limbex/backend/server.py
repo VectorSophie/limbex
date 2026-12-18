@@ -361,10 +361,14 @@ def _need_ready(s):
 
 
 @method("preview.thumb")
-def preview_thumb(s, kind, key):
+def preview_thumb(s, kind, key, variant="ut1"):
+    """variant "ut3": the uptie 3 card art; an identity without one (base identities) answers its UT1 art."""
     from .. import preview
     _need_ready(s)
-    return {"file": preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview)}
+    f = preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview, variant=variant)
+    if f is None and variant != "ut1":
+        return {"file": preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview), "variant": "ut1"}
+    return {"file": f, "variant": variant}
 
 
 @method("preview.anim")

@@ -107,3 +107,28 @@ def test_thumbnail_falls_back_to_the_profile_portrait():
                                                                        "Assets/Resources_moved/Sprite/Unit/Profile/Normal/400025_normal_profile.png")]}
             return rows.get(name_glob, [])
     assert identity.thumb_source(DB(), Entity("identity", "400025", {}, (), {})) == ("b", 7)
+
+
+def test_april_fools_entries_get_their_own_season_marked_as_inferred():
+    from limbex.kinds import identity
+    static = {"personality": [{"id": 400025, "characterId": 1, "rank": 1, "season": 0}, {"id": 10101, "characterId": 1, "rank": 1, "season": 0}]}
+    fool, base = identity.entities(static, {})
+    assert fool.data["season"] == "april_fools" and fool.data["season_labels"]["en"] == "April Fools"
+    assert "season" in fool.data["inferred"]  # the game files them under season 0 (Base): this grouping is limbex's
+    assert base.data["season"] == 0 and "inferred" not in base.data
+    assert dict((f.facet, f.value) for f in identity.facets(fool))["season"] == "april_fools"
+
+
+def test_thumbnail_variants_ut1_and_ut3():
+    """UT1 card art is <id>_normal, UT3 is <id>_gacksung; base identities have no UT3."""
+    from limbex.kinds import identity
+    from limbex.kinds import Entity
+    rows = {f"10813_{v}": [("b", i, "Sprite", f"10813_{v}", f"Assets/Resources_moved/Sprite/UnitCgThumbnail/Default/10813_{v}.png")]
+            for i, v in ((1, "normal"), (2, "gacksung"))}
+
+    class DB:
+        def select(self, type=None, name_glob=None):
+            return rows.get(name_glob, [])
+    e = Entity("identity", "10813", {}, (), {})
+    assert identity.thumb_source(DB(), e) == ("b", 1) and identity.thumb_source(DB(), e, "ut3") == ("b", 2)
+    assert identity.thumb_source(DB(), Entity("identity", "10101", {}, (), {}), "ut3") is None

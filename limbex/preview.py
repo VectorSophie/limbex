@@ -269,19 +269,21 @@ def _direct(fn, *a):
     return fn(*a)
 
 
-def thumb(cat, kind, key, app_dir, size=256, run=_direct):
-    """-> PNG path or None. `run(fn, *args)` lets the backend execute the work in its preview pool."""
-    hit = cat.preview_get(kind, key, f"thumb@{VERSION}")
+def thumb(cat, kind, key, app_dir, size=256, run=_direct, variant="ut1"):
+    """-> PNG path or None (variant: "ut1" / "ut3" card art). `run(fn, *args)` lets the backend execute the work in
+    its preview pool."""
+    tag = f"thumb@{VERSION}" + ("" if variant == "ut1" else f":{variant}")
+    hit = cat.preview_get(kind, key, tag)
     if hit:
         return hit
     e = kinds.load(cat, kind, key)
-    src = e and kinds.get(kind).thumb_source(cat, e)
+    src = e and kinds.get(kind).thumb_source(cat, e, variant)
     if not src:
         return None
-    dst = str(Path(app_dir) / "previews" / kind / key / "thumb.png")
+    dst = str(Path(app_dir) / "previews" / kind / key / ("thumb.png" if variant == "ut1" else f"thumb_{variant}.png"))
     f = run(make_thumb, src[0], src[1], dst, size)
     if f:
-        cat.preview_put(kind, key, f"thumb@{VERSION}", f, [src[0]])
+        cat.preview_put(kind, key, tag, f, [src[0]])
     return f
 
 

@@ -356,3 +356,10 @@ def test_skill_timelines_are_exported_as_data(game_catalog, tmp_path):
     assert any((c.get("target") or "").endswith("DefaultEffectPivot/SKL3_1") for c in clips)
     assert any("battle_s3_10808" in (c.get("event") or c["name"]) for c in clips)
     assert 1.0 < t["duration"] < 3.0
+
+
+def test_ut3_card_art_differs_from_ut1(game_catalog, tmp_path):
+    from limbex import preview
+    a, b = (preview.thumb(game_catalog, "identity", "10813", tmp_path, variant=v) for v in ("ut1", "ut3"))
+    assert a and b and a != b and open(a, "rb").read() != open(b, "rb").read()
+    assert preview.thumb(game_catalog, "identity", "10101", tmp_path, variant="ut3") is None  # base identity: no UT3

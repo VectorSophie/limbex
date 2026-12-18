@@ -20,6 +20,10 @@ CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "
             ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True))
 
 
+APRIL_FOOLS_FROM = 400000  # 400025-400036: one per sinner, released for April Fools
+APRIL_FOOLS = {"en": "April Fools", "kr": "만우절", "jp": "エイプリルフール"}
+
+
 def entities(static, loc):
     out = []
     for p in static.get("personality", []):
@@ -36,6 +40,9 @@ def entities(static, loc):
                         if (v := label(loc, "UnitKeyword", f"UnitKeyword_{k}", lang) or label(loc, "AssociationName", f"associationName_{k}", lang)
                             or (k if lang == "en" else None))}
                     for k in (p.get("associationList") or []) + (p.get("unitKeywordList") or [])})))
+        if i >= APRIL_FOOLS_FROM:  # the game files these under season 0 (Base); grouping them apart is limbex's call
+            out[-1].data.update(season="april_fools", season_labels=dict(APRIL_FOOLS),
+                                inferred={"season": f"ids from {APRIL_FOOLS_FROM} are April Fools entries; the game lists season {p.get('season')}"})
     return out
 
 
@@ -147,17 +154,18 @@ def _finish_one(db, base, options, converter, records):
     return new
 
 
-THUMB = ("/UnitCgThumbnail/Default/{k}_normal.", "/Unit/CG/{k}_normal.")
+THUMB = ("/UnitCgThumbnail/Default/{k}_{v}.", "/Unit/CG/{k}_{v}.")
+ART = {"ut1": "normal", "ut3": "gacksung"}  # uptie 1 and uptie 3 ("awakening") card art; base identities have no UT3
 
 
-def thumb_source(db, e):
-    best = None
-    for b, pid, t, n, c in db.select(type="Sprite", name_glob=f"{e.key}_normal"):
+def thumb_source(db, e, variant="ut1"):
+    best, v = None, ART.get(variant, "normal")
+    for b, pid, t, n, c in db.select(type="Sprite", name_glob=f"{e.key}_{v}"):
         if t == "Sprite":
             for rank, pat in enumerate(THUMB):
-                if pat.format(k=e.key) in c and (best is None or rank < best[0]):
+                if pat.format(k=e.key, v=v) in c and (best is None or rank < best[0]):
                     best = (rank, b, pid)
-    if best is None:  # event entries (4000xx) have no card art, only a profile portrait
+    if best is None and variant == "ut1":  # event entries (4000xx) have no card art, only a profile portrait
         best = next(((0, b, pid) for b, pid, t, n, c in db.select(type="Sprite", name_glob=f"{e.key}_normal_profile")
                      if t == "Sprite" and f"/Unit/Profile/Normal/{e.key}_normal_profile." in c), None)
     return best[1:] if best else None
