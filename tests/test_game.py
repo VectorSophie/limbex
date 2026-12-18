@@ -569,3 +569,27 @@ def test_one_magic_bullet_animation_exports_alone_with_a_summary_first(game_cata
     assert len(mans) == 1
     m = js.loads(mans[0].read_text(encoding="utf-8"))
     assert m["fps"] == 12 and m["frames"] == p["animations"]["frames"] and m["scale"] == 0.5 and "audio" in m
+
+
+def test_enemies_and_abnormalities_are_browsable_named_and_animated(game_catalog, tmp_path):
+    """One entity per appearance prefab, named by the units that use it (static data -> Enemies localization);
+    prefabs no unit points at stay browsable under their internal name; animations come from the same engine."""
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    en = {e["key"]: e for e in game_catalog.query("enemy", {})}
+    ab = {e["key"]: e for e in game_catalog.query("abnormality", {})}
+    assert len(en) > 200 and len(ab) > 100
+    rose = kinds.load(game_catalog, "enemy", "8375A_Barber_Blood_RoseAppearance")
+    assert rose and rose.names.get("en") and 90162 in [u["id"] for u in rose.data["units"]]
+    loose = [k for k in en if not kinds.load(game_catalog, "enemy", k).data["units"]]
+    assert loose and kinds.load(game_catalog, "enemy", loose[0]).names == {"en": loose[0][:-len("Appearance")]}  # internal name
+    assert "8633_FourHundredRosesAppearance" in ab
+    r = preview.anim(game_catalog, "enemy", "8375A_Barber_Blood_RoseAppearance", tmp_path)
+    assert any(c.get("timeline") and c["frames"] for c in r["clips"])
+
+
+def test_enemy_export_writes_sprites_and_animations(game_catalog, tmp_path):
+    _, man = _export(game_catalog, ["8375A_Barber_Blood_RoseAppearance"], tmp_path, kind="enemy", contents={"enemy": ["sprites", "animations"]})
+    paths = {f["path"] for it in man["items"] for f in it["files"]}
+    assert any("/sprites/" in p and p.endswith(".png") for p in paths)
+    assert any("/animations/" in p and p.endswith("animation.json") for p in paths)

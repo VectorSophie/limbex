@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 21  # bump when preview output changes: old cached previews are then ignored
+VERSION = 22  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -124,6 +124,9 @@ def _obj(bundle, path_id):
 
 def make_thumb(bundle, path_id, dst, size):
     o = _obj(bundle, path_id)
+    if o is not None and o.type.name == "GameObject":  # a prefab without card art: its largest sprite stands in
+        sps = [x for x in identities._reachable(o).values() if x.type.name == "Sprite"]
+        o = max(sps, key=lambda x: (lambda r: r.width * r.height)(x.read().m_Rect), default=None)
     if o is None:
         return None
     im = unity.read(o, lambda o: o.read().image)

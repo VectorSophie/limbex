@@ -287,4 +287,4 @@ def rebuild_entities(cat, game_dir):
     for kind, mod in kinds.REGISTRY.items():
         static = load_static(cat, mod.STATIC)
         loc = load_loc(game_dir, mod.LOC_TABLES)
-        cat.put_entities(kind, [(e, mod.facets(e)) for e in mod.entities(static, loc)])
+        cat.put_entities(kind, [(e, mod.facets(e)) for e in mod.entities(static, loc, cat=cat)])

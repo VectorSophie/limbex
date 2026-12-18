@@ -331,7 +331,8 @@ def catalog_kinds(s):
             v["count"] += 1
         out.append({"kind": k, "name": mod.NAME, "count": counts[k],
                     "facets": [{"facet": f, "values": list(vals.get(f, {}).values())} for f in mod.FACETS],
-                    "contents": [{"name": n, "label": l, "default": d} for n, l, d in mod.CONTENTS]})
+                    "contents": [{"name": n, "label": l, "default": d} for n, l, d in mod.CONTENTS],
+                    "art_variants": bool(getattr(mod, "ART", None))})  # a two-state card art switch (UT1/UT3, awaken/corrosion)
     return out
 
 

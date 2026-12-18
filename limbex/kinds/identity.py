@@ -26,7 +26,7 @@ APRIL_FOOLS_FROM = 400000  # 400025-400036: one per sinner, released for April F
 APRIL_FOOLS = {"en": "April Fools", "kr": "만우절", "jp": "エイプリルフール"}
 
 
-def entities(static, loc):
+def entities(static, loc, cat=None):
     out = []
     for p in static.get("personality", []):
         i = p["id"]

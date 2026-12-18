@@ -22,7 +22,7 @@ def _day(iso):
     return int(iso[:10].replace("-", "")) if iso else 0
 
 
-def entities(static, loc):
+def entities(static, loc, cat=None):
     windows = sorted((_day(w.get("startDate")), w["seasonId"]) for w in static.get("season-info", []))
     script = {}  # skill -> the view it plays (skillData actionScript; early E.G.O point one view over)
     for sk in static.get("skill", []):
