@@ -195,6 +195,26 @@ def export(be, scope, out):
     return len(sel), r, len(files), sum(p.stat().st_size for p in files)
 
 
+def preflight(min_free_mb, max_load):
+    """-> (ok, description). Refuses to benchmark a machine that is busy: low available memory or high CPU load
+    would both disturb its user and produce meaningless numbers."""
+    import platform
+    sys.path.insert(0, str(ROOT))
+    from limbex.backend import scheduler
+    free, cpus = scheduler.available_mb(), os.cpu_count() or 1
+    t0 = _win_busy_seconds() if sys.platform == "win32" else None
+    if sys.platform == "win32":
+        time.sleep(2.0)
+        load = (_win_busy_seconds() - t0) / 2.0 / cpus
+    else:
+        load = os.getloadavg()[0] / cpus
+    desc = (f"{platform.system()} {platform.release()} · {platform.processor() or platform.machine()} · {cpus} logical CPUs · "
+            f"{free / 1000:.1f} GB available · CPU load {load * 100:.0f} %")
+    reasons = ([f"only {free / 1000:.1f} GB available (needs {min_free_mb / 1000:.1f} GB)"] if free < min_free_mb else []) + \
+              ([f"CPU already {load * 100:.0f} % busy (limit {max_load * 100:.0f} %)"] if load > max_load else [])
+    return not reasons, desc + ("" if not reasons else " — not running: " + "; ".join(reasons))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--game", required=True)
@@ -205,7 +225,13 @@ def main():
     ap.add_argument("--runtime", default="dev")
     ap.add_argument("--out")
     ap.add_argument("--extras", action="store_true", help="also: warm start, cache sizes, one animation export")
+    ap.add_argument("--min-free-mb", type=float, default=6000, help="preflight: refuse below this much available memory")
+    ap.add_argument("--max-load", type=float, default=0.25, help="preflight: refuse above this CPU load (0-1)")
     a = ap.parse_args()
+    ok, machine = preflight(a.min_free_mb, a.max_load)
+    print(machine, flush=True)
+    if not ok:
+        sys.exit(2)
     mem = ("peak working set MB", "peak private MB") if sys.platform == "win32" else ("peak PSS MB", "peak anon MB")
     cores = ("peak cores busy (system)", "avg cores busy (system)") if sys.platform == "win32" else ("peak cores busy", "avg cores busy")
     rows = [f"| runtime | run | scope | workers | budget MB | wall s | {mem[0]} | {mem[1]} | {cores[0]} | {cores[1]} | items | files | MB written | failed |",
@@ -264,7 +290,7 @@ def main():
             shutil.rmtree(app_dir, ignore_errors=True)
     print("\n".join(rows))
     if a.out:
-        Path(a.out).write_text("\n".join(rows) + "\n", encoding="utf-8")
+        Path(a.out).write_text(f"Machine: {machine}\n\n" + "\n".join(rows) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

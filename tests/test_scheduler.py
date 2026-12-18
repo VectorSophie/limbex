@@ -259,14 +259,52 @@ def test_waiting_behind_busy_work_is_not_starvation(monkeypatch):
     assert res[0].ok and took >= 0.9, took
 
 
-def test_auto_budget_has_a_floor_on_a_busy_machine(monkeypatch):
-    """A 16 GB laptop with 891 MB available (2026-12-19) got a 534 MB budget: less than the fixed reservations, so
-    indexing crawled one waiting unit at a time. Auto is at least min(25 % of RAM, 4 GB)."""
+def test_auto_budget_follows_available_memory_without_a_floor(monkeypatch):
+    """A busy 16 GB laptop with 891 MB available gets a budget from what's available, never more."""
     monkeypatch.setattr(scheduler, "available_mb", lambda: 891.0)
-    monkeypatch.setattr(scheduler, "total_mb", lambda: 16092.0)
-    assert scheduler.default_budget() == 4000
-    monkeypatch.setattr(scheduler, "total_mb", lambda: 8000.0)
-    assert scheduler.default_budget() == 2000
-    monkeypatch.setattr(scheduler, "available_mb", lambda: 100000.0)
-    assert scheduler.default_budget() == 60000  # plenty free: 60 % of it, as before
-    assert scheduler.default_budget("6000") == 6000  # an explicit setting is never changed
+    assert abs(scheduler.default_budget() - 534.6) < 0.1
+    assert scheduler.default_budget("6000") == 6000  # the explicit override is used as given
+
+
+def test_a_run_pauses_and_says_so_when_memory_is_short_then_resumes(monkeypatch):
+    """Nothing fits and the machine can't take the smallest unit: wait with a reason, start nothing, go on once memory
+    frees (not crawling one forced unit at a time, not oversubscribing)."""
+    reset()
+    monkeypatch.setattr(scheduler, "STARVE_S", 0.1)
+    free = {"mb": 500.0}
+    monkeypatch.setattr(scheduler, "available_mb", lambda: free["mb"])
+    said, started = [], []
+    s = sched(scheduler.Budget(400))
+
+    def waiting(need, have):
+        said.append((need, have))
+        if len(said) == 3:
+            free["mb"] = 64000.0  # the user closed something
+    orig = scheduler.invoke
+    monkeypatch.setattr(scheduler, "invoke", lambda fn, args: (started.append(free["mb"]), orig(fn, args))[1])
+    res = s.run([job("j", 20)], None, lambda: False, waiting=waiting)  # needs ~675 MB
+    assert res[0].ok
+    assert said[0][0] > said[0][1] == 500.0 and said[-1] == (None, None)  # a reason first, "resumed" last
+    assert started and min(started) == 64000.0  # never started while memory was short
+
+
+def test_waiting_refreshes_an_auto_budget_before_anything_else(monkeypatch):
+    reset()
+    monkeypatch.setattr(scheduler, "STARVE_S", 0.1)
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 64000.0)
+    b = scheduler.Budget(400)
+    s = sched(b)
+    s.refresh = lambda: setattr(b, "total", 3000.0)  # what the backend does for an auto budget
+    got = []
+    s.warn = lambda j, m: got.append(m)
+    res = s.run([job("j", 20)], None, lambda: False)
+    assert res[0].ok and not got  # admitted normally after the refresh, not forced through alone
+
+
+def test_cancel_while_paused_for_memory(monkeypatch):
+    reset()
+    monkeypatch.setattr(scheduler, "STARVE_S", 0.05)
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 100.0)
+    stop = {"x": False}
+    res = sched(scheduler.Budget(400)).run([job("j", 20)], None, lambda: stop["x"], waiting=lambda n, h: stop.update(x=True))
+    assert not res or not res[0].ok

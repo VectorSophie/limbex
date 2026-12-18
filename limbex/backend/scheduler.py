@@ -56,27 +56,12 @@ def _cgroup_free_mb(root="/sys/fs/cgroup", self_cgroup="/proc/self/cgroup"):
         return None
 
 
-def total_mb():
-    """Physical memory (Windows: GlobalMemoryStatusEx; elsewhere sysconf), or 8000 if unknown."""
-    if sys.platform == "win32":
-        class MS(ctypes.Structure):
-            _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong), ("avail", ctypes.c_ulonglong),
-                        ("tp", ctypes.c_ulonglong), ("ap", ctypes.c_ulonglong), ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong), ("ext", ctypes.c_ulonglong)]
-        m = MS(); m.len = ctypes.sizeof(MS)
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-        return m.total / 2**20
-    try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**20
-    except (ValueError, OSError, AttributeError):
-        return 8000.0
-
-
 def default_budget(config_mb="auto"):
-    """An explicit setting as is; auto: 60 % of available memory, but at least min(25 % of RAM, 4 GB), because a
-    machine busy with other programs can report less available than limbex's own fixed reservations need."""
+    """An explicit setting (Settings > Memory) as given; auto: 60 % of the memory available right now. Never more:
+    on a machine busy with other programs limbex waits for memory instead of pushing them into the page file."""
     if str(config_mb).replace(".", "").isdigit():
         return float(config_mb)
-    return max(0.6 * available_mb(), min(0.25 * total_mb(), 4000.0))
+    return 0.6 * available_mb()
 
 
 class Budget:
@@ -92,6 +77,10 @@ class Budget:
                 return False
             self.held[key] = mb
             return True
+
+    def retotal(self, total_mb):
+        with self.lock:
+            self.total = float(total_mb)
 
     def force(self, key, mb):  # admitted regardless (a lone giant, interactive previews); still counted
         with self.lock:
@@ -139,11 +128,16 @@ class Scheduler:
                                                                    initializer=initializer, initargs=initargs))
         self.pools = []  # live executors, so a job can kill their processes on cancel
         self.warn = None  # default warn callback for run()
+        self.refresh = None  # recompute an auto budget from current free memory (the backend sets it)
+        self.waiting = None  # default waiting callback for run()
 
-    def run(self, jobs, progress=None, cancelled=lambda: False, warn=None, on_result=None):
+    def run(self, jobs, progress=None, cancelled=lambda: False, warn=None, on_result=None, waiting=None):
         """warn(job, message): a unit bigger than the budget runs alone (free memory permitting).
-        on_result(Result): each result as it finishes."""
-        warn = warn or self.warn
+        on_result(Result): each result as it finishes. waiting(need MB, available MB): nothing fits and the machine
+        can't take even the smallest unit, so the run pauses (rechecking) until it can or is cancelled;
+        waiting(None, None) once it goes on. Without it such a unit fails with the reason."""
+        warn, waiting = warn or self.warn, waiting or self.waiting
+        paused = False
         queue = [(j, 1, False) for j in sorted(jobs, key=lambda j: -need_mb(j))]  # big first: better packing
         results, inflight, done, waited = [], {}, 0, 0
         tag = f"run{next(self._ids)}"
@@ -172,9 +166,17 @@ class Scheduler:
                     need = need_mb(j)
                     lim = self.limits.get(j.args.get("_limit", "decode"))
                     busy = sum(1 for k, _, _, _ in inflight.values() if k.args.get("_limit", "decode") == j.args.get("_limit", "decode"))
+                    if need > self.budget.total and self.refresh:  # an auto budget may have grown since it was set
+                        self.refresh()
                     giant = solo or need > self.budget.total
                     if giant and need > self.budget.total:
                         free = available_mb()
+                        if need > free and waiting:  # pause and say why; recheck below
+                            if not paused or time.time() - waited > STARVE_S:
+                                waiting(need, free)
+                                paused, waited = True, time.time()
+                            time.sleep(0.05)
+                            break
                         if need > free:  # no lower-memory way left: say so instead of overrunning the machine
                             queue.pop(i)
                             finish(Result(j, False, error=f"needs about {need / 1000:.1f} GB of memory; the budget is "
@@ -207,19 +209,38 @@ class Scheduler:
                         if held != seen:  # ...counting from their last change: busy neighbours are progress
                             seen, waited = held, 0
                         waited = waited or time.time()
-                        if time.time() - waited > STARVE_S:  # ...but not forever: the smallest runs alone if it fits
-                            j, attempt, solo = queue.pop()
+                        if time.time() - waited > STARVE_S:  # ...but not forever
+                            if self.refresh:  # an auto budget follows what's available now; then try again normally
+                                before = self.budget.total
+                                self.refresh()
+                                if self.budget.total > before:
+                                    waited = 0
+                                    continue
+                            j, attempt, solo = queue[-1]  # the smallest (big first)
                             need, free = need_mb(j), available_mb()
+                            if need > free and waiting:  # pause and say why, rather than crawl or oversubscribe
+                                waiting(need, free)
+                                paused, waited = True, time.time()
+                                time.sleep(0.05)
+                                continue
+                            queue.pop()
+                            if paused:
+                                waiting(None, None)
+                                paused = False
                             if need > free:
                                 finish(Result(j, False, error=f"needs about {need / 1000:.1f} GB of memory and only "
-                                              f"{free / 1000:.1f} GB is free. Close other programs and try again.", attempts=0))
-                            else:
+                                              f"{free / 1000:.1f} GB is free. Close other programs or raise the memory "
+                                              "limit in Settings, and try again.", attempts=0))
+                            else:  # the machine has room for it even though the budget is held: run it on its own
                                 submit(j, attempt, True, need)
                             waited = 0
                         else:
                             time.sleep(0.05)
                     continue
                 waited = 0
+                if paused:  # work started again (memory freed, or the budget was raised)
+                    waiting(None, None)
+                    paused = False
                 finished, _ = wait(list(inflight), timeout=0.2, return_when=FIRST_COMPLETED)
                 broken = False
                 for fu in finished:

@@ -63,14 +63,47 @@ class Server:
         self.preview_used = 0.0
         self.apply_budget()
 
+    def auto_budget(self):
+        return str(self.config.get("memory_mb", "auto")) == "auto"
+
     def apply_budget(self):
-        """One memory ledger shared by indexing, exports, previews and the two processes' own baselines."""
+        """One memory ledger shared by indexing, exports, previews and the two processes' own baselines. An explicit
+        setting is the whole ledger. Auto: 60 % of the memory available now, plus what limbex already holds (its own
+        processes are resident, so available memory doesn't include them: counting them again left a busy laptop
+        with less than nothing for work)."""
         from .scheduler import Budget, default_budget
-        self.budget = Budget(default_budget(self.config.get("memory_mb", "auto")))
+        held = BACKEND_MB + FRONTEND_MB + (PREVIEW_WORKERS * PREVIEW_MB if self._previews is not None else 0)
+        total = default_budget(self.config.get("memory_mb", "auto"))
+        self.budget = Budget(total + held if self.auto_budget() else total)
         self.budget.force("backend", BACKEND_MB)
         self.budget.force("frontend", FRONTEND_MB)
         if self._previews is not None:
             self.budget.force("previews", PREVIEW_WORKERS * PREVIEW_MB)
+
+    def refresh_budget(self):
+        """Auto only: re-read available memory; reservations already held are resident and stay counted."""
+        from .scheduler import default_budget
+        if self.auto_budget():
+            self.budget.retotal(default_budget("auto") + sum(self.budget.held.values()))
+
+    def prepare_heavy(self):
+        """Before indexing or exporting: idle preview workers go (each holds a bundle's worth of memory), then the
+        budget is re-read from what is available now."""
+        with self.plock:
+            if self._previews is not None and time.time() - self.preview_used > 2:
+                self.drop_previews()
+        self.refresh_budget()
+
+    def memory_wait(self, job, stage):
+        """A scheduler waiting callback that tells the window why nothing is happening."""
+        def waiting(need, have):
+            if need is None:
+                job.progress(stage, 0, 0, "")  # back to the job's own stage
+                return
+            job.progress("memory", 0, 0, f"Waiting for memory: the next step needs about {need / 1000:.1f} GB and "
+                                          f"{have / 1000:.1f} GB is available. Close other programs, or set a memory "
+                                          "limit in Settings > Performance.")
+        return waiting
 
     def previews(self):
         """Persistent pool for thumbnails/animations; workers keep recent bundles open."""
@@ -286,7 +319,9 @@ def _rescan(job, s):
     job.progress("index", 0, 0)
     from .lifetime import worker_init
     from .scheduler import Scheduler
+    s.prepare_heavy()
     sched = Scheduler(min(_workers(s), SCAN_PROCS), s.budget, initializer=worker_init, initargs=(unity.use_cab_map, ({}, v)))
+    sched.refresh, sched.waiting = s.refresh_budget, s.memory_wait(job, "index")
     job.pools = sched.pools  # cancel / shutdown kill these workers
     r = s.catalog.scan_with(sched, e["cache"], e["game"], progress=lambda d, t: job.progress("index", d, t),
                             cancelled=job.cancelled.is_set, warn=lambda j, m: job.log(f"{os.path.basename(j.unit)}: {m}", "warn"))
@@ -430,10 +465,12 @@ def _export_job(job, s, selection, o, out_dir):
         conv = deps.converter(s.config, s.app_dir)[0]
         if not conv:
             raise Failure("converter_missing", "Converting to .skel needs the Spine converter. Get it in Settings, or export the original files only.")
+    s.prepare_heavy()
     sched = Scheduler(_workers(s), s.budget, {}, initializer=worker_init,
                       initargs=(unity.use_cab_map, (s.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
     job.pools = sched.pools  # cancel / shutdown kill these workers
     sched.warn = lambda j, m: job.log(f"{j.unit}: {m}", "warn")
+    sched.refresh, sched.waiting = s.refresh_budget, s.memory_wait(job, "export")
     try:
         return export.run(s.catalog, selection, o, out_dir, sched, lambda st, d, t: job.progress(st, d, t),
                           job.cancelled.is_set, job.id, conv)

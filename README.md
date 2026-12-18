@@ -273,8 +273,8 @@ alone: 1.9 GB at 8 processes, 1.3 GB at 4).
 
 The memory budget held in every export run above. A unit larger than the whole budget can still exceed it: limbex
 runs such a unit alone, and only when the machine's free memory covers it. Laptop measurements for 0.3.0 will be
-added once a run on an otherwise idle machine is done; the first attempt ran while the laptop had under 1 GB
-available, and showed that the automatic budget needed a floor (now min(25 % of RAM, 4 GB)).
+added once a run on an otherwise idle machine is done. The first attempt, with under 1 GB available, exposed a
+budget accounting bug; limbex now waits and says so when memory is short, rather than crawling.
 Methodology and commands: [docs/performance.md](docs/performance.md).
 
 ## On your computer

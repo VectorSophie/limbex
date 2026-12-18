@@ -25,7 +25,7 @@ is, plus a few developer switches.
 | Output folder | SETTINGS → OUTPUT, or click the path in the export bar | `Desktop/LimbusExtract` | `output_dir` |
 | Language | SETTINGS → OUTPUT | English | `lang` (`en`, `kr`, `jp`) |
 | Worker processes | SETTINGS → PERFORMANCE | logical CPUs − 1 (at most 61 on Windows) | `workers` (`auto` or a number) |
-| Memory budget | SETTINGS → PERFORMANCE | 60 % of available memory, at least min(25 % of RAM, 4 GB) | `memory_mb` (`auto` or MB) |
+| Memory budget | SETTINGS → PERFORMANCE | auto: 60 % of available memory, re-read before each index or export | `memory_mb` (`auto` or MB: 2, 4, 8, 16, 32 GB) |
 | Spine converter | SETTINGS → SPINE CONVERTER: Get… (download) or Pick… | none | `converter_path` for a picked one |
 | Card art | CARD ART switch / inspector | Uptie 3 | `card_art` |
 | Export options | export bar and **···** | see below | `export` |
@@ -51,7 +51,14 @@ The budget covers everything limbex runs at once: the window, the backend, previ
 workers. Each unit of work reserves its estimated peak before it starts and returns it when done, so concurrent
 work can't add up past the budget the way separate per-part limits would. Estimates are estimates (1.0–1.4× the
 measured peak for heavy units), and a unit bigger than the whole budget is allowed to exceed it: it runs alone,
-and only if the machine's free memory covers it; otherwise it fails with how much it needs. Under a container or
+and only if the machine's free memory covers it; otherwise it fails with how much it needs.
+
+With the automatic budget, each index or export first releases idle preview workers and re-reads available memory
+(limbex's own running processes are counted once, as already in use). If even the smallest remaining step can't
+fit, the job pauses and the window shows "Waiting for memory" with what the step needs and what is available; it
+continues when memory frees up, or can be cancelled. An explicit limit in SETTINGS → PERFORMANCE → Memory replaces
+the automatic one (for example 2 GB on a machine that must stay responsive, or more to let limbex use memory the
+system reports as busy). Under a container or
 cgroup v2 memory limit, "available" means the limit. More workers help only while the budget has room for them;
 [performance.md](performance.md) shows the trade-off.
 

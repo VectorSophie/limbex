@@ -64,13 +64,15 @@ All 211 identities with the default contents (measured with the 0.2 export rules
 100 GB): 60 s, 61.7 GB peak, 63,073 files, 10.2 GB written, 0 failures. The portable package's bundled runtime
 produced byte-identical files in 63 s.
 
-### Laptop under load, and the budget floor
+### Laptop under load
 
 A 0.3.0 run on the laptop (2026-12-19) was stopped after 21 minutes: the machine had 891 MB available with other
-programs open, the automatic budget (then 60 % of available memory) came to 534 MB, less than the backend's and
-window's fixed reservations, and indexing advanced one waiting unit at a time. The automatic budget now has a
-floor of min(25 % of physical memory, 4 GB); an explicit setting is never changed. Re-measuring the laptop on an
-otherwise idle machine is pending.
+programs open. The automatic budget (60 % of available, 534 MB) was then charged again for the backend's and
+window's own memory, which is already resident and so already excluded from "available"; nothing could ever be
+admitted, and each unit waited and ran alone. Now limbex's resident memory is counted once, the budget is re-read
+before each heavy job after idle preview workers are released, and a job that can't fit even its smallest step
+pauses with a "Waiting for memory" message instead of crawling. The benchmark script refuses to run (preflight)
+below 6 GB available or above 25 % CPU load. A clean 0.3.0 laptop run is pending an idle machine.
 
 ## Other measurements (workstation, 2026-12-19)
 
@@ -134,7 +136,8 @@ python tools/bench.py --game "<install>" --cache "<download cache>" --scope sinn
 python tools/bench.py --game ... --cache ... --scope sinner --runtime packaged --extras
 ```
 
-`--scope one` exports a single identity, `--scope all` every identity. Memory is the process tree's PSS on Linux
+`--scope one` exports a single identity, `--scope all` every identity. A preflight records the machine and refuses to
+start below `--min-free-mb` (default 6000) available or above `--max-load` (default 0.25) CPU load. Memory is the process tree's PSS on Linux
 and its working set / private bytes on Windows; busy cores come from the tree's CPU time on Linux and from
 system-wide CPU time on Windows (which keeps no CPU time for exited child processes). The script drives the backend over its
 protocol exactly as the window does, with a fresh data folder for the cold run, and writes a table like the ones

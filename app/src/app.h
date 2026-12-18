@@ -29,7 +29,7 @@ typedef struct {
     Sel *sel; int nsel, capsel;
     char inspect[32];
     char job[16], job_kind[16];          // the running job (rescan / export / fetch) and what it is
-    char stage[24]; double done, total;
+    char stage[24]; double done, total; char stage_note[320];  // stage_note: e.g. why a job waits for memory
     char note[256];                      // one-line status in the bar (results, errors)
     char errs[20][256]; int nerrs;
     bool query_dirty;

@@ -33,8 +33,10 @@ experimental.
 - Worker processes could outlive a killed backend (one plain pool skipped the lifetime initializer), and could be
   killed while the backend lived (the parent-death signal was tied to the spawning thread). Workers now watch their
   parent process.
-- On a busy machine the automatic memory budget could fall below limbex's own fixed reservations and indexing
-  crawled; it now has a floor of min(25 % of RAM, 4 GB).
+- On a busy machine indexing crawled: the automatic budget counted limbex's own resident memory twice and fell
+  below its fixed reservations. The budget now follows available memory (re-read before each heavy job, after idle
+  preview workers are released); when even the smallest step doesn't fit, the job pauses and says what it needs
+  instead of crawling or pushing other programs into the page file. Settings > Memory sets an explicit limit.
 - A first index listed no sound banks until the next rescan.
 - Mutually exclusive timeline groups played together (two forms at once); markers-only branches were ignored.
 - Export bar contents ran under the folder controls when a category had many content groups.

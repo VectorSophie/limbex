@@ -478,7 +478,7 @@ static void inspector(Rectangle R) {
         }
         bx += twidth(F_BODY, b1, 12) + 22;
         if (na > 1) {
-            Color warn = fa > 3000 ? C_ORANGE : C_DIM;  // thousands of frames: said before anything is written
+            Color warn = fa > 3000 ? C_ROSE : C_DIM;  // thousands of frames: said before anything is written
             if (toggle_text(F_BODY, b2, bx, y, 12, false) && !*A.job) {
                 cJSON *an = cJSON_CreateObject(), *acts = cJSON_AddArrayToObject(an, "actions");
                 cJSON_AddItemToArray(acts, cJSON_CreateString(act_key));
@@ -627,11 +627,13 @@ static void export_bar(int W, int H, float PAD, float BOT) {
         text(F_BODY, pr, PAD + 2 + left_w - twidth(F_BODY, pr, 11), by + 28, 11, C_DIM);
     }
     if (*A.job && !bg) {  // progress replaces the controls while an export/download runs
-        const char *what = strcmp(A.job_kind, "export") ? T("Downloading", "다운로드 중", "ダウンロード中") :
+        const char *what = !strcmp(A.stage, "memory") ? T("Waiting for memory", "메모리 대기 중", "メモリ待ち") :
+                           strcmp(A.job_kind, "export") ? T("Downloading", "다운로드 중", "ダウンロード中") :
                            !strcmp(A.stage, "plan") ? T("Preparing", "준비 중", "準備中") :
                            !strcmp(A.stage, "place") ? T("Writing files", "파일 쓰는 중", "ファイル書込中") : T("Exporting", "내보내는 중", "書き出し中");
         char pr[128]; snprintf(pr, sizeof pr, A.total > 0 ? "%s  %.0f / %.0f" : "%s…", what, A.done, A.total);
-        text(F_BODY, pr, ex, by + 4, 14, C_TEXT);
+        text(F_BODY, pr, ex, by + 4, 14, !strcmp(A.stage, "memory") ? C_ROSE : C_TEXT);
+        if (!strcmp(A.stage, "memory") && *A.stage_note) { ui_need(A.stage_note); text_clip(F_BODY, A.stage_note, ex, by + 34, 11, btn.x - ex - 24, C_DIM); }
         Rectangle bar = {ex, by + 26, btn.x - ex - 24, 4};
         DrawRectangleRec(bar, C_LINE);
         if (A.total > 0) DrawRectangle(bar.x, bar.y, bar.width * fminf(1, A.done / A.total), bar.height, C_CRIMSON);

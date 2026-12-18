@@ -14,6 +14,7 @@ static const char *stage_name(const char *s) {
     if (!strcmp(s, "index")) return T("Indexing game files", "게임 파일 색인 중", "ゲームファイルを索引中");
     if (!strcmp(s, "entities")) return T("Reading identities", "인격 정보 읽는 중", "人格情報を読込中");
     if (!strcmp(s, "skin")) return T("Copying the game's interface art", "게임 UI 이미지 복사 중", "ゲームのUI画像をコピー中");
+    if (!strcmp(s, "memory")) return T("Waiting for memory", "메모리 대기 중", "メモリ待ち");
     return T("Starting", "시작하는 중", "開始中");
 }
 
@@ -57,7 +58,10 @@ void screen_first(void) {
         return;
     }
     // first index: real counts from the backend
-    text(F_BODY, stage_name(A.stage), x, y, 17, C_TEXT);
+    text(F_BODY, stage_name(A.stage), x, y, 17, !strcmp(A.stage, "memory") ? C_ROSE : C_TEXT);
+    if (!strcmp(A.stage, "memory") && *A.stage_note) {  // nothing is stuck: say what limbex is waiting for
+        ui_need(A.stage_note); text_wrap(F_BODY, A.stage_note, x, y + 50, 13, w, 18, C_DIM);
+    }
     Rectangle bar = {x, y + 34, w, 6};
     DrawRectangleRec(bar, C_LINE);
     if (A.total > 0) {

@@ -108,8 +108,8 @@ void popup_settings(void) {
     pick_num(x + 120, y + 2, "workers", wl, wv, 5);
     y += 30;
     text(F_BODY, T("Memory", "메모리", "メモリ"), x, y + 2, 14, C_DIM);
-    const char *ml[] = {T("Auto", "자동", "自動"), "4 GB", "8 GB", "16 GB", "32 GB"}, *mv[] = {"auto", "4000", "8000", "16000", "32000"};
-    pick_num(x + 120, y + 2, "memory_mb", ml, mv, 5);
+    const char *ml[] = {T("Auto", "자동", "自動"), "2 GB", "4 GB", "8 GB", "16 GB", "32 GB"}, *mv[] = {"auto", "2000", "4000", "8000", "16000", "32000"};
+    pick_num(x + 120, y + 2, "memory_mb", ml, mv, 6);
     y += 44;
 
     y = section(x, y, T("SPINE CONVERTER (.skel)", "스파인 변환기 (.skel)", "Spine 変換ツール (.skel)"));

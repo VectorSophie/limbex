@@ -256,6 +256,7 @@ static void on_progress(cJSON *ev, void *ud) {
     (void)ud;
     if (strcmp(jstr(ev, "job"), A.job)) return;
     snprintf(A.stage, sizeof A.stage, "%s", jstr(ev, "stage"));
+    snprintf(A.stage_note, sizeof A.stage_note, "%s", jstr(ev, "note"));
     A.done = jnum(ev, "done", 0); A.total = jnum(ev, "total", 0);
 }
 static void on_log(cJSON *ev, void *ud) {

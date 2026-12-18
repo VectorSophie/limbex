@@ -267,3 +267,26 @@ def test_a_flood_of_thumbnails_does_not_delay_other_requests(tmp_path):
     while '"id": 99' not in out.getvalue() and time.time() - t < 10:
         time.sleep(0.01)
     assert time.time() - t < 0.5, time.time() - t
+
+
+def test_busy_laptop_auto_budget_counts_limbex_own_memory_once(tmp_path, monkeypatch):
+    """Available memory already excludes the backend and window: their reservations are added on top of 60 % of it,
+    so a busy 16 GB laptop (891 MB available) still has its 60 % for work instead of a negative remainder."""
+    import io
+    from limbex.backend import scheduler, server
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 891.0)
+    s = server.Server(io.StringIO(), tmp_path)
+    assert abs(s.budget.free() - 534.6) < 1
+
+
+def test_heavy_jobs_release_idle_previews_and_recheck_memory(tmp_path, monkeypatch):
+    import io
+    from limbex.backend import scheduler, server
+    free = {"mb": 2000.0}
+    monkeypatch.setattr(scheduler, "available_mb", lambda: free["mb"])
+    s = server.Server(io.StringIO(), tmp_path)
+    s.previews(); s.preview_used = 0  # warm, idle
+    free["mb"] = 5000.0
+    s.prepare_heavy()
+    assert s._previews is None and "previews" not in s.budget.held
+    assert abs(s.budget.free() - 3000.0) < 1  # re-read: 60 % of what's available now
