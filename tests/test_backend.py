@@ -56,7 +56,9 @@ def be(tmp_path):
 
 
 def test_hello_first_line(be):
-    assert be.hello["event"] == "hello" and be.hello["protocol"] == 1 and be.hello["pid"] == be.p.pid
+    assert be.hello["event"] == "hello" and be.hello["protocol"] == 1
+    # a Windows venv's python.exe is a launcher that runs the real interpreter as its child (not so in packages)
+    assert be.hello["pid"] == be.p.pid or sys.platform == "win32" and sys.prefix != sys.base_prefix
 
 
 def test_unknown_method(be):

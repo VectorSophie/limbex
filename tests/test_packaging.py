@@ -127,9 +127,13 @@ def test_win64_build_needs_the_msvc_runtime(tmp_path):
 def test_smoke_times_out_on_a_silent_backend(tmp_path, monkeypatch):
     import time
     import smoke
-    fake = tmp_path / "py"
-    fake.write_text(f"#!{sys.executable}\nimport sys, time\nif '-m' in sys.argv: time.sleep(60)\n")
-    fake.chmod(0o755)
+    if sys.platform == "win32":  # no shebangs: a .cmd stand-in for a python.exe that never answers
+        fake = tmp_path / "py.cmd"
+        fake.write_text(f'@"{sys.executable}" -c "import time; time.sleep(60)"\r\n')
+    else:
+        fake = tmp_path / "py"
+        fake.write_text(f"#!{sys.executable}\nimport sys, time\nif '-m' in sys.argv: time.sleep(60)\n")
+        fake.chmod(0o755)
     monkeypatch.setattr(smoke, "HELLO_S", 1)
     t = time.time()
     try:

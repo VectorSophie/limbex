@@ -277,6 +277,8 @@ def export_one(job, out, want=None, records=None):
     for k, (o, _) in use.items():  # what her clips show, wherever it is stored
         if k not in saved:
             try_save(o, *sprite(o, k))
+    if want is None or "poses" in want:
+        n["timelines"] = write_timelines(reached, d, records if records is not None else [], job["bundle"])
     if want is None or "spine" in want:
         pair_atlases(objs.values(), paths, records if records is not None else [])
         sort_spine(objs.values(), paths, records if records is not None else [],
@@ -540,6 +542,55 @@ def sort_spine(objects, paths, records, keep=SPINE_KINDS):
                     moved[os.path.normpath(src)] = os.path.join(dst, pg + ".png")
     for kk, v in list(paths.items()):  # rigs.find reads skeletons and atlases through these
         paths[kk] = moved.get(os.path.normpath(v), v)
+
+
+def _cls(o):
+    """Script class of a MonoBehaviour (TimelineAsset, AnimationTrack...), else the Unity type."""
+    if o.type.name != "MonoBehaviour":
+        return o.type.name
+    try:
+        sc = _target(o, *rigs._pp(o.read_typetree().get("m_Script")))
+        return sc.read_typetree().get("m_ClassName") if sc is not None else "MonoBehaviour"
+    except Exception:
+        return "MonoBehaviour"
+
+
+def _path(o):
+    """Transform path of the GameObject o is (or sits on), below the prefab root: "" for the root itself."""
+    try:
+        t = o.read_typetree()
+        go = o if o.type.name == "GameObject" else _target(o, *rigs._pp(t["m_GameObject"]))
+        gt = go.read_typetree()
+        tr = next(c for c in (_target(go, *rigs._pp(x.get("component", x))) for x in gt["m_Component"])
+                  if c is not None and c.type.name in ("Transform", "RectTransform"))
+        names = [gt["m_Name"]]
+        while rigs._pp(tr.read_typetree()["m_Father"])[1]:
+            tr = _target(tr, *rigs._pp(tr.read_typetree()["m_Father"]))
+            names.append(_target(tr, *rigs._pp(tr.read_typetree()["m_GameObject"])).read_typetree()["m_Name"])
+        return "/".join(reversed(names[:-1]))
+    except Exception:
+        return None
+
+
+def write_timelines(reached, d, records, bundle):
+    """Her skills' TimelineAssets as timelines/<name>.json (see timeline.read): the full skill, not just its clip."""
+    from . import timeline
+    dirs = [o for o in reached.values() if o.type.name == "PlayableDirector"]
+    n = 0
+    for o in reached.values():
+        if not dirs or o.type.name != "MonoBehaviour" or _cls(o) != "TimelineAsset":
+            continue
+        try:
+            t = timeline.read(o, dirs[0], _target, _cls, _path)
+        except Exception:
+            continue
+        os.makedirs(os.path.join(d, "timelines"), exist_ok=True)
+        f = os.path.join(d, "timelines", unity.safe_name(o) + ".json")
+        with open(f, "w", encoding="utf-8") as fh:
+            json.dump(t, fh, ensure_ascii=False, indent=1)
+        records.append({"path": f, "bundle": unity.CAB_MAP.get(o.assets_file.name.lower(), bundle), "path_id": o.path_id, "role": "owns"})
+        n += 1
+    return n
 
 
 def write_rig(r, records=None, bundle=""):

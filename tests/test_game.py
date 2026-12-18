@@ -342,3 +342,17 @@ def test_sd_and_illustration_spine_are_picked_separately(game_catalog, tmp_path)
     _export(game_catalog, ["10813"], tmp_path / "old", contents={"identity": ["spine"]})  # a preset from before the split
     assert list((tmp_path / "sd").rglob("sd/hanafuda_ishmael_idle.json")) and not list((tmp_path / "sd").rglob("illustration"))
     assert list((tmp_path / "old").rglob("sd/*.json")) and list((tmp_path / "old").rglob("illustration/*.json"))
+
+
+def test_skill_timelines_are_exported_as_data(game_catalog, tmp_path):
+    """Ahab S3 hit 1: body clip, the SKL3_1_Piercing effect object switched on, voice line, camera tracks."""
+    import json as js
+    _, man = _export(game_catalog, ["10808"], tmp_path, contents={"identity": ["poses"]})
+    (f,) = [f for it in man["items"] for f in it["files"] if f["path"].endswith("timelines/Ishmael_Ahab_S3_Timeline_1.json")]
+    assert f["role"] == "owns" and f["path_id"]
+    t = js.loads((tmp_path / f["path"]).read_text(encoding="utf-8"))
+    clips = [c for tr in t["tracks"] for c in tr["clips"]]
+    assert any(c.get("clip") == "Ishmael_Ahab_S3" for c in clips)
+    assert any((c.get("target") or "").endswith("DefaultEffectPivot/SKL3_1") for c in clips)
+    assert any("battle_s3_10808" in (c.get("event") or c["name"]) for c in clips)
+    assert 1.0 < t["duration"] < 3.0

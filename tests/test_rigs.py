@@ -1,3 +1,4 @@
+from pathlib import Path
 import json
 import os
 
@@ -106,6 +107,10 @@ def _write(d, name, data, atlas_text, pages):
 def test_casefold_collisions_renamed_with_their_atlas_pages(tmp_path):
     from limbex import identities
     sp = tmp_path / "x" / "spine"; sp.mkdir(parents=True)
+    (sp / "Case").write_text("")
+    if (sp / "case").exists():  # Windows/macOS: such names can't coexist (unity.save numbers the second one instead)
+        pytest.skip("case-insensitive file system")
+    (sp / "Case").unlink()
     _write(sp, "Ahab_ism", BODY, atlas("Ahab_ism.png", ["0"]) + "\n" + atlas("Ahab_ism_2.png", ["1"]), ["Ahab_ism.png", "Ahab_ism_2.png"])
     _write(sp, "ahab_ism", BACK, atlas("ahab_ism.png", ["22"]), ["ahab_ism.png"])
     recs = [{"path": str(sp / "ahab_ism.json")}, {"path": str(sp / "ahab_ism.png")}]
@@ -147,9 +152,9 @@ def test_finish_combines_a_layered_rig_under_the_main_name(tmp_path):
     assert rig["combined"] == {"skeleton": "Ahab_ism.json", "atlas": "Ahab_ism.atlas", "animation": None}
     assert [l["skeleton"] for l in rig["layers"]] == ["layers/Ahab_ism_backhair.json", "layers/Ahab_ism.json"]
     assert recs[0]["path"] == str(L / "Ahab_ism_backhair.json")  # moved files keep their provenance record
-    src = {os.path.relpath(r["path"], sp): r for r in recs}
+    src = {Path(os.path.relpath(r["path"], sp)).as_posix(): r for r in recs}
     assert src["Ahab_ism.json"]["role"] == "derived"
-    assert sorted(os.path.relpath(x, sp) for x in src["Ahab_ism.json"]["sources"]) == sorted(
+    assert sorted(Path(os.path.relpath(x, sp)).as_posix() for x in src["Ahab_ism.json"]["sources"]) == sorted(
         f"layers/{n}" for n in ("Ahab_ism_backhair.json", "Ahab_ism_backhair.atlas", "Ahab_ism.json", "Ahab_ism.atlas"))
 
 
@@ -234,7 +239,7 @@ def test_finish_moves_the_workers_records_with_the_layers(tmp_path):
         {"skeleton": f"{n}.json", "atlas": [f"{n}.atlas"], "active": True} for n in "ab"]}))
     recs = [{"path": str(sp / f), "bundle": "x", "path_id": i, "role": "owns"} for i, f in enumerate(["a.json", "b.json", "b.png"])]
     new = identity.finish(None, None, tmp_path, export.Options(shared_deps=False, formats="original"), None, records=recs)
-    assert [os.path.relpath(r["path"], sp) for r in recs] == ["layers/a.json", "layers/b.json", "layers/b.png"]
+    assert [Path(os.path.relpath(r["path"], sp)).as_posix() for r in recs] == ["layers/a.json", "layers/b.json", "layers/b.png"]
     paths = [r["path"] for r in recs + new]
     assert len(paths) == len(set(paths))
 

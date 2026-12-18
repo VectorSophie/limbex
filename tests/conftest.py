@@ -29,3 +29,13 @@ def game_catalog():
     unity.use_cab_map(cat.cab_map(), v)
     catalog.rebuild_entities(cat, GAME)
     return cat
+
+
+@pytest.fixture(autouse=True)
+def no_real_install(request, monkeypatch, tmp_path_factory):
+    """Unit tests must not find the Limbus install of the machine they run on (a dev's Windows laptop has one)."""
+    if request.node.get_closest_marker("game"):
+        return
+    from limbex import paths
+    monkeypatch.setattr(paths, "steam_roots", lambda: [])
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path_factory.mktemp("localappdata") / "Local"))
