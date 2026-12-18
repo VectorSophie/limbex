@@ -213,6 +213,13 @@ static void header(int W, float PAD) {
     Rectangle sr = {gx + 20, gy - 5, 280, 24};
     if (IsKeyPressed(KEY_SLASH) && !A.search_edit && !A.popup) { A.search_edit = true; GetCharPressed(); }
     if (text_field(sr, A.search, sizeof A.search, &A.search_edit, T("search  /", "검색  /", "検索  /"))) { scroll_y = 0; refresh_query(); }
+    {   // card art for every card (UT1 / UT3); the inspector overrides one identity
+        const char *cap = T("CARD ART", "카드 아트", "カードアート"), *ut[2] = {"UT1", "UT3"};
+        float ax = sr.x + sr.width + 110; Font cf = head_or_body(cap);  // past the "N of M" count
+        text(cf, cap, ax, gy, 13, C_DIM);
+        int nv = choice(ax + twidth(cf, cap, 13) + 12, gy, ut, 2, A.art);
+        if (nv != A.art) set_card_art(NULL, nv);
+    }
     char cnt[64]; snprintf(cnt, 64, T("%d of %d", "%d / %d", "%d / %d"), A.ncards, (int)jnum(kind_obj(), "count", 0));
     text(F_BODY, cnt, sr.x + sr.width + 12, gy - 1, 14, C_DIM);
 }
@@ -265,7 +272,12 @@ static void inspector(Rectangle R) {
         ui_need(meta);
         text_clip(F_BODY, meta, x + w - fminf(twidth(F_BODY, meta, 13), w - 170), y, 13, w - 170, C_DIM);
         cJSON *names = cJSON_GetObjectItem(d, "names");
-        text_clip(F_BODY, jlabel(names), x, y + 20, 21, w, C_CREAM);
+        {   // this identity's card art: UT1 / UT3
+            const char *ut[2] = {"UT1", "UT3"}; int cur = card_art(A.inspect);
+            int nv = choice(x + w - 74, y + 22, ut, 2, cur);
+            if (nv != cur) set_card_art(A.inspect, nv);
+        }
+        text_clip(F_BODY, jlabel(names), x, y + 20, 21, w - 90, C_CREAM);
         const char *alt = lang ? jstr(names, "en") : jstr(names, "kr"); ui_need(alt);
         text_clip(F_BODY, alt, x, y + 46, 14, w, C_DIM);
         float cx = x, cy = y + 70;
@@ -455,7 +467,8 @@ void screen_main(void) {
             bool hot = hit(cr) && hit(grid);
             DrawRectangleRec(cr, (Color){16, 13, 11, 255});
             Rectangle art = {cr.x + 1, cr.y + 1, cr.width - 2, 132};
-            draw_cover(tex_file(cd->thumb), art);
+            int av = card_art(cd->key);  // UT3 still loading (or none: base identities): show UT1 meanwhile
+            draw_cover(tex_file(cd->thumb[av] ? cd->thumb[av] : cd->thumb[0]), art);
             DrawRectangleGradientV(art.x, art.y + art.height - 40, art.width, 40, (Color){0, 0, 0, 0}, (Color){10, 8, 6, 230});
             int rank = (int)jnum(cd->o, "rank", 1);
             char rk[4] = "000"; rk[rank < 1 ? 1 : rank > 3 ? 3 : rank] = 0;  // rarity the way the game writes it

@@ -58,6 +58,7 @@ static void on_config(cJSON *res, cJSON *err, void *ud) {
     replace(&A.config, res);
     const char *l = jstr(res, "lang");
     lang = !strcmp(l, "kr") ? 1 : !strcmp(l, "jp") ? 2 : 0;
+    A.art = (int)jnum(res, "card_art", 0) == 1;
     if (!A.opts) {
         cJSON *o = cJSON_GetObjectItem(res, "export");
         A.opts = o ? cJSON_Duplicate(o, 1) : cJSON_CreateObject();
@@ -85,9 +86,12 @@ static void on_query(cJSON *res, cJSON *err, void *ud) {
         c->o = o; c->key = jstr(o, "key");
         jlabel(cJSON_GetObjectItem(o, "names"));
         for (int i = 0; i < nold; i++)  // keep thumbnails we already have
-            if (!strcmp(old[i].key, c->key)) { c->thumb = old[i].thumb; c->thumb_state = old[i].thumb_state; old[i].thumb = NULL; break; }
+            if (!strcmp(old[i].key, c->key)) {
+                for (int v = 0; v < 2; v++) { c->thumb[v] = old[i].thumb[v]; c->thumb_state[v] = old[i].thumb_state[v]; old[i].thumb[v] = NULL; }
+                break;
+            }
     }
-    for (int i = 0; i < nold; i++) free((void *)old[i].thumb);
+    for (int i = 0; i < nold; i++) for (int v = 0; v < 2; v++) free((void *)old[i].thumb[v]);
     free(old);
     cJSON_Delete(A.query); A.query = q;
 }
@@ -122,23 +126,38 @@ static void load_catalog(void) {
 }
 
 // ── thumbnails: asked for when a card is (nearly) on screen
+typedef struct { char key[32]; int v; } ThumbReq;
 static void on_thumb(cJSON *res, cJSON *err, void *ud) {
-    char *key = ud; thumbs_in_flight--;
+    ThumbReq *r = ud; thumbs_in_flight--;
     for (int i = 0; i < A.ncards; i++)
-        if (!strcmp(A.cards[i].key, key)) {
-            A.cards[i].thumb_state = 2;
-            if (!err && cJSON_IsString(cJSON_GetObjectItem(res, "file"))) A.cards[i].thumb = strdup(jstr(res, "file"));
+        if (!strcmp(A.cards[i].key, r->key)) {
+            A.cards[i].thumb_state[r->v] = 2;
+            if (!err && cJSON_IsString(cJSON_GetObjectItem(res, "file"))) A.cards[i].thumb[r->v] = strdup(jstr(res, "file"));
         }
     if (err && strcmp(jstr(err, "code"), "backend_exited")) err_push("thumbnail", err);
-    free(key);
+    free(r);
+}
+int card_art(const char *key) {
+    for (int i = 0; i < A.nart; i++) if (!strcmp(A.art_key[i], key)) return A.art_val[i];
+    return A.art;
+}
+void set_card_art(const char *key, int v) {
+    if (!key) { A.art = v; A.nart = 0; config_set("card_art", cJSON_CreateNumber(v)); return; }
+    int i = 0;
+    while (i < A.nart && strcmp(A.art_key[i], key)) i++;
+    if (i == A.nart) { if (A.nart == 64) return; snprintf(A.art_key[A.nart++], 32, "%s", key); }
+    A.art_val[i] = (char)v;
 }
 void want_thumb(Card *c) {
-    if (c->thumb_state || thumbs_in_flight >= 6) return;
-    c->thumb_state = 1; thumbs_in_flight++;
+    int v = card_art(c->key);
+    if (c->thumb_state[v] || thumbs_in_flight >= 6) return;
+    c->thumb_state[v] = 1; thumbs_in_flight++;
     cJSON *p = cJSON_CreateObject();
     cJSON_AddStringToObject(p, "kind", jstr(c->o, "kind"));
     cJSON_AddStringToObject(p, "key", c->key);
-    call("preview.thumb", p, on_thumb, strdup(c->key));
+    if (v) cJSON_AddStringToObject(p, "variant", "ut3");
+    ThumbReq *r = malloc(sizeof *r); snprintf(r->key, sizeof r->key, "%s", c->key); r->v = v;
+    call("preview.thumb", p, on_thumb, r);
 }
 
 // ── inspector
@@ -280,7 +299,7 @@ void env_detect(void) { call("env.detect", NULL, on_env, NULL); }
 static void on_hello(cJSON *ev, void *ud) {
     (void)ev; (void)ud;
     A.job[0] = 0; thumbs_in_flight = 0;  // a restarted backend forgot every job and request
-    for (int i = 0; i < A.ncards; i++) if (A.cards[i].thumb_state == 1) A.cards[i].thumb_state = 0;
+    for (int i = 0; i < A.ncards; i++) for (int v = 0; v < 2; v++) if (A.cards[i].thumb_state[v] == 1) A.cards[i].thumb_state[v] = 0;
     call("config.get", NULL, on_config, NULL);
     refresh_deps();
     env_detect();

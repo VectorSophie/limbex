@@ -11,8 +11,8 @@ enum { POP_NONE, POP_EXPORT, POP_SETTINGS, POP_CONSENT };
 typedef struct {
     const char *key;      // points into the query JSON
     cJSON *o;             // {kind, key, names, rank, facets}
-    const char *thumb;    // file, once the backend made it
-    int thumb_state;      // 0 not asked, 1 asked, 2 have / none
+    const char *thumb[2]; // card art files (UT1, UT3), once the backend made them
+    int thumb_state[2];   // 0 not asked, 1 asked, 2 have / none
 } Card;
 
 typedef struct { char kind[24], key[32], who[64]; } Sel;  // selection survives filtering; who = primary facet label
@@ -34,6 +34,8 @@ typedef struct {
     char errs[20][256]; int nerrs;
     bool query_dirty;
     const char *demo;
+    int art;                             // card art shown: 0 UT1, 1 UT3 (config "card_art")
+    char art_key[64][32]; char art_val[64]; int nart;  // per-identity overrides from the inspector
 } App;
 extern App A;
 
@@ -54,6 +56,8 @@ void set_selected(Card *c, bool on);
 void config_set(const char *k, cJSON *v);
 void start_export(void);
 void want_thumb(Card *c);
+int card_art(const char *key);          // 0 UT1 / 1 UT3 for this identity
+void set_card_art(const char *key, int v);  // key NULL: everyone (clears overrides)
 void env_detect(void);
 bool content_on(const char *name);
 void content_set(const char *name, bool on);
