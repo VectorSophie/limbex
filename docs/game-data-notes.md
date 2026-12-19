@@ -7,50 +7,72 @@ the code ("why does it do that?") and for anyone extracting from this game with 
 
 Each entry: **what the data says**, *what it means*, and what limbex does.
 
-## Enemies: three questions the data mixes up
+## Enemies
 
-The game has no single enemy taxonomy. Three independent things get conflated, in the data and on the wiki alike:
+The game has no single enemy taxonomy, and the community fills the gaps with its own terms. Four independent
+questions get conflated, in the data and on the wikis alike:
 
 | Question | Values | Where it comes from |
 |---|---|---|
-| **What is it?** (entity class) | Abnormality, Distortion, E.G.O Corrosion / Effloresced E.G.O, Peccatulum, human (Fixer, Syndicate, Finger…), Shadow | lore; the Observation Logs; keywords |
-| **How is it fought?** (encounter format) | Regular encounter (Dashboard chain) or Focused encounter (manual targeting, Core and Parts) | which static-data table defines the unit |
-| **What role does it play here?** (encounter role) | normal, hard ("risky"), focused, boss, elite, final boss | the *encounter* in each game mode, not the unit |
+| **Where does it appear?** (mode, overlapping) | Story (Cantos, story Abnormality fights, Intervallo and event dungeons), Mirror Dungeon, Refraction Railway, Reflectrial, Schemacraft, Luxcavation (EXP / Thread) | which stage table lists it |
+| **What is it?** (entity class) | Abnormality, Distortion, E.G.O Corrosion / Effloresced E.G.O, Peccatulum, human (Fixer, Syndicate, Finger…), Shadow, support character, mechanism unit | lore; Observation Logs; keywords; tables |
+| **How is it fought?** (format) | Regular encounter (Dashboard chain) or Focused encounter (manual targeting, Core and Parts) | stage type; the unit's table |
+| **What role does it play there?** | regular, focused, elite, boss, final boss; "mid-boss" in community usage | the encounter, per mode |
+
+### Where enemies appear
+
+Every mode has its own stage table; a stage is waves of `unitList` (plus `subUnitList` reinforcements). 1,707
+enemy units appear in at least one; 446 appear in more than one mode, so modes are tags, not folders.
+
+| Mode (game term) | Data | Structure | Roles the game names |
+|---|---|---|---|
+| Story: Cantos | `battle-story` (453 stages), `battle-ab` (172 Abnormality fights) | chapter → stage | Canto finales are "Proelium Fatale" |
+| Story: Intervallos and events | `battle-dungeon` (153), `dungeonMap` | dungeon map nodes | node types `battle`, `ab_battle`, `hard_battle`, `boss`, `event`, `save` |
+| Mirror Dungeon 거울 던전 | `battle-mirrordungeon` (6,159), `mirrordungeon-theme-floor` (128 theme packs) | version → floor → theme pack → node | Regular 일반 전투, Focused 집중 전투, Elite 정예 전투, Abnormality 환상체 전투, Boss 보스 전투; per pack: `battlePool`, `abBattlePool`, `hardBattlePool`, `hardAbBattlePool`, `bossPool` |
+| Refraction Railway 굴절철도 | `battle-railway-dungeon` (65), `railway-dungeon` (8 lines) | line → station → wave | boss nodes (`isBossNode`, `bossUnitIdList`) |
+| Reflectrial | `battle-bossraid` (8), `boss-raid` (4 raids, Normal / Hard) | raid → difficulty → phase | a main unit per raid (`mainUnitId`, keyword `BOSS_RAID_MAIN_UNIT`) |
+| Schemacraft | `schema-craft-enemy-set` (182 sets), `schema-craft` | floor 1–6 → set | normal / Elite 정예 / boss / Final Boss 최종 보스 (Cleaners, Ricardo, Alley, Black Cloud, Le Ruse) |
+| Luxcavation | `battle-exp-dungeon` (18), `battle-thread-dungeon` (35) | EXP: human factions; Thread: Abnormalities | — |
+
+Internal names differ from the game's: Reflectrial is the "boss raid" system (`boss-raid`, `BossRaidUI`, and its own
+localization writes it `Reflectrial][lairtcelfeR`); Schemacraft is `schema-craft` in data and `Limtochess` in its UI
+text; the department-store RPG mode is `RPGSystem`.
 
 ### What the files say
 
-- **`static-data/abnormality-unit` is not a list of Abnormalities.** It's the table of units fought in the Focused
-  (part-based) format: 1,345 units with `abnormalityPartList`, `patternID`, `phaseIDList`. It holds real
-  Abnormalities, and also Ricardo, Ahab, the Thumb and Ring Fingers, butlers and Pequod villagers.
+- **Stage type `Abnormality` means a focused fight**, not an Abnormality: Mirror Dungeon has 2,293 such stages,
+  Reflectrial and the Railway use nothing else, and many feature human bosses.
+- **`static-data/abnormality-unit` is the focused-fight unit table**, not a list of Abnormalities: 1,345 units
+  with `abnormalityPartList`, `patternID`, `phaseIDList`. It holds real Abnormalities, and also Ricardo, Ahab, the
+  Thumb and Ring Fingers, butlers and Pequod villagers.
   - `isOriginNormalEnemy` (302 units): a regular enemy rebuilt as a focused fight.
   - `overridePersonalityId` (171): an identity used as an enemy.
   - keyword `SHADOW_ENEMY` (171): Shadow versions.
   - `classType` (the ZAYIN…ALEPH risk level) is set on 1,187 of them, humans included; 20 spell it `ZYAIN`.
 - **`static-data/enemy`** (655 units) is the regular-encounter table. Only 8 have a `classType`.
-- **The Observation Logs** (localization `AbnormalityGuides`, 196 entries, keyed by `abnormality-unit` id) are the
-  closest thing to a codex. They list Abnormalities, Distortions and Effloresced E.G.O users, plus a few humans
-  (Kromer, Dongbaek). Code names start with a source letter (F, T, O, M, L); `TE` marks E.G.O corrosions,
-  lowercase suffixes mark sub-entities; Distortions use a different code form (e.g. `IR-14-42`), and some entries
-  are `????????`.
-- **Boss tiers live on encounters, per mode:**
-  - story dungeons (`dungeonMap.encounter`): `battle`, `ab_battle`, `hard_battle`, `boss`, `event`, `save`;
-  - Mirror Dungeon (`encounterType`): `BATTLE`, `AB_BATTLE`, `HARD_BATTLE`, `HARD_AB_BATTLE`, `BOSS`,
-    `HIDDEN_BATTLE`, with per-floor `bossPool`s by theme pack;
-  - Refraction Railway: `isBossNode`, `bossUnitIdList`;
-  - Schemacraft: `ELITE` stages, `bossStage`, `finalBossList` (Cleaners, Ricardo, Alley, Black Cloud, Le Ruse);
-  - events: `ELITE`, `SECTION_BOSS`, `FINAL_BOSS`;
-  - boss raids: keyword `BOSS_RAID_MAIN_UNIT`.
-  The same unit can be a regular fight in one mode and a boss in another. The story UI marks Canto finales
-  "Proelium Fatale".
-- **"Underboss" and "Capo" are ranks, not tiers**: keywords like `THUMB_LEVEL_MIDDLE_CAPO_UNDERBOSS` describe the
-  Thumb's hierarchy. "The Middle" is a Syndicate. Neither the data nor the English wiki has a "mid-boss" or
-  "mini-boss" tier.
+- **Support characters are their own table**, `static-data/assistant` (22 units, localization "Assist" 어시스트):
+  Jia Xichun, Lin Daiyu, Vespa, Moses, Ezra, A Certain Sinclair, Aeng-du, Bamboo-hatted Kim, Kira, Pwie, a Magical
+  Girl, each with a separate "Body" unit. Some story allies are in the focused table instead ("Kkomi and
+  Vergilius?").
+- **Mechanism units**: 92 units only ever appear hidden in waves (`isHide`), e.g. the Corpse Palanquin's elders,
+  the Corpus Theater, the Flash Phenomenon projector, unnamed parts. Bosses with hearts or separate parts use them.
+- **The Observation Logs** (localization `AbnormalityGuides`, 196 entries, keyed by unit id) are the closest thing
+  to a codex: Abnormalities, Distortions and Effloresced E.G.O users, plus a few humans (Kromer, Dongbaek). Code names
+  start with a source letter (F, T, O, M, L); `TE` marks E.G.O corrosions, lowercase suffixes mark sub-entities;
+  Distortions use other code forms (e.g. `IR-14-42`); some entries are `????????`.
+- **Schemacraft's set ids carry the role, its `kind` field doesn't**: `F1N01` normal, `F1E01` elite, `F1B01` boss
+  (`AB-` labels mark Abnormality sets, "(정예판)" an elite version), while only one set has `kind: elite`.
+- **"Mid-boss" (중간보스) is a community term.** The game's text uses 정예 (elite), 보스 (boss) and 최종 보스 (final
+  boss, Schemacraft and Section 3 of some battles) but never 중간보스; the Korean wiki uses it for named bosses
+  partway through a story chapter (Starbuck, for example). limbex will treat it as a curated role.
+- **"Underboss" and "Capo" are ranks**: keywords like `THUMB_LEVEL_MIDDLE_CAPO_UNDERBOSS` describe the Thumb's
+  hierarchy. "The Middle" is a Syndicate.
 - **A reference that resolves to nothing:** one unit's `appearance` is `8105_AhabAppearancece`; the only prefab is
   `8105_AhabAppearance`.
 
 ### What limbex does now, and next
 
-The 0.3 Enemies and Abnormalities tabs follow the two tables, so the Abnormalities tab is really "focused-format
+The 0.3 Enemies and Abnormalities tabs follow the two unit tables, so the Abnormalities tab is really "focused-fight
 units". Of its 385 appearances, measured:
 
 | What they are | Appearances | Example |
@@ -58,12 +80,13 @@ units". Of its 385 appearances, measured:
 | in the Observation Logs (Abnormality, Distortion, Effloresced E.G.O) | 111 | Skin Prophet, Peccatulum Gulae, Effloresced E.G.O::GasHarpoon |
 | regular enemies rebuilt as focused fights | 86 | Pequod villagers, refracted butlers |
 | human bosses (faction keywords) | 66 | Ricardo, Ahab, the Thumb apprentice, the Ring Nursefather |
-| unclear from data alone | 135 | parts and phases (Moby Dick's heart), Starbuck, Vergilius, event units |
+| not decided by data alone | 135 | parts and mechanism units (Moby Dick's heart), Starbuck, Vergilius, event units |
 
-Planned for 0.4: browse by the three questions separately. One Enemies catalogue with an entity-class facet
-(Abnormality / Distortion / Corrosion / Peccatulum / human faction / Shadow, from the Observation Logs, keywords and
-curated labels), a format facet (regular / focused), and roles per encounter shown on the encounter, not baked into
-the unit. Unclear units stay browsable under their internal names until curated.
+Planned for 0.4: one Enemies catalogue browsed by the four questions. Mode tags (with the structure under each:
+Canto, theme pack, Railway line, raid, Schemacraft floor), entity class (from the Observation Logs, tables,
+keywords and curated labels), format, and roles per encounter (regular / focused / elite / boss / final boss from
+data; mid-boss curated). Support characters and mechanism units get their own classes instead of being mixed in
+with bosses. Units nothing explains stay browsable under their internal names until curated.
 
 ## Identities
 
