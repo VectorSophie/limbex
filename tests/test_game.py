@@ -749,18 +749,17 @@ def test_bosses_group_phases_forms_companions_and_parts(game_catalog, tmp_path):
     assert names["1487_Warder_3pAppearance"] == "The Chaplain"  # a phase keeps its own name
 
 
-def test_parts_map_to_their_renderers_and_unpreviewable_phases_say_so(game_catalog, tmp_path):
-    """Kromer's second phase animates through frame-object motions (motionList motionObjects, isSpineAnim 0), which the
-    preview doesn't decode yet: the phase isn't offered in the picker but named as export-only. Its parts map to their
-    normal / destroyed renderers (partsViewInfo; part_spineInfo slots too); the export writes that map beside the
-    phase's files."""
+def test_parts_map_to_their_renderers_and_phases_preview(game_catalog, tmp_path):
+    """Kromer's second phase animates through frame-object motions (motionList motionObjects, isSpineAnim 0), now read
+    like any clip; its parts map to their normal / destroyed renderers (partsViewInfo; part_spineInfo slots too), and
+    the export writes that map beside the phase's files."""
     from limbex import catalog, preview
     catalog.rebuild_entities(game_catalog, GAME)
     r = preview.anim(game_catalog, "enemy", "8029_CromerAppearance", tmp_path)
     parts = {p["id"]: p for p in r["parts"]["Phase 2"]}
     assert "idle_f1_l4_p2_n" in parts[803001]["normal"] and parts[803003]["destroy"]
     assert parts[803001]["slots"] == ["arm_01"] and parts[803003]["destroy_slots"]
-    assert r["unpreviewable"] == ["Phase 2"] and not any("Phase 2" in c.get("choice", []) for c in r["clips"])
+    assert not r.get("unpreviewable") and any("Phase 2" in c.get("choice", []) for c in r["clips"])
     assert "FX_Mon_Cp3_Cromer_Change" in r["transitions"]["Phase 2"] and "Phase 1" not in r["transitions"]  # what the assets hold
     _, man = _export(game_catalog, ["8029_CromerAppearance"], tmp_path, kind="enemy", contents={"enemy": ["sprites"]})
     item = man["items"][0]
@@ -953,3 +952,11 @@ def test_prop_rigs_and_animators_below_the_root_are_read_too(game_catalog, tmp_p
     for key in ("8024_Nothing_ThereAppearance", "8109_WalkingPearlAppearance", "8278_TimeGolemAppearance"):
         r = preview.anim(game_catalog, "enemy", key, tmp_path)
         assert any(c.get("layers") and _on(c, 0.0) for c in r["clips"]), key
+
+
+def test_identities_never_go_through_the_frame_object_reader(game_catalog, tmp_path):
+    """Identities' motion slots name no objects either, but they animate by sprite swaps: 0.3 output must not change."""
+    from limbex import preview
+    for key in ("10109", "10115", "10710"):
+        r = preview.anim(game_catalog, "identity", key, tmp_path)
+        assert r["clips"] and not any(c.get("motion") == "frame_objects" or any(p["name"] == "state" for p in c.get("params", [])) for c in r["clips"]), key

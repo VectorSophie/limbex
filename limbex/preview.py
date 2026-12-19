@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 46  # bump when preview output changes: old cached previews are then ignored
+VERSION = 47  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -314,8 +314,10 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
     from . import framemotion  # the third representation: frame objects switched by m_IsActive (framemotion.py)
     comp = framemotion.motion_component(reached)
     pv = part_views(root, reached)
+    slots = framemotion.motion_roots(comp, root) if comp is not None else {}
+    if comp is not None and not slots and clips:
+        comp = None  # slots name no objects and sprite swaps animate it: an identity-style prefab, not frame objects
     if comp is not None:
-        slots = framemotion.motion_roots(comp, root)
         ac = [o for o in reached.values() if o.type.name == "AnimationClip"]
         if not slots:
             slots = framemotion.derive_roots(ac, max(trees, key=len, default={}), lambda tt: clip_tracks(tt)[0], ACTIVE)

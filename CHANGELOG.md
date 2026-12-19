@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — in development
+## 0.4.0rc1 — release candidate
 
 - One Enemies catalogue replaces the Enemies and Abnormalities tabs: every appearance from the regular, focused
   and support unit tables, browsed by where it appears (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft,
@@ -21,8 +21,23 @@
 - Complete-boss export (every phase and form in its own folder, companions on request); manifests record members,
   relations, evidence, encounters, parts and references. Shadows export their identity's battle assets.
 - Mirror Dungeon elite roles are marked inferred; enemies nothing classifies are Unknown; Ordeal monsters classified.
-- `tools/audit_enemies.py`: catalogue and export audit. Known gap: 41 entries animate through frame-object motions the
-  preview doesn't decode yet (exported as sprites).
+- Frame-object motions, the game's third animation representation (beside sprite clips and Spine): frame objects
+  switched by the clips' active-state curves, read into the shared clip model (`limbex/framemotion.py`) so preview,
+  sequences and export need nothing new. Intact / destroyed part states from the prefab's part map, part isolation
+  in the inspector, per-sprite pixels-per-unit; Brazen Bull, the Knight of Despair, Headless Ichthys, Golden Apple,
+  Kromer's second phase, the Dreaming Electric Sheep and the Tied King among them.
+- Observation Logs matched by name too (a log keyed by another copy of the same Abnormality), including the
+  Railway's "Refracted" copies and "<abnormality>::<part>" units.
+- `tools/audit_enemies.py`: catalogue and export audit, with animation coverage reported apart from sprite
+  extraction.
+- Linux package: the frontend is built against glibc 2.28 (AlmaLinux 8); the 0.3.0 binary actually needed 2.38.
+- Benchmark: busy-core peaks over one-second windows, capped at the logical CPU count.
+
+### Known gaps
+
+- Spine enemies (the Red Buddha, part of Jeanne's third phase) are neither previewed nor exported as Spine yet.
+- Story boss stages don't say which unit is the boss; those appear as "In a boss fight".
+- 81 enemies stay Unknown where nothing in the data classifies them.
 
 ## 0.3.0 — 2026-12-19
 

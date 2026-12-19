@@ -10,7 +10,9 @@ animation and sound is downloaded by the game itself into a separate cache folde
 | Platform | Package | Run |
 |---|---|---|
 | Windows 10/11 (x64) | `limbex-<version>-win64.zip` | unzip anywhere, run `limbex.exe` |
-| Linux (x86-64, glibc) | `limbex-<version>-linux64.tar.gz` | unpack, run `./limbex` |
+| Linux (x86-64, glibc 2.28+ from 0.4.0; 0.3.0 needs 2.38+) | `limbex-<version>-linux64.tar.gz` | unpack, run `./limbex` |
+
+On Linux the window needs X11 (or XWayland) and an OpenGL library, `libOpenGL.so.0` from libglvnd, which any desktop with a graphics driver has (a minimal server image may not: install `libglvnd-opengl` or `libopengl0`).
 
 The packages are self-contained: a Python runtime, the libraries and the audio decoder are inside. Keep the folder
 together; nothing is installed system-wide and nothing is written outside your user's data folder (or the package
