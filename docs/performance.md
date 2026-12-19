@@ -26,6 +26,9 @@ catalog.
 | 0.3.0, warm rescan, nothing changed | workstation | 7 s | 1.1–1.4 GB | |
 | 0.3.0, warm start (backend start to catalog ready) | workstation | 0.6 s | — | |
 | 0.2 (identities + E.G.O) | laptop | 232 s | — | 2026-12-18, from the portable package |
+| 0.3.0 (index + all seven categories' entities) | laptop | 200 s | 1.5 GB | 2026-12-19, portable package, idle machine; 8.9 cores busy at peak, 4.4 on average |
+| 0.3.0, warm rescan, nothing changed | laptop | 16 s | 1.6 GB | |
+| 0.3.0, warm start (backend start to catalog ready) | laptop | 1.4 s | — | |
 
 ### What changed
 
@@ -72,7 +75,28 @@ window's own memory, which is already resident and so already excluded from "ava
 admitted, and each unit waited and ran alone. Now limbex's resident memory is counted once, the budget is re-read
 before each heavy job after idle preview workers are released, and a job that can't fit even its smallest step
 pauses with a "Waiting for memory" message instead of crawling. The benchmark script refuses to run (preflight)
-below 6 GB available or above 25 % CPU load. A clean 0.3.0 laptop run is pending an idle machine.
+below 6 GB available or above 25 % CPU load.
+
+### Laptop, idle (0.3.0)
+
+Run 2026-12-19 from the portable package's runtime at below-normal priority, after the preflight passed (8.3 GB
+available, CPU load 12 %; three Claude Code windows, VS Code and Dropbox open). Peak memory is the process tree's
+working set.
+
+| Run | Wall time | Peak memory | Result |
+|---|---|---|---|
+| cold index | 200 s | 1.5 GB | 2,186 entities |
+| warm rescan | 16 s | 1.6 GB | nothing changed |
+| export one sinner (17 identities), cold | 86 s | 3.7 GB | 2,707 files, 618 MB, 0 failures |
+| the same, warm | 88 s | 4.1 GB | identical output |
+| interface resources, first launch | 51 s | 0.8 GB | game-skinned UI built once |
+| first animation preview (10109) | 2.1 s | 0.7 GB | 13 clips |
+| animation export (10109 S3, all variants) | 11 s | 1.4 GB | 135 frames, 0 failures |
+| warm start to catalog ready | 1.4 s | | |
+| data folder | | | catalog 315 MB, previews 3 MB, skin 8 MB |
+
+On the laptop the export peaked at about half the available memory, under the automatic budget, and never had to
+wait.
 
 ## Other measurements (workstation, 2026-12-19)
 
