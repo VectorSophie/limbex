@@ -25,11 +25,11 @@
 
 ![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
-> **Status: 0.3.0, pre-release, not yet published.** Identities and E.G.O are the supported scope: all 211
+> **Status: 0.3.0, pre-release.** Identities and E.G.O are the supported scope: all 211
 > identities and 118 E.G.O index, preview and export, checked by a 63-test regression suite run against a real
 > install. Enemies, Abnormalities, NPCs, Story and Audio are experimental tabs. Linux is the development platform;
-> on Windows 11 the build, test suite, package and smoke tests run automatically, and interactive testing of the
-> release package is in progress. [docs/status.md](docs/status.md) says exactly what was verified where.
+> on Windows 11 the build, test suite, package and smoke tests run automatically, and the release package passed
+> interactive testing. [docs/status.md](docs/status.md) says exactly what was verified where.
 
 ## What this is
 
@@ -58,10 +58,10 @@ and don't re-upload it.
 
 ## Getting started
 
-No release has been published yet. Once one is, the Releases page will carry `limbex-<version>-win64.zip`
-(Windows 10/11) and `limbex-<version>-linux64.tar.gz` (glibc 2.28+) with SHA-256 checksums. They are
-self-contained: unzip anywhere (Korean and Japanese paths work) and run `limbex.exe` or `./limbex`. Until then,
-build from source ([CONTRIBUTING.md](CONTRIBUTING.md#setting-up)).
+Download the latest release from the [Releases page](https://github.com/VectorSophie/limbex/releases):
+`limbex-<version>-win64.zip` (Windows 10/11) or `limbex-<version>-linux64.tar.gz` (glibc 2.28+), with SHA-256
+checksums. They are self-contained: unzip anywhere (Korean and Japanese paths work) and run `limbex.exe` or
+`./limbex`. To build from source instead, see [CONTRIBUTING.md](CONTRIBUTING.md#setting-up).
 
 1. Start Limbus Company once and let its in-game download finish; most art arrives then, not with Steam.
 2. Run limbex. It finds the game, builds its index (a progress bar), and shows the cards.

@@ -34,7 +34,7 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 | Platform | State |
 |---|---|
 | Linux x86-64 (development) | verified: unit suite (197 passed) + game-backed suite (63 passed), GUI under Xvfb, package smoke and CLI export from a non-ASCII path, kill tests |
-| Windows 11 x64 | **automated, verified** on a 4-core / 16 GB laptop: MSVC build, unit suite (196 passed, including the process-lifetime tests), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, indexing, export, converter download. **Interactive testing of the release package: not yet done** (checklist with the maintainer) |
+| Windows 11 x64 | **automated, verified** on a 4-core / 16 GB laptop: MSVC build, unit suite (196 passed, including the process-lifetime tests), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, indexing, export, converter download. **interactive testing of the release package passed** (maintainer's checklist, 2026-12-19; the low-memory "Waiting for memory" screen was checked on Linux only) |
 | macOS | unverified; source builds should work with explicit folders |
 
 ## Known limitations
