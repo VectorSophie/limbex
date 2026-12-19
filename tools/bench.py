@@ -113,6 +113,19 @@ def _linux_cpu(pid):
     return cpu
 
 
+def busy_cores(samples, cpus, window=1.0):
+    """Peak busy cores from (wall s, busy CPU s) samples: the busiest stretch of at least `window` seconds, capped at the
+    machine's logical CPUs (Windows' system times move in ~15.6 ms ticks, so short stretches over-read)."""
+    best, j = 0.0, 0
+    for i in range(len(samples)):
+        while j < i and samples[i][0] - samples[j + 1][0] >= window:
+            j += 1
+        dt = samples[i][0] - samples[j][0]
+        if dt >= window:
+            best = max(best, (samples[i][1] - samples[j][1]) / dt)
+    return min(best, float(cpus))
+
+
 class Backend:
     def __init__(self, py, app_dir):
         self.p = subprocess.Popen([py, "-I", "-m", "limbex.backend", "--app-dir", app_dir], stdin=subprocess.PIPE,
@@ -123,8 +136,8 @@ class Backend:
 
     def _sample(self):
         """Peak memory of the backend's process tree (Linux: PSS and its anonymous part; Windows: working set and
-        private bytes) and busy cores (tree CPU seconds per wall second), every 0.2 s."""
-        last = None
+        private bytes) and busy cores (CPU seconds per wall second over at least 1 s), every 0.2 s."""
+        self.hist = []
         while self.p.poll() is None:
             try:
                 if sys.platform == "win32":  # CPU is system-wide here: Windows keeps no CPU time for exited children
@@ -137,9 +150,9 @@ class Backend:
                 time.sleep(0.2); continue
             now = time.time()
             self.peak, self.anon = max(self.peak, mem), max(self.anon, nonrec)
-            if last and now > last[0]:
-                self.cores = max(self.cores, (cpu - last[1]) / (now - last[0]))
-            self.cpu_now, last = cpu, (now, cpu)
+            self.hist = self.hist[-50:] + [(now, cpu)]  # 10 s of samples: enough for a 1 s window
+            self.cores = max(self.cores, busy_cores(self.hist, os.cpu_count() or 1))
+            self.cpu_now = cpu
             time.sleep(0.2)
 
     def until(self, pred):
@@ -172,7 +185,7 @@ class Backend:
 
 def measure(be, fn):
     time.sleep(0.5)  # a sample before the work starts, so CPU deltas cover it
-    be.peak, be.anon, be.cores, t, c0 = 0, 0, 0.0, time.time(), be.cpu_now
+    be.peak, be.anon, be.cores, be.hist, t, c0 = 0, 0, 0.0, [], time.time(), be.cpu_now
     r = fn()
     time.sleep(0.5)
     wall = time.time() - t

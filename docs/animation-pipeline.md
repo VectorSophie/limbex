@@ -4,7 +4,7 @@ How limbex turns a Unity character prefab into playable, exportable animations, 
 without simulating combat. The worked examples are Limbus Company identities and E.G.O; the structures (prefabs,
 Animators, AnimationClips, Timelines) are standard Unity.
 
-## Two kinds of animation
+## Three kinds of animation
 
 **Sprite animation** drives most of a battle. Each character is a hierarchy of `SpriteRenderer`s; an
 `AnimationClip` swaps which sprite each renderer shows (a "pose" per frame) and moves, scales and toggles
@@ -14,6 +14,12 @@ parts (a weapon, an effect sheet, a detached brush head).
 **Spine** is used for cut-ins, illustrations and some idle loops: a skeleton with bones, weighted meshes and
 its own animation timelines, stored as Spine JSON plus an atlas. limbex exports Spine data and checks that it
 loads, but doesn't play it (see [spine.md](spine.md)).
+
+**Frame-object motions** animate many Abnormalities and some bosses (Brazen Bull, the Knight of Despair, Headless
+Ichthys, Golden Apple, Kromer's second phase, the Dreaming Electric Sheep, the Tied King). Every pose is a
+pre-placed GameObject of layer sprites, and clips switch the poses on and off. limbex reads them into the same clip
+model the sprite path produces, so the preview, the sequence engine and the export need nothing new (see
+[Frame-object motions](#frame-object-motions) below).
 
 This document is about the sprite side, which is where the hard problems are.
 
@@ -143,6 +149,74 @@ sequence (frames + layers) ──► render.parts(t) ──► [(image, x, y)] b
 manifest records where the pivot sits in that frame. A test renders a frame through the inspector's path and
 compares it with the exported file pixel for pixel.
 
+## Frame-object motions
+
+`limbex/framemotion.py`, called from the same preview builder as sprite clips. Everything below was read from the
+serialized data, checked on the seven representative enemies, and is held by tests.
+
+**Where they live.** The appearance's motion component (the MonoBehaviour with `motionList`) names, per motion slot
+(`_motiondetail`: 0 resting, 1 dead, 2 evade, 3 guard, 4 damaged, 5 move, 7+ skills, 17 parrying…), the
+`motionObjects` to show. The flag `isSpineAnim` is 0. The objects sit under `…/[SpRenderer]/Motion/`.
+
+**Frames.** A motion object (`skill1`) holds one GameObject per frame (`skill1_f1` … `skill1_f5`), and each frame
+holds one SpriteRenderer per layer. A renderer's name gives its role:
+
+- `<motion>_f<frame>_l<layer>[_p<part>]_<n|d|nd>[<k>]`: intact, destroyed, or both;
+- `<motion>_f<frame>_e…`: an effect layer.
+
+**Timing.** Ordinary AnimationClips key `m_IsActive` on the frame objects (GameObject typeID 1) and `m_Enabled` on
+single renderers (212). In Brazen Bull's `S1`, `skill1_f1` is on from 0.13 to 0.2 s, `f2` until 0.3 s, and so on.
+The clips come from two places:
+
+- the root Animator's controller: `<prefab>_Default`, `_Move`, `_Damaged`…;
+- the motion slots' Timelines, through their Animation Tracks.
+
+The prefab's own active flags are the resting pose. Timing is never inferred: a frame is shown exactly when its
+chain is active.
+
+**Which motion plays.** The game's motion component shows only the motion object being played. limbex follows
+the data:
+
+- the motion object a clip keys inside of plays;
+- if a clip keys none, the slot its name says plays (`_Move` → slot 5's object);
+- if neither applies, the resting objects play.
+
+A playing object counts as switched on, as the component does, unless the clip keys the object itself. Where the
+slots name no objects at all (Golden Apple), the motion objects are the parents of the objects the clips switch.
+Where nothing is switched at all (a single prop the clips only move: the Green Slime, the Portrait), all its
+renderers form one resting motion.
+
+**Placement and draw order.** Each renderer keeps its local position, scale and rotation through its parent chain
+(composed by the same `place()` the sprite path uses, including curves), its sprite pivot, and its sorting order. A
+sprite authored at another pixels-per-unit is drawn at its world size: Brazen Bull's `skill2` sprites are 25 ppu
+against 100 elsewhere, and the Elk Sheep's `move` sprites are 50. The body is empty; every renderer is a placed layer.
+Bindings may be relative to an Animator below the prefab root (Nothing There), so motion objects are matched by
+every suffix of their path.
+
+**Actions.** Root-Animator clips take the slot their name says (Default and Move under idle/move, Damaged under
+reactions). Timeline-played clips stay raw: AnimationSet builds those actions from the Timeline (coin chains,
+effect windows), exactly as for identities. Layer names pass through the sequence engine.
+
+**Parts and states.** The prefab's `partsViewInfo` lists, per part id, its intact and destroyed renderers. That
+list, and nothing else, gives the "State" parameter:
+
+- **Intact** hides every listed destroyed renderer;
+- **`<part> destroyed`** swaps that part's intact renderers for its destroyed ones;
+- **All destroyed** applies to every part.
+
+Renderers no part lists (Brazen Bull's `e_n` / `e_d` effect pairs) are drawn as the prefab has them. Layers carry
+their part id, so the inspector can show one part alone. Export writes each state as its own variant folder
+(`animations/S1/Intact/`, `animations/S1/804102 destroyed/`).
+
+**Dependencies.** An assembled animation draws only renderers inside its own prefab, and every sprite those
+renderers reference is resolved, whatever bundle holds it. Companion units (separate prefabs: summons, gondolas,
+the Heart) are never needed to render it, so they stay optional in the export.
+
+**What isn't read.** Spine motions (`isSpineAnim` 1: the Red Buddha, part of Jeanne's third phase) are neither
+previewed nor, for enemies, exported as Spine yet: their sprites and particles export, but the skeleton doesn't.
+The identity Spine exporter is built around identity jobs. Layer rotation from a renderer's own curve isn't drawn (positions are). Effect animators
+(`FX_…`) and particles stay as described below.
+
 ## What is preserved but not rendered
 
 - **Particle systems.** Every `ParticleSystem` the prefab reaches is exported raw: all modules, its renderer, the
@@ -171,3 +245,8 @@ Each of these broke a simpler design and is now a test:
 | A character joining three different units' skills | follow profiles; `UnitID_n` alternatives |
 | E.G.O effects far from the character | cross-track placement |
 | The same frame in the inspector and the export | one compositor |
+| Brazen Bull's S1 frames switched by `m_IsActive` | frame-object timing, resting pose, motion selection |
+| Headless Ichthys intact / destroyed | part states from `partsViewInfo` only |
+| Brazen Bull's 25 ppu skill sprites, the Elk Sheep's 50 ppu move | per-sprite pixels-per-unit |
+| Golden Apple (slots name no objects), Nothing There (Animator below the root), the Green Slime (a moved prop) | the reader's structural variants |
+| Brazen Bull S1 exported vs inspected | frame-object preview/export pixel identity |

@@ -214,6 +214,8 @@ def build(target, exe, build_dir, out, dry, vcredist=None, packaging_test=False)
     cache = dict(l.split("=", 1) for l in (Path(build_dir) / "CMakeCache.txt").read_text().splitlines() if "=" in l and not l.startswith(("#", "//")))
     for name, dst in (("raylib", "raylib-LICENSE.txt"), ("cjson", "cJSON-LICENSE.txt")):
         src = Path(cache.get(f"{name}_SOURCE_DIR:STATIC") or Path(build_dir) / "_deps" / f"{name}-src")
+        if not src.exists():  # built in a container: the cache holds its paths, the sources sit in this build dir
+            src = Path(build_dir) / "_deps" / f"{name}-src"
         src = next(p for p in (src / "LICENSE", src.parent / "LICENSE") if p.is_file())  # raylib's SOURCE_DIR is its src/
         shutil.copy2(src, lic / dst)
     shutil.copy2(HERE.parent / "THIRD_PARTY_NOTICES.md", stage)

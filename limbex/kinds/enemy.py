@@ -71,7 +71,7 @@ def entities(static, loc, cat=None):
         e.data["functions_curated"] = sorted({c["role"] for c in cs if c["role"] in FUNCTIONS} - fn)
         e.data["tiers"] = sorted({c["role"] for c in cs if c["role"] in TIERS})
         e.data["community"] = cs
-    _group(out, units, enc, static)
+    _group(out, units, enc, static, cat)
     return out
 
 
@@ -83,7 +83,7 @@ RELATIONS = {"base": ("Base", "기본", "基本"), "phase": ("Phase", "페이즈
              "component": ("Linked unit", "연결 유닛", "関連ユニット")}
 
 
-def _group(out, units, enc, static):
+def _group(out, units, enc, static, cat=None):
     """Phases, forms and companions (kinds/_forms.py): phase prefabs merge into their base entry; the others stay their
     own entries, linked both ways. Also skill-only phases (one prefab through the whole phaseIDList) and body parts."""
     from . import _forms
@@ -102,6 +102,9 @@ def _group(out, units, enc, static):
                 together.setdefault((a, b), set()).add(place)
     chains = [[app_of.get(i) for i in u["phaseIDList"]] for u in units if isinstance(u.get("phaseIDList"), list) and len(u["phaseIDList"]) > 1]
     parts = {p["id"]: p for p in static.get("abnormality-part", [])}
+    if cat is not None:  # prefabs' part maps can use another copy's part ids: the preview labels them from this
+        import json
+        cat.meta("enemy_part_types", json.dumps({str(i): p.get("partType") for i, p in parts.items()}))
     for e in out:
         mine = [c for c in chains if c and c[0] == e.key]
         e.data["skill_phases"] = max([sum(1 for a in c if a == e.key) for c in mine if len(set(c)) == 1], default=0)
@@ -134,6 +137,7 @@ def _group(out, units, enc, static):
                 for k in ("modes", "formats", "roles", "classes", "tiers"):  # not functions: a later phase waits hidden
                     d[k] = sorted((set(d.get(k, [])) | set(me.data.get(k, []))) - ({"unused"} if k == "modes" else set()))
                 d["modes"] = d["modes"] or ["unused"]
+                d["classes"] = [c for c in d["classes"] if c != "unknown"] or ["unknown"]  # a known phase settles it
                 d["community"] += me.data["community"]
                 d["parts"].update(me.data["parts"])
                 for k in ("associations", "traits"):
@@ -207,6 +211,11 @@ def _classes(e, us, logs):
     out, name = set(), " ".join(n for n in (e.names.get("en"), *e.data.get("also", [])) if n)
     kw = {k for u in us for k in u.get("unitKeywordList") or []}
     log = [logs[u["id"]] for u in us if u["id"] in logs]
+    if not log:  # a log keyed by another copy of the same Abnormality: matched by the log's own name, exactly
+        by_name = {g.get("name"): g for g in logs.values() if g.get("name")}
+        # the game's own naming: Railway copies are "Refracted <name>", a unit of a part "<abnormality>::<part>"
+        stems = {n.removeprefix("Refracted ").split("::")[0] for n in (e.names.get("en"), *e.data.get("also", [])) if n}
+        log = [by_name[n] for n in stems if n in by_name]
     if re.search(r"(^|_)Ordeal_", e.key):  # the game's own prefab name (Ordeal_Dawn_Green...)
         out.add("ordeal")
     if "Peccatul" in name:

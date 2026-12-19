@@ -164,14 +164,15 @@ def _sample(segs, at, body):
             last = max((f for f in fr if f["t"] <= local), key=lambda f: f["t"], default=fr[0] if fr else last)
             for i, ly in enumerate(clip.get("layers") or []):
                 g = max((f for f in ly["frames"] if f["t"] <= local), key=lambda f: f["t"], default=None)
-                layer_tracks.setdefault((name, i), {"front": ly.get("front"), "frames": [None] * n})["frames"][step] = g
+                layer_tracks.setdefault((name, i), {"front": ly.get("front"), "frames": [None] * n,  # name: part maps
+                                                    **({"name": ly["name"]} if ly.get("name") else {})})["frames"][step] = g
         if last:  # between segments the body holds its last pose
             frames.append(dict(last, t=round(T, 4)))
     layers = []
     for lt in layer_tracks.values():
         lf = [dict(g, t=round(s / FPS, 4)) if g else {"t": round(s / FPS, 4), "on": False, "file": None}
               for s, g in enumerate(lt["frames"])]
-        layers.append({"front": lt["front"], "frames": lf})
+        layers.append({"front": lt["front"], "frames": lf, **({"name": lt["name"]} if lt.get("name") else {})})
     return frames, layers
 
 

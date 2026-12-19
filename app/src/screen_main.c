@@ -492,7 +492,7 @@ static void inspector(Rectangle R) {
         if (cJSON_GetArraySize(vals) < 2) continue;
         bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
         const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
-                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "form") ? (!strcmp(jstr(kind_obj(), "kind"), "enemy") ? T("Phase / form", "페이즈 / 형태", "フェーズ / 形態") : T("Form", "형태", "形態")) : pn;
+                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "state") ? T("State", "상태", "状態") : !strcmp(pn, "form") ? (!strcmp(jstr(kind_obj(), "kind"), "enemy") ? T("Phase / form", "페이즈 / 형태", "フェーズ / 形態") : T("Form", "형태", "形態")) : pn;
         // how sure the choice is: curated as inferred, or alternatives only by guess (unknown names)
         const char *conf = !strcmp(jstr(p, "confidence"), "inferred") ? T(" (inferred)", " (추정)", " (推定)")
                          : (!*jstr(p, "confidence") && !strcmp(jstr(p, "basis"), "unknown")) ? T(" (unconfirmed)", " (미확인)", " (未確認)") : "";
@@ -514,6 +514,28 @@ static void inspector(Rectangle R) {
             vx += tw + 14;
         }
         y += 22;
+    }
+    {  // Part: All | each part a layer names (frame-object motions with a part map): inspect one part alone
+        char ids[16][24]; int nids = 0; cJSON *ly;
+        cJSON_ArrayForEach(ly, cJSON_GetObjectItem(cl, "layers")) {
+            if (!cJSON_IsNumber(cJSON_GetObjectItem(ly, "part"))) continue;
+            char pid[24]; snprintf(pid, sizeof pid, "%d", (int)jnum(ly, "part", 0)); bool dup = false;
+            for (int q = 0; q < nids; q++) if (!strcmp(ids[q], pid)) dup = true;
+            if (!dup && nids < 16) snprintf(ids[nids++], 24, "%s", pid);
+        }
+        if (nids > 1) {
+            const char *pl = T("Part", "부위", "部位"); ui_need(pl); text(F_BODY, pl, x, y + 1, 12, C_DIM);
+            float vx = x + twidth(F_BODY, pl, 12) + 12; const char *cur = sel_get("part"); if (!cur) cur = "All";
+            for (int q = -1; q < nids; q++) {
+                const char *v = q < 0 ? "All" : ids[q], *lab = q < 0 ? T("All", "전체", "全体") : v;
+                if (q >= 0 && *jstr(cJSON_GetObjectItem(A.anim, "part_labels"), v)) lab = jstr(cJSON_GetObjectItem(A.anim, "part_labels"), v);
+                ui_need(lab); float tw = twidth(F_BODY, lab, 13);
+                if (vx + tw > x + w) { vx = x + 40; y += 20; }
+                if (toggle_text(F_BODY, lab, vx, y, 13, !strcmp(cur, v))) sel_set("part", v);
+                vx += tw + 14;
+            }
+            y += 22;
+        }
     }
     if (pk) y += 2;
     if (*jstr(cl, "action")) {  // export what's on screen, or every variant of this action; sizes said up front
@@ -594,6 +616,20 @@ static void inspector(Rectangle R) {
         if (fw > 0) { up = fmaxf(up, py); down = fmaxf(down, fh - py); left = fmaxf(left, px); right = fmaxf(right, fw - px); }
         tex_file(jstr(f, "file"));  // warm the whole clip
     }
+    const char *iso = sel_get("part");  // part isolation: only that part's renderers
+    bool bodiless = true; for (int q = 0; q < nf; q++) if (*jstr(cJSON_GetArrayItem(fr, q), "file")) bodiless = false;
+    if (bodiless) {  // frame-object motions: everything is a placed layer, so frame the layers
+        cJSON *ly; cJSON_ArrayForEach(ly, cJSON_GetObjectItem(cl, "layers")) { cJSON *g;
+            cJSON_ArrayForEach(g, cJSON_GetObjectItem(ly, "frames")) {
+                if (!cJSON_IsTrue(cJSON_GetObjectItem(g, "on")) || jnum(g, "w", 0) <= 0) continue;
+                float ax = fabsf(jnum(g, "sx", 1)), ay = fabsf(jnum(g, "sy", 1)), dx = jnum(g, "dx", 0), dy = jnum(g, "dy", 0);
+                float px = jnum(g, "px", 0), py = jnum(g, "py", 0), w = jnum(g, "w", 0), h = jnum(g, "h", 0);
+                left = fmaxf(left, px * ax - dx); right = fmaxf(right, dx + (w - px) * ax);
+                up = fmaxf(up, dy + py * ay); down = fmaxf(down, (h - py) * ay - dy);
+                tex_file(jstr(g, "file"));
+            }
+        }
+    }
     cJSON *f = cJSON_GetArrayItem(fr, k);
     // fill the stage (height or width, whichever runs out first), up to 2x on big windows; feet stay on the floor line
     float sc = fminf(fminf((stg.height - 64) / (up + down), (stg.width - 24) / (left + right)), 2);
@@ -608,6 +644,7 @@ static void inspector(Rectangle R) {
         cJSON *ly; cJSON_ArrayForEach(ly, lays) {
             if (cJSON_IsTrue(cJSON_GetObjectItem(ly, "front")) != (pass == 2)) continue;
             if (*jstr(ly, "role") && strcmp(jstr(ly, "role"), "unit")) continue;  // backdrop map / camera overlays: not the character
+            if (iso && strcmp(iso, "All")) { char pid[24]; snprintf(pid, sizeof pid, "%d", (int)jnum(ly, "part", 0)); if (strcmp(pid, iso)) continue; }
             cJSON *lf = cJSON_GetObjectItem(ly, "frames"), *g = NULL, *q;
             cJSON_ArrayForEach(q, lf) { if (jnum(q, "t", 0) <= anim_t) g = q; else break; }
             if (g && cJSON_IsTrue(cJSON_GetObjectItem(g, "on")))

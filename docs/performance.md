@@ -8,8 +8,16 @@ Measured numbers, the conditions they were measured under, and the changes that 
 | laptop | Intel Core i5-1135G7, 4 cores / 8 threads, 16 GB RAM, SSD | Windows 11 |
 
 The workstation is far faster than a typical user's machine; its numbers show how limbex scales and where memory
-goes, not what to expect at home. The laptop numbers are the realistic ones. "Peak" is the proportional set size
-(PSS) of the backend's whole process tree, sampled every 0.2 s, so shared pages are counted once.
+goes, not what to expect at home. The laptop numbers are the realistic ones.
+
+**Memory figures differ by platform and aren't interchangeable.**
+
+- **Linux (workstation):** "peak" is the proportional set size (PSS) of the backend's whole process tree, sampled
+  every 0.2 s. Pages shared between processes are split among them, so shared libraries count once.
+- **Windows (laptop):** "peak" is the tree's working set: each process's resident pages, shared ones counted in
+  every process that maps them. It runs higher than PSS for the same work, so a Windows and a Linux figure only
+  bound each other loosely. Private bytes (also recorded) exclude shared pages but include memory not currently
+  resident.
 
 ## Indexing
 
@@ -26,7 +34,7 @@ catalog.
 | 0.3.0, warm rescan, nothing changed | workstation | 7 s | 1.1–1.4 GB | |
 | 0.3.0, warm start (backend start to catalog ready) | workstation | 0.6 s | — | |
 | 0.2 (identities + E.G.O) | laptop | 232 s | — | 2026-12-18, from the portable package |
-| 0.3.0 (index + all seven categories' entities) | laptop | 200 s | 1.5 GB | 2026-12-19, portable package, idle machine; 8.9 cores busy at peak, 4.4 on average |
+| 0.3.0 (index + all seven categories' entities) | laptop | 200 s | 1.5 GB (working set) | 2026-12-19, portable package, idle machine; 4.4 cores busy on average |
 | 0.3.0, warm rescan, nothing changed | laptop | 16 s | 1.6 GB | |
 | 0.3.0, warm start (backend start to catalog ready) | laptop | 1.4 s | — | |
 
@@ -81,7 +89,13 @@ below 6 GB available or above 25 % CPU load.
 
 Run 2026-12-19 from the portable package's runtime at below-normal priority, after the preflight passed (8.3 GB
 available, CPU load 12 %; three Claude Code windows, VS Code and Dropbox open). Peak memory is the process tree's
-working set.
+working set (see above: not comparable one-to-one with the workstation's PSS).
+
+That run reported a peak of 8.9 busy cores on a machine with 8 logical processors, which is impossible. Windows'
+system CPU times advance in ~15.6 ms ticks, and the script took the peak over 0.2 s sampling windows, which that
+granularity over-reads. The script now takes the busiest stretch of at least one second and caps it at the logical
+CPU count (`tools/bench.py` `busy_cores`, `tests/test_bench.py`). The 0.3.0 peak is dropped from the table; the
+average (4.4 cores over each run) is unaffected.
 
 | Run | Wall time | Peak memory | Result |
 |---|---|---|---|
@@ -163,7 +177,8 @@ python tools/bench.py --game ... --cache ... --scope sinner --runtime packaged -
 `--scope one` exports a single identity, `--scope all` every identity. A preflight records the machine and refuses to
 start below `--min-free-mb` (default 6000) available or above `--max-load` (default 0.25) CPU load. Memory is the process tree's PSS on Linux
 and its working set / private bytes on Windows; busy cores come from the tree's CPU time on Linux and from
-system-wide CPU time on Windows (which keeps no CPU time for exited child processes). The script drives the backend over its
+system-wide CPU time on Windows (which keeps no CPU time for exited child processes), peaks over windows of at least
+one second, capped at the logical CPU count. The script drives the backend over its
 protocol exactly as the window does, with a fresh data folder for the cold run, and writes a table like the ones
 above. It reads your install and writes only to a temporary folder.
 

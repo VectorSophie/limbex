@@ -17,7 +17,9 @@ sys.path.insert(0, str(ROOT))
 REPRESENTATIVE = ["8390_RealDon_1pAppearance", "8049_DongLang_1pAppearance", "8105_AhabAppearance", "8106_Ahab_AwakenAppearance",
                   "8029_CromerAppearance", "1347_Index_fatherAppearance", "1322_Pinky_FatherAppearance", "1314_Thumb_FatherAppearance",
                   "1327_MiddleFinger_fatherAppearance", "1331_RingFinger_FatherAppearance", "1485_WarderAppearance",
-                  "1223_KnightOfDespairAppearance", "8024_Nothing_ThereAppearance", "10204_Shadow"]
+                  "1223_KnightOfDespairAppearance", "8024_Nothing_ThereAppearance", "10204_Shadow", "8041_BrassBullAppearance",
+                  "1411_WaterFishAppearance", "8008_Maggotapple_p1Appearance", "8608_ElcSheep_AbnormalityAppearance",
+                  "8629_TiedKingAppearance", "8109_WalkingPearlAppearance"]
 
 
 def main(game, catalog_path, out, sample=40):
@@ -34,7 +36,10 @@ def main(game, catalog_path, out, sample=40):
         e = kinds.load(cat, "enemy", k)
         try:
             r = preview.anim(cat, "enemy", k, str(out / "previews"))
-            report["preview"][k] = {"clips": len(r["clips"]), "unpreviewable": r.get("unpreviewable", []), "parts": bool(r.get("parts"))}
+            report["preview"][k] = {"clips": len(r["clips"]), "actions": len({c["action"] for c in r["clips"] if c.get("action")}),
+                                    "frame_objects": any(c.get("motion") == "frame_objects" for c in r["clips"]),
+                                    "states": any(p["name"] == "state" for c in r["clips"] for p in c.get("params", [])),
+                                    "unpreviewable": r.get("unpreviewable", []), "parts": bool(r.get("parts"))}
         except Exception as ex:  # noqa: BLE001 - an audit records failures instead of stopping
             report["preview"][k] = {"error": f"{type(ex).__name__}: {ex}"}
         report["plan"][k] = len(mod.plan(cat, e, export.Options(contents={"enemy": ["sprites", "particles", "companions"]})))
@@ -63,8 +68,13 @@ def main(game, catalog_path, out, sample=40):
     (out / "audit.json").write_text(json.dumps(report, ensure_ascii=False, indent=1, default=dict), encoding="utf-8")
     p = report["preview"]
     print(f"{len(keys)} entries in {report['seconds']} s")
-    print(f"preview: {sum('error' in v for v in p.values())} errors, {sum(v.get('clips', 0) == 0 for v in p.values() if 'error' not in v)} without clips, "
-          f"{sum(bool(v.get('unpreviewable')) for v in p.values())} with Spine-only forms")
+    ok = [v for v in p.values() if "error" not in v]
+    print(f"preview: {sum('error' in v for v in p.values())} errors")
+    print(f"animation coverage (separate from sprite extraction): {sum(1 for v in ok if v.get('actions'))} of {len(keys)} entries have "
+          f"playable actions; {sum(1 for v in ok if v.get('clips'))} have any clip; frame-object motions in "
+          f"{sum(1 for v in ok if v.get('frame_objects'))}, part states in {sum(1 for v in ok if v.get('states'))}; no clip: "
+          f"{sorted(k for k, v in p.items() if not v.get('clips'))}; forms not previewed: "
+          f"{ {k: v['unpreviewable'] for k, v in p.items() if v.get('unpreviewable')} }")
     print(f"plan: {sum(1 for v in report['plan'].values() if not v)} entries plan nothing")
     ex = report["export"]
     print(f"export: {ex['written']} files, failed {dict(ex['failed'])}, {len(ex['entries_without_files'])} entries without files, "

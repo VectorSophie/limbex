@@ -824,6 +824,10 @@ def test_unclassified_enemies_stay_unknown_unless_the_data_says_more(game_catalo
         return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == "class"}
     assert cls("8147_Ordeal_Dawn_Green_AAppearance") == {"ordeal"}  # the game's prefab name says Ordeal
     assert cls("1339_Gregor_EmperorAppearance") == {"unknown"}  # a Distortion, but nothing in the data says so
+    assert cls("1411_WaterFishAppearance") == {"abnormality"}  # its Observation Log is keyed by another copy's unit id, same name
+    assert cls("9568_YinglongAppearance") == {"abnormality"}  # "Refracted Yinglong": the Railway copy of the logged "Yinglong"
+    assert cls("9563_ButterflyofEntangledLives_CocoonAppearance") == {"abnormality"}  # "<abnormality>::The Pupa"
+    assert cls("8051_FairyWineAppearance") == {"unknown"}  # "Refracted Fairy Wine": no log under any name
     assert "other" not in {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "class"}
 
 
@@ -847,3 +851,105 @@ def test_phase_and_form_labels_are_localized_and_keep_phase_names(game_catalog, 
     r = preview.anim(game_catalog, "enemy", "8105_AhabAppearance", tmp_path)
     p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "form")
     assert p["labels"]["Awaken (Mirror)"]["kr"] == "각성 (거울 던전)"
+
+
+def _clip(r, name, **choice):
+    return next(c for c in r["clips"] if c["name"].endswith(name) and all(v in c.get("choice", []) for v in choice.values()))
+
+
+def _on(clip, t):
+    from limbex import render
+    return {ly["name"] for ly in clip["layers"] if (g := render.frame_at(ly["frames"], t)) and g.get("on")}
+
+
+def test_frame_object_motions_play_their_frames_on_the_clips_timing(game_catalog, tmp_path):
+    """Brazen Bull animates by switching frame objects (skill1_f1..f5) on and off (m_IsActive curves in
+    8041_BrassBull_S1: idle until 0.13 s, f1 0.13-0.2 s ... f5 from 0.43 s); each frame's layers keep their placement
+    and draw order. Idle is the prefab's resting pose."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "8041_BrassBullAppearance", tmp_path)
+    s1 = _clip(r, "8041_BrassBull_S1", state="Intact")
+    assert any(n.startswith("idle_f1_") for n in _on(s1, 0.0)) and not any(n.startswith("skill1_") for n in _on(s1, 0.0))
+    on = _on(s1, 0.15)  # skill1_f1 only
+    assert on and all(n.startswith("skill1_f1_") for n in on)
+    assert _on(s1, 0.45) and all(n.startswith("skill1_f5_") for n in _on(s1, 0.45))
+    from limbex import render  # sprites authored at another pixels-per-unit (skill2: 25, idle: 100) draw at their size
+    s2 = _clip(r, "8041_BrassBull_S2", state="Intact")
+    big = next(render.frame_at(ly["frames"], 0.4) for ly in s2["layers"] if ly["name"] == "skill2_f4_l3_p2_nd1")
+    small = next(render.frame_at(ly["frames"], 0.1) for ly in s2["layers"] if ly["name"] == "idle_f1_l3_p2_nd1")
+    assert abs(big["sx"]) == pytest.approx(4 * abs(small["sx"]), rel=0.01)
+    idle = _clip(r, "Default", state="Intact") if any(c["name"].endswith("Default") for c in r["clips"]) else None
+    knight = preview.anim(game_catalog, "enemy", "1223_KnightOfDespairAppearance", tmp_path)
+    default, move = _clip(knight, "KnightOfDespair_Default"), _clip(knight, "KnightOfDespair_Move")
+    assert _on(default, 0.0) and _on(move, 0.0) and _on(move, 0.0) != _on(default, 0.0)  # Move plays the move slot's object
+    assert idle is None or _on(idle, 0.0)
+
+
+def test_part_states_come_from_the_part_map_only(game_catalog, tmp_path):
+    """Intact hides what partsViewInfo lists as a part's destroyed renderers; '<part> destroyed' swaps that part's
+    normal for destroyed renderers; renderers no part lists are drawn as the prefab has them."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "1411_WaterFishAppearance", tmp_path)
+    intact = _clip(r, "_Default", state="Intact")
+    names = _on(intact, 0.0)
+    assert "idle_f1_l2_p4_n" in names and "idle_f1_l1_p4_d" not in names
+    states = next(p for p in intact["params"] if p["name"] == "state")["values"]
+    assert "All destroyed" in states and len(states) >= 3
+    gone = _clip(r, "_Default", state="All destroyed")
+    assert "idle_f1_l1_p4_d" in _on(gone, 0.0) and "idle_f1_l2_p4_n" not in _on(gone, 0.0)
+    assert {ly.get("part") for ly in intact["layers"]} >= {803104}
+    labels = next(p for p in intact["params"] if p["name"] == "state")["labels"]  # part types from the game's part table
+    assert not any(v["en"][0].isdigit() for v in labels.values()) and set(r["part_labels"]) >= {"803104"}
+
+
+def test_frame_objects_without_motion_slots_are_found_from_the_clips(game_catalog, tmp_path):
+    """Golden Apple's motion slots name no objects; its clips still switch frame objects on and off, and their parents
+    are the motion objects."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "8008_Maggotapple_p1Appearance", tmp_path)
+    default = next(c for c in r["clips"] if c["name"].endswith("Maggotapple_p1_Default"))
+    s1 = next(c for c in r["clips"] if c["name"].endswith("Maggotapple_p1_S1"))
+    assert _on(default, 0.0) and _on(s1, 0.2) and not (_on(s1, 0.2) & _on(default, 0.0))
+
+
+def test_frame_object_clips_take_their_motion_slots_action(game_catalog, tmp_path):
+    """Skill slot 1's Timeline plays 8041_BrassBull_S1: AnimationSet makes it action S1 (skills), with the part states;
+    the root Animator's _Default is the resting slot (idle/move)."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "8041_BrassBullAppearance", tmp_path)
+    s1 = next(c for c in r["clips"] if c.get("action") == "S1" and "Intact" in c.get("choice", []))
+    idle = _clip(r, "8041_BrassBull_Default", state="Intact")
+    assert sum(1 for c in r["clips"] if c.get("action") == "S1") == 2  # Intact and 804102 destroyed, nothing else
+    assert (s1.get("action"), s1.get("group")) == ("S1", "skills") and (idle.get("action"), idle.get("group")) == ("Default", "idle/move")
+
+
+def test_frame_object_export_matches_the_inspector(game_catalog, tmp_path):
+    from PIL import ImageChops, Image
+    from limbex import catalog, export, preview, render, unity
+    from limbex.backend import scheduler
+    from limbex.backend.lifetime import worker_init
+    catalog.rebuild_entities(game_catalog, GAME)
+    clips = preview.anim(game_catalog, "enemy", "8041_BrassBullAppearance", tmp_path / "app")["clips"]
+    c = next(c for c in clips if c.get("action") == "S1" and "Intact" in c.get("choice", []))
+    sel = [{"kind": "enemy", "key": "8041_BrassBullAppearance", "anim": {"actions": ["S1"], "choice": {"state": "Intact"}}}]
+    s = scheduler.Scheduler(2, scheduler.default_budget(), {}, initializer=worker_init,
+                            initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    export.run(game_catalog, sel, export.Options(contents={"enemy": ["animations"]}), tmp_path / "o", s, None, lambda: False, "t")
+    f = next((tmp_path / "o").rglob("animations/S1/Intact/frame_0005.png"))
+    ts = render.times(c, 30)
+    box = render.bounds([render.parts(c, t) for t in ts])
+    assert ImageChops.difference(Image.open(f).convert("RGBA"), render.compose(c, ts[5], box)).getbbox() is None
+
+
+def test_prop_rigs_and_animators_below_the_root_are_read_too(game_catalog, tmp_path):
+    """Two variants found by the survey: Nothing There's motion objects are bound relative to an Animator below the
+    prefab root; the Green Slime is a few renderers its Default clip only moves (no frame objects)."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    for key in ("8024_Nothing_ThereAppearance", "8109_WalkingPearlAppearance", "8278_TimeGolemAppearance"):
+        r = preview.anim(game_catalog, "enemy", key, tmp_path)
+        assert any(c.get("layers") and _on(c, 0.0) for c in r["clips"]), key

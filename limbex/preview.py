@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 33  # bump when preview output changes: old cached previews are then ignored
+VERSION = 46  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -311,6 +311,29 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             body_order = (body_sr.m_SortingOrder if body_sr else 0, body_i)
             clip["layers"] = [{"front": order > body_order, "frames": lf, "name": nm} for order, lf, nm in sorted(extra, key=lambda x: x[0])]
         clips.append(clip)
+    from . import framemotion  # the third representation: frame objects switched by m_IsActive (framemotion.py)
+    comp = framemotion.motion_component(reached)
+    pv = part_views(root, reached)
+    if comp is not None:
+        slots = framemotion.motion_roots(comp, root)
+        ac = [o for o in reached.values() if o.type.name == "AnimationClip"]
+        if not slots:
+            slots = framemotion.derive_roots(ac, max(trees, key=len, default={}), lambda tt: clip_tracks(tt)[0], ACTIVE)
+        roots = set().union(*slots.values()) if slots else set()
+        tree = max(trees, key=lambda tr: (sum(h in tr for h in roots), len(tr)), default={})
+        controller = set()
+        for o in reached.values():  # the root Animator's own clips (Default, Move, Damaged...)
+            if o.type.name == "Animator":
+                try:
+                    a = o.read()
+                    if a.m_GameObject.m_PathID == root.path_id or a.m_GameObject.read().m_Name.endswith("Appearance"):
+                        controller |= {c.read().m_Name for c in a.m_Controller.read().m_AnimationClips}
+                except Exception:
+                    pass
+        have = {c["name"] for c in clips}
+        fm = framemotion.clips([o for o in reached.values() if o.type.name == "AnimationClip" and o.peek_name() not in have],
+                               tree, slots, sprite_file, place, lambda tt: clip_tracks(tt)[0], ENABLED, controller)
+        clips += framemotion.name_actions(fm, framemotion.timeline_slots(reached))
     clips.sort(key=lambda c: clip_rank(c["name"]))
     from . import animset  # actions from the prefab's motion slots; the old name-based grouping where it has none
     if view_action:  # an E.G.O view (sequences per timeline set) or its corroded unit (its own clips)
@@ -318,8 +341,10 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
         raw = [dict(c, name=f"{view_action}/{c['name']}", **({} if view_action == "Corroded" else {"group": "clips"})) for c in clips]
         return {"clips": seq + raw, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": []}
     clips += animset.sequences(reached, clips) or skill_timelines(reached, {c["name"]: c for c in clips})
+    if comp is not None:  # part states over every clip whose layers the part map names (sequences included)
+        clips = framemotion.with_states(clips, pv)
     return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)],
-            "parts": part_views(root, reached), "transitions": transition_objects(reached)}
+            "parts": pv, "transitions": transition_objects(reached)}
 
 
 MOTION = re.compile(r"_((?:Default|Move|Damaged|Evade|Guard|Dead|Parrying|DuelWin|S\d+|Special\d*)(?:_(?:Right|Left))?)$")
@@ -453,6 +478,16 @@ def anim(cat, kind, key, app_dir, run=_direct):
     return dict(raw, clips=lab["clips"], params=lab["params"], stale=lab["stale"])
 
 
+def _state_label(v, types):
+    if v == "Intact":
+        return {"en": "Intact", "kr": "온전", "jp": "無傷"}
+    if v == "All destroyed":
+        return {"en": "All destroyed", "kr": "전부 파괴", "jp": "全部位破壊"}
+    pid = v.split()[0]
+    t = types.get(int(pid)) if pid.isdigit() else None
+    return {"en": f"{t or pid} destroyed", "kr": f"{t or pid} 파괴", "jp": f"{t or pid} 破壊"}
+
+
 def cached_anim(cat, kind, key):
     """The preview clips if already built (no work), else None."""
     hit = cat.preview_get(kind, key, f"anim@{VERSION}")
@@ -491,8 +526,16 @@ def _anim(cat, kind, key, app_dir, run=_direct):
                                           variant=" · ".join(x for x in (form, c.get("variant")) if x),
                                           choice=[form, *c.get("choice", [])], params=[dict({"name": "form", "values": forms}, **flabs), *c.get("params", [])])
                   for c in r["clips"]]
+    types = {int(k): v for k, v in json.loads(cat.meta("enemy_part_types") or "{}").items()}  # the game's part table
+    types.update({p["id"]: p.get("type") for ps in ((e.data.get("parts") or {}).values() if e else []) for p in ps})
+    for c in clips:  # part states: readable labels from the entity's part types
+        for p in c.get("params", []):
+            if p["name"] == "state" and not p.get("labels"):
+                p["labels"] = {v: _state_label(v, types) for v in p["values"]}
     r = {"clips": clips, "bundles": sorted(bundles), "partners": partners}
-    out = {"clips": r["clips"], "partners": r.get("partners", []), **({"parts": parts} if parts else {}), **({"transitions": trans} if trans else {})}
+    used = {ly["part"] for c in clips for ly in c.get("layers") or [] if ly.get("part") is not None}
+    out = {"clips": r["clips"], "partners": r.get("partners", []), **({"parts": parts} if parts else {}), **({"transitions": trans} if trans else {}),
+           **({"part_labels": {str(p): types.get(p) or str(p) for p in used}} if used else {})}
     lost = [f for *_, f, r in made if f and not r["clips"]]  # forms that render nothing here (frame-object motions): exported, not previewed
     if lost:
         out["unpreviewable"] = lost
