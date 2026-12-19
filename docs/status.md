@@ -23,8 +23,7 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 | Category | Coverage | Works | Known gaps |
 |---|---|---|---|
-| Enemies | 283 appearance prefabs; 221 named from unit data, the rest under internal names | portraits (or largest sprite), animations (25/25 sampled build), sprite / animation / particle export | one entity per appearance: units sharing an appearance are listed in its data, not separately; no encounter browsing; multipart enemies and boss phases not modelled |
-| Abnormalities | 385 appearance prefabs; 314 named. The tab follows the game's focused-fight table, which also holds human bosses and rebuilt regular enemies ([game-data-notes.md](game-data-notes.md#enemies)) | portraits, animations (22/25 sampled have sequences), exports | multipart abnormalities (separate part prefabs, breakable parts) not combined; one data spelling of a risk level normalized |
+| Enemies | 500 appearance prefabs from the regular, focused and support unit tables (0.4 in development: one catalogue by where they appear, class and encounter format) | portraits (or largest sprite), animations, sprite / animation / particle export | encounter roles (boss, mid-boss) not yet; 81 units unclassified; identities-as-enemies and Shadows not listed; multipart enemies and boss phases not modelled |
 | NPCs | 191 story-mode prefabs | animations for most (22/25), sprite export | names are folder names, not localized |
 | Story | 76 CG and standing-art folders | images and export | standing models export as separate parts, not assembled poses |
 | Audio | 920 FMOD banks by category | WAV export named by clip | no clip list or playback in the window; bank names only |

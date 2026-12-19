@@ -13,9 +13,35 @@ CONTENTS = (("sprites", {"en": "Battle sprites", "kr": "전투 스프라이트",
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 
 
+MODE_TABLES = {"battle-story": "story", "battle-ab": "story", "battle-dungeon": "story", "battle-mirrordungeon": "mirror_dungeon",
+               "battle-railway-dungeon": "railway", "battle-bossraid": "reflectrial", "battle-exp-dungeon": "luxcavation",
+               "battle-thread-dungeon": "luxcavation"}
+
+
+def appearances(static):
+    """{unit id: (modes, ever shown)} from every mode's stage tables (waves' unitList / subUnitList, Schemacraft's
+    enemy sets). A unit only ever listed hidden (isHide) is a mechanism: a heart, a part, a hidden body."""
+    modes, shown = {}, set()
+    for table, mode in MODE_TABLES.items():
+        for st in static.get(table, []):
+            for w in st.get("waveList") or []:
+                for u in (w.get("unitList") or []) + (w.get("subUnitList") or []):
+                    modes.setdefault(u["unitID"], set()).add(mode)
+                    if not u.get("isHide"):
+                        shown.add(u["unitID"])
+    for es in static.get("schema-craft-enemy-set", []):
+        for u in (es.get("enemies") or []) + (es.get("refill") or []):
+            if isinstance(u, dict) and u.get("unitId"):
+                modes.setdefault(u["unitId"], set()).add("schemacraft"); shown.add(u["unitId"])
+        for u in es.get("bodies") or []:
+            if isinstance(u, dict) and u.get("unitId"):
+                modes.setdefault(u["unitId"], set()).add("schemacraft")
+    return {k: (v, k in shown) for k, v in modes.items()}
+
+
 def build(kind, units, loc, cat, dirs):
-    """units: static-data entries with "appearance"; dirs: container folders whose *Appearance prefabs are this kind's
-    even when no unit names them."""
+    """units: static-data entries with "appearance" (each may carry "_format": regular / focused / support); dirs:
+    container folders whose *Appearance prefabs are this kind's even when no unit names them."""
     by_app = {}
     for u in units:
         if u.get("appearance"):
@@ -29,7 +55,10 @@ def build(kind, units, loc, cat, dirs):
         us = by_app.get(app, [])
         names, seen = {}, []
         for u in us:
-            n = {lang: (loc.get(lang, {}).get("Enemies", {}).get(u["id"]) or {}).get("name") for lang in ("en", "kr", "jp")}
+            table = "Assist" if u.get("_format") == "support" else "Enemies"
+            nid = u.get("nameID") or u["id"]  # focused units often share a name entry
+            n = {lang: (loc.get(lang, {}).get(table, {}).get(nid) or loc.get(lang, {}).get(table, {}).get(u["id"]) or {}).get("name")
+                 for lang in ("en", "kr", "jp")}
             n = {k: " ".join(v.split()) for k, v in n.items() if v and v.strip()}
             if n:
                 names = names or n
@@ -39,7 +68,8 @@ def build(kind, units, loc, cat, dirs):
         assoc = sorted({a for u in us for a in u.get("associationList") or []})
         lab = lambda t, k, bare: {lang: v for lang in ("en", "kr", "jp") if (v := label(loc, t, k, lang))} or {"en": bare}  # noqa: E731
         risk = next((u.get("classType") for u in us if u.get("classType")), None)
-        data = {"units": [{"id": u["id"], "level": u.get("level")} for u in us], "also": seen[1:], "container": prefabs[app],
+        data = {"units": [{"id": u["id"], "level": u.get("level"), "format": u.get("_format")} for u in us], "also": seen[1:],
+                "container": prefabs[app],
                 "traits": {k: lab("UnitKeyword", f"UnitKeyword_{k}", k) for k in kw},
                 "associations": {a: lab("AssociationName", f"associationName_{a}", a) for a in assoc},
                 "risk": {"ZYAIN": "ZAYIN"}.get(risk, risk),  # the game's data spells it both ways

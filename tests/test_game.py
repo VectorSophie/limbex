@@ -567,22 +567,33 @@ def test_one_magic_bullet_animation_exports_alone_with_a_summary_first(game_cata
     assert m["fps"] == 12 and m["frames"] == p["animations"]["frames"] and m["scale"] == 0.5 and "audio" in m
 
 
-def test_enemies_and_abnormalities_are_browsable_named_and_animated(game_catalog, tmp_path):
-    """One entity per appearance prefab, named by the units that use it (static data -> Enemies localization);
-    prefabs no unit points at stay browsable under their internal name; animations come from the same engine."""
+def test_enemies_are_one_catalogue_by_mode_class_and_format(game_catalog, tmp_path):
+    """One Enemies catalogue: every appearance from the regular, focused and support unit tables, tagged with where it
+    appears (modes overlap), what it is and how it's fought; prefabs no unit names stay under their internal name."""
     from limbex import catalog, kinds, preview
     catalog.rebuild_entities(game_catalog, GAME)
+    assert "abnormality" not in kinds.REGISTRY
     en = {e["key"]: e for e in game_catalog.query("enemy", {})}
-    ab = {e["key"]: e for e in game_catalog.query("abnormality", {})}
-    assert len(en) > 200 and len(ab) > 100
+    assert len(en) >= 480  # the old two tabs (283 + 385) shared ~170 appearances
+
+    def f(key, facet):
+        return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == facet}
+    assert "abnormality" in f("8633_FourHundredRosesAppearance", "class")  # in the Observation Logs
+    assert f("8099_MiddleFinger_Ricardo_2Appearance", "class") >= {"human"} and "focused" in f("8099_MiddleFinger_Ricardo_2Appearance", "format")
+    modes = {}
+    for x in game_catalog.facets("enemy"):
+        if x["facet"] == "mode":
+            modes.setdefault(x["key"], set()).add(x["value"])
+    assert sum(len(v) > 1 for v in modes.values()) > 100  # modes are tags: many enemies appear in several
+    assert {"story", "mirror_dungeon", "railway", "reflectrial", "schemacraft", "luxcavation"} <= set().union(*modes.values())
+    assert "support" in f("400038_LCD_AengduAppearance", "class") and "support" in f("9999_VergiliusAppearance", "class")
+    assert "mechanism" in f("1460_ProjectorAppearance", "class")  # only ever hidden in battles
     rose = kinds.load(game_catalog, "enemy", "8375A_Barber_Blood_RoseAppearance")
     assert rose and rose.names.get("en") and 90162 in [u["id"] for u in rose.data["units"]]
     loose = [k for k in en if not kinds.load(game_catalog, "enemy", k).data["units"]]
-    assert loose and kinds.load(game_catalog, "enemy", loose[0]).names == {"en": loose[0][:-len("Appearance")]}  # internal name
-    assert "8633_FourHundredRosesAppearance" in ab
-    r = preview.anim(game_catalog, "enemy", "8375A_Barber_Blood_RoseAppearance", tmp_path)
+    assert loose and kinds.load(game_catalog, "enemy", loose[0]).names == {"en": loose[0][:-len("Appearance")]}
+    r = preview.anim(game_catalog, "enemy", "8633_FourHundredRosesAppearance", tmp_path)
     assert any(c.get("timeline") and c["frames"] for c in r["clips"])
-
 
 def test_enemy_export_writes_sprites_and_animations(game_catalog, tmp_path):
     _, man = _export(game_catalog, ["8375A_Barber_Blood_RoseAppearance"], tmp_path, kind="enemy", contents={"enemy": ["sprites", "animations"]})

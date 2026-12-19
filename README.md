@@ -27,7 +27,7 @@
 
 > **Status: 0.3.0, pre-release.** Identities and E.G.O are the supported scope: all 211
 > identities and 118 E.G.O index, preview and export, checked by a 63-test regression suite run against a real
-> install. Enemies, Abnormalities, NPCs, Story and Audio are experimental tabs. Linux is the development platform;
+> install. Enemies, NPCs, Story and Audio are experimental tabs. Linux is the development platform;
 > on Windows 11 the build, test suite, package and smoke tests run automatically, and the release package passed
 > interactive testing. [docs/status.md](docs/status.md) says exactly what was verified where.
 
@@ -53,7 +53,7 @@ and don't re-upload it.
 |---|---|---|---|---|
 | Identities | 211, by sinner, season, association, trait | card art (Uptie 1/3), battle animations with forms and variants | sprites, portraits, icons, effects, SD and illustration Spine, animations, particle data | supported |
 | E.G.O | 118, by sinner, season, risk, Abnormality | card art (awakening/corrosion), skill views, corroded unit | art, icons, animations, particle data | supported |
-| Enemies, Abnormalities | 283 + 385 appearances | portraits, animations | sprites, animations, particle data | experimental |
+| Enemies | 500 appearances, by where they appear (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft, Luxcavation), class, encounter format, association | portraits, animations | sprites, animations, particle data | experimental (0.4: one catalogue; was two tabs in 0.3) |
 | NPCs, Story, Audio | 191 prefabs, 76 art folders, 920 sound banks | animations / images / — | sprites, images, named WAVs | experimental |
 
 ## Getting started

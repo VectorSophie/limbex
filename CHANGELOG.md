@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — in development
+
+- One Enemies catalogue replaces the Enemies and Abnormalities tabs: every appearance from the regular, focused
+  and support unit tables, browsed by where it appears (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft,
+  Luxcavation; overlapping), class (Abnormality / Distortion, Effloresced E.G.O, Peccatulum, human, support,
+  mechanism), encounter format, association, risk and sin.
+
 ## 0.3.0 — 2026-12-19
 
 First release of the desktop workbench. Identities and E.G.O are the supported scope; other categories are

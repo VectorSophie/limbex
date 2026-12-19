@@ -71,23 +71,22 @@ text; the department-store RPG mode is `RPGSystem`.
 - **A reference that resolves to nothing:** one unit's `appearance` is `8105_AhabAppearancece`; the only prefab is
   `8105_AhabAppearance`.
 
-### What limbex does now, and next
+### What limbex does
 
-The 0.3 Enemies and Abnormalities tabs follow the two unit tables, so the Abnormalities tab is really "focused-fight
-units". Of its 385 appearances, measured:
+Since 0.4 (in development) there is one Enemies catalogue: every appearance prefab the regular, focused and support
+unit tables name (500 on 2026-12-19), browsed by:
 
-| What they are | Appearances | Example |
+| Facet | Values (measured) | Source |
 |---|---|---|
-| in the Observation Logs (Abnormality, Distortion, Effloresced E.G.O) | 111 | Skin Prophet, Peccatulum Gulae, Effloresced E.G.O::GasHarpoon |
-| regular enemies rebuilt as focused fights | 86 | Pequod villagers, refracted butlers |
-| human bosses (faction keywords) | 66 | Ricardo, Ahab, the Thumb apprentice, the Ring Nursefather |
-| not decided by data alone | 135 | parts and mechanism units (Moby Dick's heart), Starbuck, Vergilius, event units |
+| Appears in | Mirror Dungeon 412, Story 397, Schemacraft 194, Railway 128, Luxcavation 98, Reflectrial 17, in no stage 40 | stage tables, overlapping |
+| Class | human 279, Abnormality / Distortion 85, unclassified 81, support 17, Peccatulum 14, mechanism 14, Effloresced E.G.O 11 | Observation Logs, support table, hidden-only units, keywords |
+| Encounter | focused 384, regular 236, support 17 | which unit table |
+| Association, risk level, sin, trait | as the units say | unit data |
 
-Planned for 0.4: one Enemies catalogue browsed by the four questions. Mode tags (with the structure under each:
-Canto, theme pack, Railway line, raid, Schemacraft floor), entity class (from the Observation Logs, tables,
-keywords and curated labels), format, and roles per encounter (regular / focused / elite / boss / final boss from
-data; mid-boss curated). Support characters and mechanism units get their own classes instead of being mixed in
-with bosses. Units nothing explains stay browsable under their internal names until curated.
+Still open: roles per encounter (elite / boss / final boss from data, mid-boss curated); the 81 unclassified units
+(monster bosses outside the Observation Logs such as the Roach Emperor or Headless Ichthys, event units, Moby Dick's
+heart); identities used as enemies and Shadows, which name no appearance of their own (they borrow the identity's
+prefab) and so aren't listed yet.
 
 ## Identities
 
@@ -153,6 +152,8 @@ with bosses. Units nothing explains stay browsable under their internal names un
   `season_title_<n>`. A missing translation should show the bare key, not the prefixed one.
 - **Retired keywords are struck through** (`<s>…</s>`) in the text; limbex marks them "(legacy)".
 - **"Refracted"** in an enemy name marks Refraction Railway variants of existing enemies.
+- **Trailing `?` / `??`** in an enemy name ("Peccatulum Irae?", "Peccatulum Pigritiae??") marks variants of the same enemy
+  shown under a not-yet-identified name; they're separate units.
 
 ## Files
 

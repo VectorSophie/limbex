@@ -11,7 +11,7 @@ top-level folder). Three layouts:
 | by category, then sinner | `Identities/Ishmael/10813_Hanafuda/poses/…` |
 | flat | `10813_Hanafuda/poses/…` |
 
-Non-identity categories go under their own top folder (`E.G.O/`, `Enemies/`, `Abnormalities/`, `NPCs/`, `Story/`,
+Non-identity categories go under their own top folder (`E.G.O/`, `Enemies/`, `NPCs/`, `Story/`,
 `Audio/`). Names are made folder-safe ASCII (`Ryōshū` → `Ryoshu`). When a file already exists, limbex keeps both
 (adds a suffix), replaces it, or skips it, as chosen in the options. Nothing appears in the output folder until
 the export finishes: work happens in `.limbex-partial-<job>` and is moved into place at the end.
@@ -47,7 +47,7 @@ E.G.O/20101_Crows_Eye_View/
   animations/  particles/
 ```
 
-## Enemies, Abnormalities, NPCs
+## Enemies, NPCs
 
 `<name>_<appearance id>/sprites/` (every sprite the prefab reaches), plus `animations/` and `particles/` when
 chosen.
