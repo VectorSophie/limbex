@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-19, version 0.3.0 (pre-release). Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-20, version 0.4.0rc1 (release candidate; 0.3.0 is the published pre-release). Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 
@@ -16,17 +16,27 @@ that setting.
 | Curated labels | 13 entities labelled plus a label for every E.G.O's Threadspin pair, 106 E.G.O→Abnormality links, all shipped in the wheel and packages | installed-wheel check, package smoke test |
 | Process lifetime | no worker outlives a killed window, backend or test run; none dies with its spawning thread | `tests/test_lifetime.py`, backend crash test; manual kill tests on Linux |
 
-## 0.4 enemy audit (2026-12-19)
+## 0.4 enemy audit (2026-12-20, 0.4.0rc1)
 
-`tools/audit_enemies.py` over all 575 entries:
+`tools/audit_enemies.py` over all 575 entries. Animation coverage and sprite extraction are counted separately.
 
-- **Preview:** 0 errors. 39 entries have no clip and 5 groups have unpreviewable phases, all from frame-object motions.
-- **Export plans:** every entry plans files.
-- **Real export** (sprites, particle data, companions): 59,487 files, 0 failures, 0 entries without files, every
-  manifest path present.
-- **Rendered animations** for the representative bosses plus a seeded sample of 40 (54 entries): 81,454 frames,
-  0 failures. 2 entries (the Elk Sheep and the Tied King) wrote no frames: their only clips are a shared
-  steam-machine effect, and their bodies use frame-object motions.
+**Animation coverage:**
+
+- **572 entries have clips.** 560 have playable actions (what the inspector offers and the animation export
+  selects). The other 12 are companion props and mechanisms (swords, candles, the gondolas, Yinglong's pin, the
+  Projector, the Generator) whose only clips aren't named for a motion slot; they show as raw clips.
+- **Frame-object motions** animate 55 entries, and 36 have intact / destroyed part states.
+- **No clip** (3): Moby Dick's Heart (no AnimationClip at all), the Portrait (only effect-animator clips), the Red
+  Buddha (Spine). One form isn't previewed: Jeanne's third phase (Spine).
+
+**Sprite extraction:** every entry plans and exports (sprites, particle data, companions): 59,487 files, 0
+failures, 0 entries without files, every manifest path present.
+
+**Rendered animations:** the representative bosses and frame-object cases plus a seeded sample of 40 (60
+entries): 94,520 frames, 0 failures. Yinglong's pin wrote none, since its clip isn't an action.
+
+**Preview/export consistency:** an exported frame of Brazen Bull's S1 is pixel-identical to the inspector's, on
+Linux and on Windows from the release package (`tests/test_game.py`, `limbex-wincheck`).
 
 ## Experimental categories
 
@@ -44,8 +54,8 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 | Platform | State |
 |---|---|
-| Linux x86-64 (development) | verified: unit suite (197 passed) + game-backed suite (63 passed), GUI under Xvfb, package smoke and CLI export from a non-ASCII path, kill tests |
-| Windows 11 x64 | **automated, verified** on a 4-core / 16 GB laptop: MSVC build, unit suite (196 passed, including the process-lifetime tests), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, indexing, export, converter download. **interactive testing of the release package passed** (maintainer's checklist, 2026-12-19; the low-memory "Waiting for memory" screen was checked on Linux only) |
+| Linux x86-64 (development) | verified for 0.4.0rc1: unit suite (222 passed), game-backed suite (80 passed), full enemy audit, package smoke test; the packaged app starts under glibc 2.28 (AlmaLinux 8 container, Xvfb) |
+| Windows 11 x64 | **automated, verified** for 0.4.0rc1 on a 4-core / 16 GB laptop: MSVC build, unit suite (220 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths; a real-data check from the release package (index 170 s, frame-object previews, exported frame pixel-identical to the preview). 0.3.0's release package passed interactive testing (2026-12-19); 0.4.0rc1 hasn't been tested interactively yet |
 | macOS | unverified; source builds should work with explicit folders |
 
 ## Known limitations
