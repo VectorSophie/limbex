@@ -63,8 +63,9 @@ text; the department-store RPG mode is `RPGSystem`.
 - **Schemacraft's set ids carry the role, its `kind` field doesn't**: `F1N01` normal, `F1E01` elite, `F1B01` boss
   (`AB-` labels mark Abnormality sets, "(정예판)" an elite version), while only one set has `kind: elite`.
 - **"Mid-boss" (중간보스) is a community term.** The game's text uses 정예 (elite), 보스 (boss) and 최종 보스 (final
-  boss, Schemacraft and Section 3 of some battles) but never 중간보스; the Korean wiki uses it for named bosses
-  partway through a story chapter (Starbuck, for example). limbex will treat it as a curated role.
+  boss, Schemacraft and Section 3 of some battles) but never 중간보스. Players and namu.wiki use it for named bosses
+  partway through a story chapter (Starbuck, for example; namu.wiki couldn't be read automatically, so this follows
+  the maintainer's account). limbex will treat it as a curated role.
 - **"Underboss" and "Capo" are ranks**: keywords like `THUMB_LEVEL_MIDDLE_CAPO_UNDERBOSS` describe the Thumb's
   hierarchy. "The Middle" is a Syndicate.
 - **A reference that resolves to nothing:** one unit's `appearance` is `8105_AhabAppearancece`; the only prefab is
