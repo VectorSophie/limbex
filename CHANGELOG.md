@@ -17,11 +17,12 @@
   picker; transformations, mode copies and versions are their own entries, linked both ways; companion units
   (actors, summons, mechanisms) are linked when they share the boss's stages. Skill-only phases are counted; hidden
   reserve copies are told apart from mechanisms.
-- Body parts listed per prefab, with Spine slot maps in `parts.json`; transition effects the assets hold are named.
+- Body parts listed per prefab, with renderer and slot maps in `parts.json`; transition effects the assets hold are named.
 - Complete-boss export (every phase and form in its own folder, companions on request); manifests record members,
   relations, evidence, encounters, parts and references. Shadows export their identity's battle assets.
 - Mirror Dungeon elite roles are marked inferred; enemies nothing classifies are Unknown; Ordeal monsters classified.
-- `tools/audit_enemies.py`: catalogue and export audit.
+- `tools/audit_enemies.py`: catalogue and export audit. Known gap: 41 entries animate through frame-object motions the
+  preview doesn't decode yet (exported as sprites).
 
 ## 0.3.0 — 2026-12-19
 

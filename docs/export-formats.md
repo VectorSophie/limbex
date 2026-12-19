@@ -55,7 +55,7 @@ chosen. A boss with phases and forms is exported whole, each prefab in its own f
 ```
 Enemies/Don_Quixote_8390/
   sprites/ animations/ particles/   the base (first phase)
-  parts.json                        multipart prefabs: part types, flags, Spine slots (normal / destroyed)
+  parts.json                        multipart prefabs: part types, flags, the renderers and slots that draw each part (normal / destroyed)
   Phase2_8410/                      a later phase's prefab, same subfolders
   Awaken_8106/                      a transformation or mode copy (also its own entry)
   companions/Gondola_8403/          companion units, summons and mechanisms, when "Companion units" is chosen

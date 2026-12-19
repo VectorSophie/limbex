@@ -16,11 +16,13 @@ DUNGEON_NODES = {"boss": "boss", "hard_battle": "elite", "hard_ab_battle": "elit
 
 
 def _units(st):
-    """[(unit id, place)] of a stage's waves: main, reinforcement (subUnitList), summon (summonList), hidden (isHide), or
+    """[(unit id, place)] of a stage's waves: main, reinforcement (subUnitList), summon (summonList), support
+    (assistantUnitList), backup (supportUnitList: enemy units held to enter later), hidden (isHide), or
     reserve: a hidden copy of a unit that also stands visible in the stage (a refill, not a mechanism)."""
     out = []
     for w in st.get("waveList") or []:
-        for key, place in (("unitList", "main"), ("subUnitList", "reinforcement"), ("summonList", "summon")):
+        for key, place in (("unitList", "main"), ("subUnitList", "reinforcement"), ("summonList", "summon"), ("assistantUnitList", "support"),
+                           ("supportUnitList", "backup")):
             out += [(u["unitID"], "hidden" if u.get("isHide") else place) for u in w.get(key) or []]
     shown = {u for u, p in out if p != "hidden"}
     return [(u, "reserve" if p == "hidden" and u in shown else p) for u, p in out]
@@ -137,6 +139,11 @@ def by_unit(static, loc):
         label = set(re.split(r"\s*·\s*", s.get("label") or "")) - {""}  # the set's label names its featured units
         named = {e["unitId"] for e in s.get("enemies") or [] if isinstance(e, dict) and e.get("name") in label} or None
         add({"id": s.get("id"), "stageType": None, "waveList": [lists]}, "schemacraft", f"Floor {s.get('floor')}", role, named)
+    listed = {(x["mode"], x["stage"]) for rows in enc.values() for x in rows}
+    for table, mode in (("battle-mirrordungeon", "mirror_dungeon"), ("battle-railway-dungeon", "railway"), ("battle-bossraid", "reflectrial")):
+        for st in stages[table].values():  # rotated-out packs and lines: nothing references the stage any more
+            if (mode, st["id"]) not in listed:
+                add(st, mode, "Unlisted stage", None)
     for table, ctx in (("battle-exp-dungeon", "EXP"), ("battle-thread-dungeon", "Thread")):
         for st in stages[table].values():
             add(st, "luxcavation", ctx, None)

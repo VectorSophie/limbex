@@ -306,7 +306,7 @@ static float boss_lines(cJSON *data, float x, float y, float w) {
         ui_need(line); text_clip(F_BODY, line, x, y, 13, w, C_DIM); y += 18;
     }
     cJSON *lost = cJSON_GetObjectItem(A.anim, "unpreviewable"), *v;
-    cJSON_ArrayForEach(v, lost) { snprintf(line, sizeof line, T("%s: Spine rig, exported but not previewed", "%s: 스파인 리그, 내보내기만 가능", "%s: Spine リグ、書き出しのみ"),
+    cJSON_ArrayForEach(v, lost) { snprintf(line, sizeof line, T("%s: frame-object motions, not previewed yet (exported as sprites)", "%s: 프레임 오브젝트 모션, 미리보기 미지원 (스프라이트로 내보냄)", "%s: フレームオブジェクトモーション、プレビュー未対応 (スプライトで書き出し)"),
                                            v->valuestring); ui_need(line); text_clip(F_BODY, line, x, y, 13, w, C_DIM); y += 18; }
     cJSON *tr = cJSON_GetObjectItem(A.anim, "transitions");
     cJSON_ArrayForEach(v, tr) { cJSON *first = cJSON_GetArrayItem(v, 0);

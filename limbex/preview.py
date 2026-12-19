@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 32  # bump when preview output changes: old cached previews are then ignored
+VERSION = 33  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -339,7 +339,8 @@ def transition_objects(reached):
 
 
 def part_views(root, reached):
-    """Body parts of a multipart prefab: [{id, normal: [renderer names], destroy: [...], slots / destroy_slots (Spine)}]
+    """Body parts of a multipart prefab: [{id, normal: [renderer names], destroy: [...], slots / destroy_slots}] (slots:
+    part_spineInfo, present even on prefabs whose motions don't use Spine, isSpineAnim 0)
     from its partsViewInfo / part_spineInfo (the game's own map of part id -> what draws it, whole and destroyed)."""
     def names(refs):
         out = []
@@ -477,6 +478,7 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     forms = [f for *_, f, r in made if f and r["clips"]]
     clips, bundles, partners, parts, trans = [], set(), [], {}, {}
     unify = getattr(mod, "UNIFY_FORM_CLIPS", False) and len(forms) > 1
+    flabs = {"labels": mod.form_labels(e)} if hasattr(mod, "form_labels") else {}
     for b, pid, action, form, r in made:
         if unify:  # phases name clips after their own prefab (RealDon_1p_Default, RealDon_2p_Default): the motion is the action
             r["clips"] = [dict(c, action=m[1]) if not c.get("action") and (m := MOTION.search(c["name"])) else c for c in r["clips"]]
@@ -487,11 +489,11 @@ def _anim(cat, kind, key, app_dir, run=_direct):
             trans[form or ""] = r["transitions"]
         clips += [c if not form else dict(c, name=f"{form}/{c['name']}" if not c.get("action") else c["name"],
                                           variant=" · ".join(x for x in (form, c.get("variant")) if x),
-                                          choice=[form, *c.get("choice", [])], params=[{"name": "form", "values": forms}, *c.get("params", [])])
+                                          choice=[form, *c.get("choice", [])], params=[dict({"name": "form", "values": forms}, **flabs), *c.get("params", [])])
                   for c in r["clips"]]
     r = {"clips": clips, "bundles": sorted(bundles), "partners": partners}
     out = {"clips": r["clips"], "partners": r.get("partners", []), **({"parts": parts} if parts else {}), **({"transitions": trans} if trans else {})}
-    lost = [f for *_, f, r in made if f and not r["clips"]]  # forms that render nothing here (Spine rigs): exported, not previewed
+    lost = [f for *_, f, r in made if f and not r["clips"]]  # forms that render nothing here (frame-object motions): exported, not previewed
     if lost:
         out["unpreviewable"] = lost
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

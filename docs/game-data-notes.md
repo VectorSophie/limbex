@@ -74,7 +74,7 @@ text; the department-store RPG mode is `RPGSystem`.
 ### What limbex does
 
 Since 0.4 (in development) there is one Enemies catalogue: every appearance prefab the regular, focused and support
-unit tables name (500 on 2026-12-19), plus 96 Shadow entries that point at an identity. It follows the data model below.
+unit tables name, plus 96 Shadow entries that point at an identity: 575 entries on 2026-12-19, later phases merged into their boss. It follows the data model below.
 
 ### Enemy data model
 
@@ -84,12 +84,12 @@ including the community survey). Facets carry this as `source`, and the frontend
 
 | Axis (facet) | Question | Values (measured 2026-12-19) | Source |
 |---|---|---|---|
-| Appears in (`mode`) | Where does it fight? Modes overlap. | Mirror Dungeon 408, Story 379, Schemacraft 194, Railway 128, Luxcavation 98, Walpurgis Night 22, Reflectrial 17, Event 2, in no stage 40 | game: stage tables (below) |
-| Class (`class`) | What is it? | human 297, unclassified 93, Abnormality / Distortion 85, Peccatulum 14, Effloresced E.G.O 11 | game: Observation Logs, keywords, associations |
-| Function (`function`) | What is it for? | support 17, mechanism 14 (game) + 5 (curated) | game: the support table; units that are only ever hidden. curated: namu's 지원 / 기믹 |
-| Role (`role`) | What does the game make it in a fight? | elite 177, boss 145, in a boss fight 141, final boss 7 | game: encounter data (below) |
-| Tier (`tier`) | What does the community call it? | regular 68, boss 56, mid-boss 45, final boss 37 | curated: namu.wiki survey |
-| Encounter (`format`) | How is it fought? | focused 384, regular 274 | game: stageType / unit table |
+| Appears in (`mode`) | Where does it fight? Modes overlap. | Mirror Dungeon 485, Story 382, Railway 206, Schemacraft 198, Luxcavation 98, Walpurgis Night 22, Reflectrial 15, Event 2, in no stage 36 | game: stage tables (below) |
+| Class (`class`) | What is it? | human 285, Peccatulum 110 (96 of them Shadows), identity / Shadow 96, unknown 85, Abnormality / Distortion 83, Effloresced E.G.O 11, Ordeal 8 | game: Observation Logs, keywords, associations, prefab names (Ordeal) |
+| Function (`function`) | What is it for? | support 17, mechanism 13 (game) + 6 (curated) | game: the support table; units that are only ever hidden. curated: namu's 지원 / 기믹 |
+| Role (`role`) | What does the game make it in a fight? | in a boss fight 147, boss 143, elite 75 (stated) + 98 (inferred), final boss 7 | game: encounter data (below); inferred: Mirror Dungeon hard pools |
+| Tier (`tier`) | What does the community call it? | regular 68, boss 56, mid-boss 45, final boss 36 | curated: namu.wiki survey |
+| Encounter (`format`) | How is it fought? | focused 459, regular 278 | game: stageType / unit table |
 | Association, risk, sin, trait | | | game: unit data |
 
 **Encounters, not units, carry roles.** `limbex/encounters.py` reads every mode's stage data into one row per (unit,
@@ -99,9 +99,12 @@ stage, place) with these fields:
   Raid 10003 (Hard), Floor 5, EXP);
 - `stage` and `format`;
 - `role`: the encounter's tier;
-- `place`: main, reinforcement, summon or hidden;
+- `place`: main, reinforcement (`subUnitList`), backup (`supportUnitList`: enemy units held to enter later), summon,
+  support (`assistantUnitList`), hidden, or reserve (a hidden copy of a unit that also stands visible: a refill);
 - `featured`: whether the data names this unit as the fight's boss (True / False), or None where the mode names nobody;
-- `bgm`: any boss music the stage plays.
+- `bgm`: any boss music the stage plays;
+- `basis`: "game" where the data states the role, "inferred" where limbex reads it from unlabelled structure (Mirror
+  Dungeon hard pools as elite). The Role facet then carries source "inferred" and shows dimmer, like curated values.
 
 The same unit can be a boss in one row and ordinary in another, and nothing is collapsed. An entity keeps its rows
 grouped under `data.encounters`. The Role facet summarises them: a value counts only for the named boss, for a unit on
@@ -115,6 +118,11 @@ the field of a boss fight that names nobody (`boss_fight`), or for an elite.
 | Reflectrial | Every raid is a boss fight. Each difficulty's `uiConfigs.mainUnitId` is the featured unit. |
 | Schemacraft | The enemy set id `F<floor><N\|E\|B><nn>` gives regular / elite / boss; the set's own `kind` field is unreliable. `schema-craft.finalBossList[].enemySetId` names the final-boss sets. A set's `label` names its featured units, and `summons` are summons. Sets with other letters (C, R, A, K) carry no role. |
 | Luxcavation | `battle-exp-dungeon` / `battle-thread-dungeon`: no roles. |
+| Any mode | Stages no current theme pack, line or raid references (rotated-out content) still count for their mode, as "Unlisted stage", with no role. |
+
+**Not in any stage (36).** The 17 support units never appear in waves, because players choose them. The Canto 10
+lower-part bosses (the Warden, Jeanne and her blueprints, Buffet (Perfect)) appear in no stage table this install
+holds; their stages presumably arrive with the server data. The rest are prefabs no unit wears.
 
 **Boss music is evidence, not a tier.** Stage waves name their BGM, and names like `Battle_Cp5_MiddleBossBattle` look
 like a mid-boss label. They aren't a system: "MiddleBoss" exists for Cantos 5 and 6 only, and the other Cantos use
@@ -174,17 +182,26 @@ prefabs whose units' names differ keep their own names (the Warden's third phase
 **Preview.** Phases and forms are AnimationSet sources. The shared preview builds each one, and the phase / form
 picker chooses between them. Each phase names its clips after its own prefab (`RealDon_1p_Default`,
 `RealDon_2p_Default`), so for Enemies the game's motion suffix (Default, Move, Damaged, Evade, Guard, Dead, Parrying,
-S1…, Special…) is the action the picker switches. A phase that renders nothing here (a Spine rig) isn't offered in the
-picker; it's listed as "exported, not previewed". There is no boss-specific renderer.
+S1…, Special…) is the action the picker switches. There is no boss-specific renderer.
+
+**Frame-object motions (found by the audit).** 41 entries, Kromer's second phase among them, don't animate through
+AnimationClips. Their `motionList` entries (`isSpineAnim: 0`) point at `motionObjects`: GameObjects holding one
+SpriteRenderer per frame, layer and part, named `<motion>_f<frame>_l<layer>_p<part>_<n|d|nd>` (normal / destroyed).
+The preview doesn't decode these yet, so such a phase isn't offered in the picker and is listed as "frame-object
+motions, not previewed yet". The export writes their sprites. This is the main open item before 0.4.0. Examples:
+Nothing There, the Knight of Despair, Brazen Bull, Headless Ichthys, the Ebony Queen's Apple, Golden Apple, the Elk
+Sheep and the Tied King (whose only clips are a shared steam-machine effect).
 
 **Body parts.** `abnormalityPartList` → `abnormality-part` gives each part's type and flags (destroyable, sprite change
-on destruction, vanish). In 2026-12 no multipart enemy maps a part to sprite layers:
+on destruction, vanish). The prefab's `partsViewInfo` lists, per part id, the renderer objects that draw it whole and
+destroyed: the frame objects above (`idle_f1_l4_p2_n` / `…_d`). Its `part_spineInfo` slot lists exist even where
+Spine is off. 252 multipart prefabs:
 
-- 45 are Spine rigs whose `part_spineInfo` names each part's slots, normal and destroyed;
+- 45 carry renderer or slot maps;
 - 207 have parts with no separate visuals (hit zones on one body).
 
-So the inspector lists each prefab's parts, and the export writes a `parts.json` beside each multipart prefab with
-the static data and the slot map. Isolating a part visually would need a Spine renderer, which limbex doesn't have.
+The inspector lists each prefab's parts, and the export writes a `parts.json` beside each multipart prefab with the
+static data and the renderer and slot maps. Isolating a part in the preview will follow the frame-object motions.
 
 **Combined rendering.** Where a prefab holds its parts as children, the preview already draws them together. Separate
 prefabs (a boss and its companions) carry no placement relative to each other in the data, so they're never composed.
@@ -227,14 +244,14 @@ animations, particles → particles. Portraits, skill icons and illustration Spi
   which doesn't exist, so it links nothing.
 - **Phases known by name only** (no `phaseIDList`): Don Quixote's second phase (hidden beside the first in its
   stage), the Pinky Nursefather's, Yinglong's 2p / 3p.
-- **Phases that are Spine rigs** (exported, not previewed): Jeanne phase 3, Maggotapple, Kromer phase 2, Papa Bongy
-  (both builds), Yinglong phase 2. 10 groups have no previewable clip at all.
+- **Phases with frame-object motions** (exported, not previewed yet): Jeanne phase 3, Maggotapple, Kromer phase 2,
+  Papa Bongy (both builds), Yinglong phase 2. 10 groups have no previewable clip at all.
 - **The Middle Nursefather** keeps phases 1–3 as clip sets inside one prefab (`MiddleFinger_father_Phase1_*`…). Its
   `Phase4` prefab sits in no catalogue container, and no unit wears it.
 
-**Unclassified.** Of the 91 entries without a class, the Ordeal monsters get the Ordeal class from the game's prefab
+**Unclassified.** Of the 91 entries without a class, the 8 Ordeal monsters get the Ordeal class from the game's prefab
 names (`Ordeal_Dawn_Green…`). Companions show their group. The rest stay **Unknown**, because nothing in the data says
-what they are: the Roach Emperor, Muga Ryōshū and Erlking Heathcliff are Distortions by the story, not by any field;
+what they are (85 entries): the Roach Emperor, Muga Ryōshū and Erlking Heathcliff are Distortions by the story, not by any field;
 event mobs, trash crabs, gnomes, jar monsters, and prefabs no unit wears (`8366_Test`…).
 
 Still open: naming the actual boss in story stages, which the data doesn't do.

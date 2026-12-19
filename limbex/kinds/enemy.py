@@ -132,7 +132,7 @@ def _group(out, units, enc, static):
                 d["also"] += [n for n in [me.names.get("en"), *me.data.get("also", [])] if n and n != be.names.get("en") and n not in d["also"]]
                 d["roles_inferred"] = sorted((set(d.get("roles_inferred", [])) | set(me.data.get("roles_inferred", []))) - (set(d["roles"]) - set(d.get("roles_inferred", []))))
                 for k in ("modes", "formats", "roles", "classes", "tiers"):  # not functions: a later phase waits hidden
-                    d[k] = sorted(set(d.get(k, [])) | set(me.data.get(k, [])) - ({"unused"} if k == "modes" else set()))
+                    d[k] = sorted((set(d.get(k, [])) | set(me.data.get(k, []))) - ({"unused"} if k == "modes" else set()))
                 d["modes"] = d["modes"] or ["unused"]
                 d["community"] += me.data["community"]
                 d["parts"].update(me.data["parts"])
@@ -145,6 +145,29 @@ def _group(out, units, enc, static):
             members.append(entry)
         be.data["members"] = members
     out[:] = [e for e in out if e.key not in gone]
+
+
+FORM_WORDS = {"Awaken": ("Awaken", "각성", "覚醒"), "Erosion": ("Erosion", "침식", "侵蝕"), "Mirror": ("Mirror", "거울 던전", "鏡ダンジョン")}
+
+
+def form_labels(e):
+    """{picker value: {en, kr, jp}}: Phase n / 페이즈 n / フェーズ n, form words translated, and a phase's own unit name
+    where it differs from the boss's (the Warden's third phase is the Chaplain)."""
+    out = {}
+    for m in e.data.get("members", []):
+        if m["relation"] not in FORM_RELS:
+            continue
+        if m["relation"] in ("base", "phase"):
+            head = ({"en": f"Phase {m['phase']}", "kr": f"페이즈 {m['phase']}", "jp": f"フェーズ {m['phase']}"} if m.get("phase")
+                    else {"en": "Base", "kr": "기본", "jp": "基本"})
+        else:
+            w = m["form"].split("_")
+            word = lambda t, i: FORM_WORDS.get(t, (t, t, t))[i] if not re.fullmatch(r"v\d+", t) else t  # noqa: E731
+            head = {lang: word(w[0], i) + (f" ({' '.join(word(t, i) for t in w[1:])})" if len(w) > 1 else "") for i, lang in enumerate(("en", "kr", "jp"))}
+        own = m.get("names") or {}
+        out[m["label"]] = {lang: head[lang] + (f" · {own[lang]}" if own.get(lang) and own.get(lang) != e.names.get(lang) and m["relation"] == "phase" else "")
+                           for lang in ("en", "kr", "jp")}
+    return out
 
 
 def _label(m, ms):
@@ -282,7 +305,7 @@ def plan(db, e, options):
 
 
 def _parts_job(db, e, app, container, sub):
-    """A parts.json beside a multipart prefab's files: its parts' types and flags, and what draws them (Spine slots)."""
+    """A parts.json beside a multipart prefab's files: its parts' types and flags, and what draws them (renderers, slots)."""
     static = (e.data.get("parts") or {}).get(app)
     r = next((r for r in db.select(type="GameObject", name_glob=app) if r[4] == container), None) if static else None
     if not r:

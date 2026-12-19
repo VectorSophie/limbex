@@ -16,6 +16,18 @@ that setting.
 | Curated labels | 13 entities labelled plus a label for every E.G.O's Threadspin pair, 106 E.G.O→Abnormality links, all shipped in the wheel and packages | installed-wheel check, package smoke test |
 | Process lifetime | no worker outlives a killed window, backend or test run; none dies with its spawning thread | `tests/test_lifetime.py`, backend crash test; manual kill tests on Linux |
 
+## 0.4 enemy audit (2026-12-19)
+
+`tools/audit_enemies.py` over all 575 entries:
+
+- **Preview:** 0 errors. 39 entries have no clip and 5 groups have unpreviewable phases, all from frame-object motions.
+- **Export plans:** every entry plans files.
+- **Real export** (sprites, particle data, companions): 59,487 files, 0 failures, 0 entries without files, every
+  manifest path present.
+- **Rendered animations** for the representative bosses plus a seeded sample of 40 (54 entries): 81,454 frames,
+  0 failures. 2 entries (the Elk Sheep and the Tied King) wrote no frames: their only clips are a shared
+  steam-machine effect, and their bodies use frame-object motions.
+
 ## Experimental categories
 
 These tabs work end to end, but haven't had the release scope's validation. Figures from a coverage audit of the
@@ -23,7 +35,7 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 | Category | Coverage | Works | Known gaps |
 |---|---|---|---|
-| Enemies | 500 appearance prefabs from the regular, focused and support unit tables (0.4 in development: one catalogue by where they appear, class and encounter format) | portraits (or largest sprite), animations, sprite / animation / particle export | encounter roles (boss, mid-boss) not yet; 81 units unclassified; identities-as-enemies and Shadows not listed; multipart enemies and boss phases not modelled |
+| Enemies | 575 entries (0.4 in development): appearance prefabs from the regular, focused and support tables, later phases merged into their boss, plus 96 Shadows referencing their identity | per-encounter roles from stage data, community tiers from namu.wiki, phase / form picker, companions, parts, complete-boss export with relationship manifests | 41 entries animate through frame-object motions the preview doesn't decode yet (exported as sprites); story stages don't name their boss; 85 entries Unknown |
 | NPCs | 191 story-mode prefabs | animations for most (22/25), sprite export | names are folder names, not localized |
 | Story | 76 CG and standing-art folders | images and export | standing models export as separate parts, not assembled poses |
 | Audio | 920 FMOD banks by category | WAV export named by clip | no clip list or playback in the window; bank names only |

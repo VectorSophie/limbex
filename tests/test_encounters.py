@@ -89,3 +89,23 @@ def test_mirror_dungeon_elites_are_marked_inferred():
     enc = encounters.by_unit(STATIC, LOC)
     assert {e["basis"] for e in enc[1306] if e["role"] == "elite"} == {"inferred"}
     assert {e["basis"] for e in enc[8104] if e["role"] == "boss"} == {"game"}
+
+
+def test_support_units_join_stages_through_the_assistant_list():
+    st = {"battle-mirrordungeon": [{"id": 9, "stageType": "Normal", "waveList": [{"unitList": [{"unitID": 7}], "assistantUnitList": [{"unitID": 400012}]}]}],
+          "mirrordungeon-theme-floor": [{"id": 1, "mapGenOption": {"battlePool": [9]}}]}
+    assert [e["place"] for e in encounters.by_unit(st, {})[400012]] == ["support"]
+
+
+def test_stages_no_current_pack_or_line_lists_still_count_for_their_mode():
+    """Rotated-out Mirror Dungeon packs and old Railway lines leave stages nothing references: their units still fight
+    in that mode, under "Unlisted stage", with no role."""
+    st = {"battle-mirrordungeon": [stage(5, [(70, False)])], "battle-railway-dungeon": [stage(6, [(71, False)])]}
+    enc = encounters.by_unit(st, {})
+    assert roles(enc, 70) == [("mirror_dungeon", "-", "main")] and enc[70][0]["context"] == "Unlisted stage"
+    assert roles(enc, 71) == [("railway", "-", "main")]
+
+
+def test_backup_units_from_the_support_list_count_too():
+    st = {"battle-mirrordungeon": [{"id": 9, "stageType": "Normal", "waveList": [{"unitList": [{"unitID": 7}], "supportUnitList": [{"unitID": 8286}]}]}]}
+    assert [e["place"] for e in encounters.by_unit(st, {})[8286]] == ["backup"]

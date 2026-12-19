@@ -749,14 +749,16 @@ def test_bosses_group_phases_forms_companions_and_parts(game_catalog, tmp_path):
     assert names["1487_Warder_3pAppearance"] == "The Chaplain"  # a phase keeps its own name
 
 
-def test_parts_carry_their_spine_slots_and_spine_phases_say_they_are_export_only(game_catalog, tmp_path):
-    """Kromer's second phase is a Spine rig: its parts map to Spine slots (normal / destroyed, part_spineInfo). limbex
-    doesn't render Spine, so the phase isn't offered in the picker but named as export-only; the export writes the
-    part map beside that phase's files."""
+def test_parts_map_to_their_renderers_and_unpreviewable_phases_say_so(game_catalog, tmp_path):
+    """Kromer's second phase animates through frame-object motions (motionList motionObjects, isSpineAnim 0), which the
+    preview doesn't decode yet: the phase isn't offered in the picker but named as export-only. Its parts map to their
+    normal / destroyed renderers (partsViewInfo; part_spineInfo slots too); the export writes that map beside the
+    phase's files."""
     from limbex import catalog, preview
     catalog.rebuild_entities(game_catalog, GAME)
     r = preview.anim(game_catalog, "enemy", "8029_CromerAppearance", tmp_path)
     parts = {p["id"]: p for p in r["parts"]["Phase 2"]}
+    assert "idle_f1_l4_p2_n" in parts[803001]["normal"] and parts[803003]["destroy"]
     assert parts[803001]["slots"] == ["arm_01"] and parts[803003]["destroy_slots"]
     assert r["unpreviewable"] == ["Phase 2"] and not any("Phase 2" in c.get("choice", []) for c in r["clips"])
     assert "FX_Mon_Cp3_Cromer_Change" in r["transitions"]["Phase 2"] and "Phase 1" not in r["transitions"]  # what the assets hold
@@ -833,3 +835,15 @@ def test_elite_roles_known_only_from_mirror_dungeon_pools_are_marked_inferred(ga
         if x["facet"] == "role" and x["value"] == "elite":
             src.setdefault(x["source"], set()).add(x["key"])
     assert src.get("inferred") and src.get("game")  # Intervallo dungeons' hard_battle nodes are stated; MD pools aren't
+
+
+def test_phase_and_form_labels_are_localized_and_keep_phase_names(game_catalog, tmp_path):
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "1485_WarderAppearance", tmp_path)
+    p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "form")
+    lab = p["labels"]["Phase 3"]
+    assert lab["en"] == "Phase 3 · The Chaplain" and lab["kr"].startswith("페이즈 3 · ") and lab["jp"].startswith("フェーズ 3")
+    r = preview.anim(game_catalog, "enemy", "8105_AhabAppearance", tmp_path)
+    p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "form")
+    assert p["labels"]["Awaken (Mirror)"]["kr"] == "각성 (거울 던전)"
