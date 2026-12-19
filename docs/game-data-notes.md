@@ -83,7 +83,18 @@ unit tables name (500 on 2026-12-19), browsed by:
 | Encounter | focused 384, regular 236, support 17 | which unit table |
 | Association, risk level, sin, trait | as the units say | unit data |
 
-Still open: roles per encounter (elite / boss / final boss from data, mid-boss curated); the 81 unclassified units
+**Roles from namu.wiki.** The game's data marks boss nodes per mode but has no mid-boss tier, so the Role facet is
+curated: a survey of namu.wiki (2026-12-19, 451 entries from its chapter mid-boss and final-boss navboxes, the
+Railway final-boss navbox and the battle pages) was matched to units by in-game Korean name with
+`tools/curate_enemy_roles.py` into `limbex/curated/enemy_roles.json`: 426 entries matched 678 units, giving final boss
+40, mid-boss 48, boss 57 and regular 68 appearances; its 지원 and 기믹 entries feed the Support and Mechanism classes.
+Unmatched: names the survey built that the game doesn't use (the 죄종 "1–3형" headings), and two K Corp. checkpoint
+agents absent from the game files. Where namu disagrees with itself (르누아르 브랜드 매니저: mid-boss in the navbox,
+final boss on its battle page; 취수야객: mid-boss in Canto 8, final boss in 8.5) the higher tier is kept with the note.
+namu also uses tiers limbex doesn't model yet: 히든 보스, 필수 보스, 층 보스, 이벤트 보스, 개그성 보스, 하위 개체, 소환수.
+
+Still open: roles per encounter from the game's own data (Mirror Dungeon floor bosses, Railway boss nodes, Reflectrial main units,
+Schemacraft boss and final-boss sets); the 79 unclassified units
 (monster bosses outside the Observation Logs such as the Roach Emperor or Headless Ichthys, event units, Moby Dick's
 heart); identities used as enemies and Shadows, which name no appearance of their own (they borrow the identity's
 prefab) and so aren't listed yet.

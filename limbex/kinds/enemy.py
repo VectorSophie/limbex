@@ -12,7 +12,7 @@ KIND = "enemy"
 STATIC = ("enemy", "abnormality-unit", "assistant", "schema-craft-enemy-set", *_unit.MODE_TABLES)
 LOC_TABLES = ("Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName")
 NAME = {"en": "Enemies", "kr": "적", "jp": "敵"}
-FACETS = ("mode", "class", "format", "association", "risk", "sin", "trait")
+FACETS = ("mode", "class", "role", "format", "association", "risk", "sin", "trait")
 MODES = {"story": ("Story", "스토리", "ストーリー"), "mirror_dungeon": ("Mirror Dungeon", "거울 던전", "鏡ダンジョン"),
          "railway": ("Refraction Railway", "거울 굴절철도", "鏡屈折鉄道"), "reflectrial": ("Reflectrial", "Reflectrial", "Reflectrial"),
          "schemacraft": ("Schemacraft", "Schemacraft", "Schemacraft"), "luxcavation": ("Luxcavation", "광산", "採光"),
@@ -22,6 +22,8 @@ CLASSES = {"abnormality": ("Abnormality / Distortion", "환상체 / 왜곡", "�
            "human": ("Human", "인간", "人間"), "identity": ("Identity as enemy", "적 인격", "敵人格"), "shadow": ("Shadow", "그림자", "影"),
            "support": ("Support", "지원", "支援"), "mechanism": ("Mechanism unit", "기믹 유닛", "ギミックユニット"),
            "other": ("Unclassified", "미분류", "未分類")}
+ROLES = {"final_boss": ("Final boss", "최종 보스", "最終ボス"), "mid_boss": ("Mid-boss", "중간 보스", "中ボス"),
+         "boss": ("Boss", "보스", "ボス"), "regular": ("Regular", "일반", "通常")}
 FORMATS = {"regular": ("Regular encounter", "일반 전투", "通常戦闘"), "focused": ("Focused encounter", "집중 전투", "集中戦闘"),
            "support": ("Fights alongside you", "아군 지원", "味方支援")}
 HUMAN = {"FIXER", "FINGER", "CLAN", "BACK_STREET", "PEQUOD_CAPTAIN", "RICARDO", "S_CORP", "RING_FINGER_STUDENT", "RING_FINGER_DOCENT",
@@ -36,12 +38,23 @@ def entities(static, loc, cat=None):
     seen = _unit.appearances(static)
     logs = loc.get("en", {}).get("AbnormalityGuides", {})
     raw = {u["id"]: u for u in units}
+    from .. import curated
+    roles = curated.load_links("enemy_roles")  # namu.wiki's tiers; the game's data has no mid-boss tier
     for e in out:
         us = [raw[u["id"]] for u in e.data["units"] if u["id"] in raw]
         modes = set().union(*(seen.get(u["id"], (set(), False))[0] for u in us)) if us else set()
         e.data["modes"] = sorted(modes) or ["unused"]
         e.data["formats"] = sorted({u["_format"] for u in us})
         e.data["classes"] = sorted(_classes(e, us, seen, logs))
+        rs = [roles[str(u["id"])] for u in e.data["units"] if str(u["id"]) in roles]
+        tiers = {r["role"] for r in rs if r.get("role") in ROLES}
+        extra = {r["role"] for r in rs if r.get("role") in ("support", "mechanism")}
+        if extra:
+            e.data["classes"] = sorted((set(e.data["classes"]) - {"other"}) | extra)
+        if tiers or rs:
+            e.data["roles"] = sorted(tiers)
+            e.data["role_where"] = [w for r in rs for w in r.get("where", [])][:12]
+            e.data["role_sources"] = sorted({src for r in rs for src in r.get("sources", [])})
     return out
 
 
@@ -71,6 +84,7 @@ def _classes(e, us, seen, logs):
 def facets(e):
     d, lab = e.data, lambda t: {"en": t[0], "kr": t[1], "jp": t[2]}  # noqa: E731
     return ([Facet("mode", m, lab(MODES[m])) for m in d.get("modes", [])] + [Facet("class", c, lab(CLASSES[c])) for c in d.get("classes", [])]
+            + [Facet("role", r, lab(ROLES[r]), "curated") for r in d.get("roles", [])]
             + [Facet("format", f, lab(FORMATS[f])) for f in d.get("formats", [])] + _unit.facets(e, ("association", "risk", "sin", "trait")))
 
 

@@ -676,3 +676,15 @@ def test_ego_names_its_abnormality_and_every_ego_labels_promotion(game_catalog, 
     r = preview.anim(game_catalog, "ego", "20103", tmp_path)
     p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "promotion")
     assert p["label"]["en"] == "Threadspin" and set(p["labels"]) == {"promotion_Before", "promotion_After"} and not r["stale"]
+
+
+def test_enemy_roles_come_from_curated_namu_tiers(game_catalog):
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+
+    def f(key, facet):
+        return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == facet}
+    assert "mid_boss" in f("8104_StarbuckAppearance", "role")  # namu: 5장 하 중간 보스, with Ahab and Queequeg
+    assert "support" in f("400008_LCE_HoheheimAppearance", "class")
+    roles = {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "role"}
+    assert {"final_boss", "mid_boss", "boss"} <= roles

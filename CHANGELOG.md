@@ -6,6 +6,8 @@
   and support unit tables, browsed by where it appears (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft,
   Luxcavation; overlapping), class (Abnormality / Distortion, Effloresced E.G.O, Peccatulum, human, support,
   mechanism), encounter format, association, risk and sin.
+- Enemy roles (final boss, mid-boss, boss, regular) curated from namu.wiki and matched by in-game Korean name
+  (`tools/curate_enemy_roles.py`, `limbex/curated/enemy_roles.json`).
 
 ## 0.3.0 — 2026-12-19
 
