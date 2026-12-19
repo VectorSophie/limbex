@@ -586,8 +586,8 @@ def test_enemies_are_one_catalogue_by_mode_class_and_format(game_catalog, tmp_pa
             modes.setdefault(x["key"], set()).add(x["value"])
     assert sum(len(v) > 1 for v in modes.values()) > 100  # modes are tags: many enemies appear in several
     assert {"story", "mirror_dungeon", "railway", "reflectrial", "schemacraft", "luxcavation"} <= set().union(*modes.values())
-    assert "support" in f("400038_LCD_AengduAppearance", "class") and "support" in f("9999_VergiliusAppearance", "class")
-    assert "mechanism" in f("1460_ProjectorAppearance", "class")  # only ever hidden in battles
+    assert "support" in f("400038_LCD_AengduAppearance", "function") and "support" in f("9999_VergiliusAppearance", "function")
+    assert "mechanism" in f("1460_ProjectorAppearance", "function")  # only ever hidden in battles
     rose = kinds.load(game_catalog, "enemy", "8375A_Barber_Blood_RoseAppearance")
     assert rose and rose.names.get("en") and 90162 in [u["id"] for u in rose.data["units"]]
     loose = [k for k in en if not kinds.load(game_catalog, "enemy", k).data["units"]]
@@ -678,13 +678,40 @@ def test_ego_names_its_abnormality_and_every_ego_labels_promotion(game_catalog, 
     assert p["label"]["en"] == "Threadspin" and set(p["labels"]) == {"promotion_Before", "promotion_After"} and not r["stale"]
 
 
-def test_enemy_roles_come_from_curated_namu_tiers(game_catalog):
+def test_enemy_axes_keep_game_roles_per_encounter_apart_from_community_tiers(game_catalog):
+    """Class, function, game role, community tier and format are separate facets; roles keep their encounter and say
+    where they come from (docs/game-data-notes.md#enemy-data-model)."""
     from limbex import catalog
     catalog.rebuild_entities(game_catalog, GAME)
 
-    def f(key, facet):
-        return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == facet}
-    assert "mid_boss" in f("8104_StarbuckAppearance", "role")  # namu: 5장 하 중간 보스, with Ahab and Queequeg
-    assert "support" in f("400008_LCE_HoheheimAppearance", "class")
-    roles = {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "role"}
-    assert {"final_boss", "mid_boss", "boss"} <= roles
+    def f(key, facet, source=None):
+        return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == facet and source in (None, x["source"])}
+    star = "8104_StarbuckAppearance"
+    assert "boss" in f(star, "role", "game") and "mid_boss" in f(star, "tier", "curated")  # game: Canto V boss stage; namu: 5장 하 중간 보스
+    hoh = "400008_LCE_HoheheimAppearance"
+    assert f(hoh, "function") == {"support"} and "support" not in f(hoh, "class") and "support" not in f(hoh, "format")
+    e = game_catalog.entity("enemy", star)
+    enc = e["data"]["encounters"]
+    assert {"mode": "story", "context": "Canto V", "role": "boss"} in [{k: x[k] for k in ("mode", "context", "role")} for x in enc]
+    assert all(c["source"].startswith("https://namu.wiki/") for c in e["data"]["community"])
+    assert {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "role"} >= {"boss", "final_boss", "elite"}
+    assert "walpurgis" in {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "mode"}
+
+
+def test_shadows_are_enemy_entries_that_reference_their_identity(game_catalog, tmp_path):
+    """Shadow units (overridePersonalityId, no appearance) list once per identity and delegate preview, thumbnail and
+    export to that identity: its assets are referenced, not copied."""
+    from limbex import catalog, export, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    sh = [e for e in game_catalog.query("enemy", {"class": ["shadow"]})]
+    assert len(sh) >= 50 and all(e["key"].endswith("_Shadow") for e in sh)
+    e = kinds.load(game_catalog, "enemy", "10204_Shadow")
+    assert (e.data["ref"]["kind"], e.data["ref"]["key"]) == ("identity", "10204") and e.data["units"] and e.data["encounters"]
+    ident = kinds.load(game_catalog, "identity", "10204")
+    assert e.names["en"].endswith(ident.names["en"]) and "Peccatulum Invidiae" in e.names["en"]  # one name for all 171: say whose shape
+    mod = kinds.get("enemy")
+    assert mod.anim_sources(game_catalog, e) == kinds.get("identity").anim_sources(game_catalog, ident)
+    o = export.Options()
+    assert [j.bundle for j in mod.plan(game_catalog, e, o)] == [j.bundle for j in kinds.get("identity").plan(game_catalog, ident, o)]
+    r = preview.anim(game_catalog, "enemy", "10204_Shadow", tmp_path)
+    assert r["clips"]

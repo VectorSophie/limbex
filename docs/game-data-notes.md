@@ -74,30 +74,114 @@ text; the department-store RPG mode is `RPGSystem`.
 ### What limbex does
 
 Since 0.4 (in development) there is one Enemies catalogue: every appearance prefab the regular, focused and support
-unit tables name (500 on 2026-12-19), browsed by:
+unit tables name (500 on 2026-12-19), plus 96 Shadow entries that point at an identity. It follows the data model below.
 
-| Facet | Values (measured) | Source |
-|---|---|---|
-| Appears in | Mirror Dungeon 412, Story 397, Schemacraft 194, Railway 128, Luxcavation 98, Reflectrial 17, in no stage 40 | stage tables, overlapping |
-| Class | human 279, Abnormality / Distortion 85, unclassified 81, support 17, Peccatulum 14, mechanism 14, Effloresced E.G.O 11 | Observation Logs, support table, hidden-only units, keywords |
-| Encounter | focused 384, regular 236, support 17 | which unit table |
-| Association, risk level, sin, trait | as the units say | unit data |
+### Enemy data model
 
-**Roles from namu.wiki.** The game's data marks boss nodes per mode but has no mid-boss tier, so the Role facet is
-curated: a survey of namu.wiki (2026-12-19, 451 entries from its chapter mid-boss and final-boss navboxes, the
-Railway final-boss navbox and the battle pages) was matched to units by in-game Korean name with
-`tools/curate_enemy_roles.py` into `limbex/curated/enemy_roles.json`: 426 entries matched 678 units, giving final boss
-40, mid-boss 48, boss 57 and regular 68 appearances; its 지원 and 기믹 entries feed the Support and Mechanism classes.
-Unmatched: names the survey built that the game doesn't use (the 죄종 "1–3형" headings), and two K Corp. checkpoint
-agents absent from the game files. Where namu disagrees with itself (르누아르 브랜드 매니저: mid-boss in the navbox,
-final boss on its battle page; 취수야객: mid-boss in Canto 8, final boss in 8.5) the higher tier is kept with the note.
-namu also uses tiers limbex doesn't model yet: 히든 보스, 필수 보스, 층 보스, 이벤트 보스, 개그성 보스, 하위 개체, 소환수.
+The game mixes up several questions about an enemy, so limbex keeps each on its own axis. Each axis records where its
+answer comes from: **game** (the install's static data and localization) or **curated** (limbex's own tables,
+including the community survey). Facets carry this as `source`, and the frontend can show it.
 
-Still open: roles per encounter from the game's own data (Mirror Dungeon floor bosses, Railway boss nodes, Reflectrial main units,
-Schemacraft boss and final-boss sets); the 79 unclassified units
-(monster bosses outside the Observation Logs such as the Roach Emperor or Headless Ichthys, event units, Moby Dick's
-heart); identities used as enemies and Shadows, which name no appearance of their own (they borrow the identity's
-prefab) and so aren't listed yet.
+| Axis (facet) | Question | Values (measured 2026-12-19) | Source |
+|---|---|---|---|
+| Appears in (`mode`) | Where does it fight? Modes overlap. | Mirror Dungeon 408, Story 379, Schemacraft 194, Railway 128, Luxcavation 98, Walpurgis Night 22, Reflectrial 17, Event 2, in no stage 40 | game: stage tables (below) |
+| Class (`class`) | What is it? | human 297, unclassified 93, Abnormality / Distortion 85, Peccatulum 14, Effloresced E.G.O 11 | game: Observation Logs, keywords, associations |
+| Function (`function`) | What is it for? | support 17, mechanism 14 (game) + 5 (curated) | game: the support table; units that are only ever hidden. curated: namu's 지원 / 기믹 |
+| Role (`role`) | What does the game make it in a fight? | elite 177, boss 145, in a boss fight 141, final boss 7 | game: encounter data (below) |
+| Tier (`tier`) | What does the community call it? | regular 68, boss 56, mid-boss 45, final boss 37 | curated: namu.wiki survey |
+| Encounter (`format`) | How is it fought? | focused 384, regular 274 | game: stageType / unit table |
+| Association, risk, sin, trait | | | game: unit data |
+
+**Encounters, not units, carry roles.** `limbex/encounters.py` reads every mode's stage data into one row per (unit,
+stage, place) with these fields:
+
+- `mode` and `context`: a readable place (Canto V, Intervallo 6.5, The 2nd Walpurgis Night, a theme pack's name, Line 3,
+  Raid 10003 (Hard), Floor 5, EXP);
+- `stage` and `format`;
+- `role`: the encounter's tier;
+- `place`: main, reinforcement, summon or hidden;
+- `featured`: whether the data names this unit as the fight's boss (True / False), or None where the mode names nobody;
+- `bgm`: any boss music the stage plays.
+
+The same unit can be a boss in one row and ordinary in another, and nothing is collapsed. An entity keeps its rows
+grouped under `data.encounters`. The Role facet summarises them: a value counts only for the named boss, for a unit on
+the field of a boss fight that names nobody (`boss_fight`), or for an elite.
+
+| Mode | Where roles come from |
+|---|---|
+| Story, Intervallos, events | `part` lists every chapter's stage nodes. A stage with `includeBoss` is a boss fight, but nothing names its boss. Intervallo and event dungeons (`dungeonMap`) mark `boss`, `hard_battle` and `hard_ab_battle` nodes. Chapters come from UnlockCode text: chapter 91 entries ending ".5" are Intervallos, names with "Walpurgis" are Walpurgis Nights, and the rest are events. Stage ids repeat across `battle-story` and `battle-ab` (85 of them): a node plays both. |
+| Mirror Dungeon | Each theme pack's `mapGenOption` pools decide the role: `bossPool` is boss; `hardBattlePool` and `hardAbBattlePool` are elite (inferred: the UI lists 일반 / 집중 / 정예 / 환상체 / 보스 and the pools aren't labelled). `uiConfigs.showBossIds` names the featured bosses; some packs name a whole group. |
+| Railway | `isBossNode` sectors and the line's `bossUnitIdList`, which also names the featured units. |
+| Reflectrial | Every raid is a boss fight. Each difficulty's `uiConfigs.mainUnitId` is the featured unit. |
+| Schemacraft | The enemy set id `F<floor><N\|E\|B><nn>` gives regular / elite / boss; the set's own `kind` field is unreliable. `schema-craft.finalBossList[].enemySetId` names the final-boss sets. A set's `label` names its featured units, and `summons` are summons. Sets with other letters (C, R, A, K) carry no role. |
+| Luxcavation | `battle-exp-dungeon` / `battle-thread-dungeon`: no roles. |
+
+**Boss music is evidence, not a tier.** Stage waves name their BGM, and names like `Battle_Cp5_MiddleBossBattle` look
+like a mid-boss label. They aren't a system: "MiddleBoss" exists for Cantos 5 and 6 only, and the other Cantos use
+`Battle_Cp<n>_Boss_<k>`. limbex keeps them on encounter rows as `bgm` and derives nothing from them.
+
+**Community claims are supplementary.** The game's data has no mid-boss tier, so the Tier facet comes from a namu.wiki
+survey (2026-12-19, 451 rows from its chapter mid-boss / final-boss navboxes, the Railway final-boss navbox and the
+battle pages). `tools/curate_enemy_roles.py <survey.json> <game> <catalog>` turns it into
+`limbex/curated/enemy_roles.json`:
+
+- **One claim per survey row:** its role, where, note, source URL and designations (히든 보스 hidden_boss, 층 보스
+  floor_boss, 이벤트 보스 event_boss, 필수 / 선택 보스, 소환 summon, 기믹 mechanism, 페이즈 phase), read from the note
+  and place. Nothing is merged across rows: 취수야객 is a mid-boss in Canto 8 and a final boss in 8.5, and keeps both
+  claims.
+- **Matching by in-game Korean name**, in order: exact, ignoring punctuation, split "A / B" headings, a unique titled
+  name, three names settled by hand.
+- **No blind merges.** A name that hits several units goes only to those whose game encounters fall in the modes the
+  claim names. A unique name is trusted. Everything else is reported.
+- **The report:** `docs/enemy-roles-report.md` lists every unmatched row, the claims attached to no unit and the
+  claims narrowed by mode.
+- **Claims never decide which assets exist.** They only add a Tier facet value, curated functions, and
+  `data.community` on entities the game data already lists.
+
+On the 2026-12-19 survey: 426 of 451 rows matched; claims went to 566 units; 25 rows matched nothing (mostly the 죄종
+"1–3형" headings the survey made up, plus two K Corp. agents absent from the files). 5 rows were attached to none: support
+units have no stage to tell copies apart, and 간수 and 성도의 손 never appear in a stage wave.
+
+**Shadows and Peccatula Invidiae reference their identity.** 171 units have `overridePersonalityId` and no appearance
+of their own. All of them are `SHADOW_ENEMY`, and the game names every one "(Refracted) Peccatulum Invidiae". So the
+identity-wearing enemies, the Shadows and the Peccatula Invidiae are one group. limbex lists them once per identity
+(96 entries, key `<identity id>_Shadow`, named "Peccatulum Invidiae · <identity title>").
+
+- `data.ref` points at the identity.
+- Preview, thumbnail, export plan, finish and the export folder all forward to the identity kind. Their files are the
+  identity's own, read and written once, never copied into Enemies.
+- Their encounters, classes and roles are their own.
+
+### Phases, parts and transformations (survey, 2026-12-19)
+
+What the static data and prefab names show:
+
+| What | How the data shows it | Count | Representative cases |
+|---|---|---|---|
+| Phase models | separate `*_<n>p` / `Phase<n>` appearance prefabs; in a stage, the later phase waits hidden beside the first, sharing `unitScriptID` | 12 prefabs | Don Quixote `8390_RealDon_1p` → `8410_RealDon_2p` (the only pair the stage data links directly); Dongrang `8049_DongLang_1p/2p/3p`; the Warder `1486_Warder_2p`, `1487_Warder_3p`; `8030_Cromer_2p`; `1327_MiddleFinger_father_Phase4`; `1348_Index_father_Phase2`; the support unit `400041_LittleBuffe_2p/3p` |
+| Transformations | `*Awaken*` / `*Erosion*` prefabs beside the base form | 9 | `8106_Ahab_Awaken` and its Mirror Dungeon twin `8582_Ahab_Awaken_Mirror`, `8050_DongLang_Awaken`, `8044_Camellia_Awaken`, `1587_Philip_Awaken`, `8027_Wolf_Erosion` |
+| Phases within one model | `phaseIDList`; `patternList` (skill rotations, up to 9+ per unit) | 105 units with phase ids | these switch skill patterns, not prefabs: nothing to render apart |
+| Body parts | `abnormalityPartList` → `abnormality-part` (`partType` BODY, HEAD, LEFT_ARM, RIGHT_ARM, BACK, TAIL, LEG, eyes, plates; `isDestroyable`, `canChangeSpriteOnDestoryed`, `canVanish`) | 186 units with several parts; 314 parts change sprite when destroyed | e.g. unit 1078 (parts 107801, 107802) |
+| Summons | Schemacraft `summons`, wave `summonList` | 10 Schemacraft sets | `place: summon` on encounter rows |
+| Mechanism units | only ever hidden; own prefab when visible | 14 + 5 curated | `8106_MobiDick_Heart` |
+| Borrowed models | `viewid` names another unit whose model it uses | 475 units (6 without an appearance of their own: Doomsday Calendar copies) | resolved through the unit they name |
+| Reserve copies | the same unit hidden in its own wave to refill | 41 of the 43 same-script pairs | not phases |
+
+Plan for 0.4, decided by this survey (representative cases first, then the whole catalogue):
+
+1. **Phase and transformation groups.** Link each phase or transformation prefab to its base entity: the shared id
+   prefix and name stem, confirmed by `unitScriptID` and by hidden waves where the data has them. Show them as one
+   entry with a phase picker, the way identities show UT1/UT3. Start with Don Quixote, Dongrang and Ahab, then
+   generalise.
+2. **Transition and special animations.** Read them through the existing AnimationSet (motionList slots, timeline
+   branches, follow profiles). Preview and export use the shared sequence engine; no enemy-specific renderer.
+3. **Parts.** Show part metadata (type, destroyable, sprite change on destruction) beside the rig, and find which
+   renderers each part drives, on the multipart representatives before the rest.
+
+Still open:
+- the 93 unclassified units (monster bosses outside the Observation Logs, such as the Roach Emperor or Headless
+  Ichthys; event units; Moby Dick's heart);
+- phases, transformations and multipart rigs (plan above).
 
 ## Identities
 

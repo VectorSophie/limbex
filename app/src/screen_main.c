@@ -29,6 +29,8 @@ static const char *facet_title(const char *f) {
     if (!strcmp(f, "class")) return T("CLASS", "분류", "分類");
     if (!strcmp(f, "format")) return T("ENCOUNTER", "전투 형식", "戦闘形式");
     if (!strcmp(f, "role")) return T("ROLE", "역할", "役割");
+    if (!strcmp(f, "function")) return T("FUNCTION", "기능", "機能");
+    if (!strcmp(f, "tier")) return T("COMMUNITY TIER", "커뮤니티 등급", "コミュニティ分類");
     return f;
 }
 static const char *card_name(Card *c) { return jlabel(cJSON_GetObjectItem(c->o, "names")); }
@@ -352,11 +354,12 @@ static void inspector(Rectangle R) {
         float cx = x, cy = y + 70;
         cJSON_ArrayForEach(f, cJSON_GetObjectItem(d, "facets")) {
             bool assoc = !strcmp(jstr(f, "facet"), "association") || !strcmp(jstr(f, "facet"), "risk") || !strcmp(jstr(f, "facet"), "sin")
-                      || !strcmp(jstr(f, "facet"), "abnormality") || !strcmp(jstr(f, "facet"), "class") || !strcmp(jstr(f, "facet"), "mode") || !strcmp(jstr(f, "facet"), "role");
+                      || !strcmp(jstr(f, "facet"), "abnormality") || !strcmp(jstr(f, "facet"), "class") || !strcmp(jstr(f, "facet"), "mode") || !strcmp(jstr(f, "facet"), "role")
+                      || !strcmp(jstr(f, "facet"), "function") || !strcmp(jstr(f, "facet"), "tier");
             if (!assoc && strcmp(jstr(f, "facet"), "trait")) continue;
             const char *l = jlabel(cJSON_GetObjectItem(f, "labels")); float tw = twidth(F_BODY, l, 13);
             if (cx + tw > x + w) { cx = x; cy += 18; }
-            text(F_BODY, l, cx, cy, 13, assoc ? C_CREAM : C_DIM); cx += tw + 14;
+            text(F_BODY, l, cx, cy, 13, assoc && strcmp(jstr(f, "source"), "curated") ? C_CREAM : C_DIM); cx += tw + 14;  // curated: dimmer
         }
         (void)data;
         y = cy + 28;

@@ -6,8 +6,13 @@
   and support unit tables, browsed by where it appears (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft,
   Luxcavation; overlapping), class (Abnormality / Distortion, Effloresced E.G.O, Peccatulum, human, support,
   mechanism), encounter format, association, risk and sin.
-- Enemy roles (final boss, mid-boss, boss, regular) curated from namu.wiki and matched by in-game Korean name
-  (`tools/curate_enemy_roles.py`, `limbex/curated/enemy_roles.json`).
+- Enemy data model: mode, class, function, role, community tier and encounter format are separate facets, each
+  marked game or curated. Roles come from the game's stage data per encounter (`limbex/encounters.py`): story boss
+  stages, Intervallo dungeon nodes, Mirror Dungeon pools and named bosses, Railway boss nodes, Reflectrial main units,
+  Schemacraft elite / boss / final-boss sets. Walpurgis Night and events are their own modes.
+- Community tiers (mid-boss, final boss...) from a namu.wiki survey, one claim per row with its encounter and source,
+  never collapsed; ambiguous name matches are narrowed by mode or reported (`docs/enemy-roles-report.md`).
+- Shadows / Peccatula Invidiae: 96 enemy entries that reference their identity's assets instead of copying them.
 
 ## 0.3.0 — 2026-12-19
 

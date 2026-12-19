@@ -18,30 +18,10 @@ MODE_TABLES = {"battle-story": "story", "battle-ab": "story", "battle-dungeon": 
                "battle-thread-dungeon": "luxcavation"}
 
 
-def appearances(static):
-    """{unit id: (modes, ever shown)} from every mode's stage tables (waves' unitList / subUnitList, Schemacraft's
-    enemy sets). A unit only ever listed hidden (isHide) is a mechanism: a heart, a part, a hidden body."""
-    modes, shown = {}, set()
-    for table, mode in MODE_TABLES.items():
-        for st in static.get(table, []):
-            for w in st.get("waveList") or []:
-                for u in (w.get("unitList") or []) + (w.get("subUnitList") or []):
-                    modes.setdefault(u["unitID"], set()).add(mode)
-                    if not u.get("isHide"):
-                        shown.add(u["unitID"])
-    for es in static.get("schema-craft-enemy-set", []):
-        for u in (es.get("enemies") or []) + (es.get("refill") or []):
-            if isinstance(u, dict) and u.get("unitId"):
-                modes.setdefault(u["unitId"], set()).add("schemacraft"); shown.add(u["unitId"])
-        for u in es.get("bodies") or []:
-            if isinstance(u, dict) and u.get("unitId"):
-                modes.setdefault(u["unitId"], set()).add("schemacraft")
-    return {k: (v, k in shown) for k, v in modes.items()}
-
-
-def build(kind, units, loc, cat, dirs):
+def build(kind, units, loc, cat, dirs, refs=None):
     """units: static-data entries with "appearance" (each may carry "_format": regular / focused / support); dirs:
-    container folders whose *Appearance prefabs are this kind's even when no unit names them."""
+    container folders whose *Appearance prefabs are this kind's even when no unit names them; refs: {appearance key:
+    {"kind", "key"}} for units that borrow another entity's model (no prefab of their own)."""
     by_app = {}
     for u in units:
         if u.get("appearance"):
@@ -50,6 +30,8 @@ def build(kind, units, loc, cat, dirs):
     for r in (cat.select(type="GameObject", name_glob="*Appearance") if cat is not None else []):
         if r[4].endswith(".prefab") and (r[3] in by_app or any(f"/{d}/" in r[4] for d in dirs)) and "/Fools_" not in r[4]:
             prefabs.setdefault(r[3], r[4])
+    for app in refs or {}:
+        prefabs.setdefault(app, None)
     out = []
     for app in sorted(prefabs):
         us = by_app.get(app, [])
@@ -74,6 +56,8 @@ def build(kind, units, loc, cat, dirs):
                 "associations": {a: lab("AssociationName", f"associationName_{a}", a) for a in assoc},
                 "risk": {"ZYAIN": "ZAYIN"}.get(risk, risk),  # the game's data spells it both ways
                 "sin": next((u.get("attributeType") for u in us if u.get("attributeType")), None)}
+        if refs and app in refs:
+            data["ref"] = refs[app]
         m = re.match(r"\d+", app)
         out.append(Entity(kind, app, names or {"en": app[:-len("Appearance")]}, (0 if names else 1, int(m[0]) if m else 0, app), data))
     return out
