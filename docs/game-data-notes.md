@@ -152,36 +152,92 @@ identity-wearing enemies, the Shadows and the Peccatula Invidiae are one group. 
   identity's own, read and written once, never copied into Enemies.
 - Their encounters, classes and roles are their own.
 
-### Phases, parts and transformations (survey, 2026-12-19)
+### Phases and forms
 
-What the static data and prefab names show:
+An enemy's appearance prefabs are grouped by evidence in the data (`limbex/kinds/_forms.py`). Each prefab stays its
+own exportable asset; grouping only says how they relate. On the 2026-12-19 install there are 72 groups.
 
-| What | How the data shows it | Count | Representative cases |
+| Relation | Evidence | Count | In the app |
 |---|---|---|---|
-| Phase models | separate `*_<n>p` / `Phase<n>` appearance prefabs; in a stage, the later phase waits hidden beside the first, sharing `unitScriptID` | 12 prefabs | Don Quixote `8390_RealDon_1p` → `8410_RealDon_2p` (the only pair the stage data links directly); Dongrang `8049_DongLang_1p/2p/3p`; the Warder `1486_Warder_2p`, `1487_Warder_3p`; `8030_Cromer_2p`; `1327_MiddleFinger_father_Phase4`; `1348_Index_father_Phase2`; the support unit `400041_LittleBuffe_2p/3p` |
-| Transformations | `*Awaken*` / `*Erosion*` prefabs beside the base form | 9 | `8106_Ahab_Awaken` and its Mirror Dungeon twin `8582_Ahab_Awaken_Mirror`, `8050_DongLang_Awaken`, `8044_Camellia_Awaken`, `1587_Philip_Awaken`, `8027_Wolf_Erosion` |
-| Phases within one model | `phaseIDList`; `patternList` (skill rotations, up to 9+ per unit) | 105 units with phase ids | these switch skill patterns, not prefabs: nothing to render apart |
-| Body parts | `abnormalityPartList` → `abnormality-part` (`partType` BODY, HEAD, LEFT_ARM, RIGHT_ARM, BACK, TAIL, LEG, eyes, plates; `isDestroyable`, `canChangeSpriteOnDestoryed`, `canVanish`) | 186 units with several parts; 314 parts change sprite when destroyed | e.g. unit 1078 (parts 107801, 107802) |
-| Summons | Schemacraft `summons`, wave `summonList` | 10 Schemacraft sets | `place: summon` on encounter rows |
-| Mechanism units | only ever hidden; own prefab when visible | 14 + 5 curated | `8106_MobiDick_Heart` |
-| Borrowed models | `viewid` names another unit whose model it uses | 475 units (6 without an appearance of their own: Doomsday Calendar copies) | resolved through the unit they name |
-| Reserve copies | the same unit hidden in its own wave to refill | 41 of the 43 same-script pairs | not phases |
+| phase | the unit's `phaseIDList` lists the later-phase unit, whose prefab differs (primary); or a phase suffix on the same stem (`_2p`, `2p`, `_Phase4`) | 22 | merged into the base entry; the phase / form picker |
+| transformation | `_Awaken` / `_Erosion` on a base's stem | 5 | its own entry, linked both ways; also a form in the base's picker |
+| mode copy | `_Mirror` (a Mirror Dungeon build) | 3 | as transformation |
+| version | `_v<n>` (an alternate build of the same prefab) | | as transformation |
+| actor / summon / mechanism | the name extends the base's stem, or shares its appearance id, **and** its units fight in the same stages; the relation is their place there (summoned, only hidden, or otherwise beside the boss) | 27 / 0 / 5 | its own entry, linked; exported with the boss on request (Companion units) |
+| component | a shared appearance id with no shared stage (spawned by script, such as `8106_MobiDick_Heart`) | 15 | linked, role left open |
+| skill-only phases | `phaseIDList` units that all wear the same prefab | 5 entries | counted ("3 phases on this model"), not a form |
+| reserve copy | a hidden copy of a unit that also stands visible in the stage | | encounter place `reserve`, not a mechanism |
 
-Plan for 0.4, decided by this survey (representative cases first, then the whole catalogue):
+A name alone never links two prefabs unless the name itself states the relation (a phase or form suffix). Phase
+prefabs whose units' names differ keep their own names (the Warden's third phase is "The Chaplain").
 
-1. **Phase and transformation groups.** Link each phase or transformation prefab to its base entity: the shared id
-   prefix and name stem, confirmed by `unitScriptID` and by hidden waves where the data has them. Show them as one
-   entry with a phase picker, the way identities show UT1/UT3. Start with Don Quixote, Dongrang and Ahab, then
-   generalise.
-2. **Transition and special animations.** Read them through the existing AnimationSet (motionList slots, timeline
-   branches, follow profiles). Preview and export use the shared sequence engine; no enemy-specific renderer.
-3. **Parts.** Show part metadata (type, destroyable, sprite change on destruction) beside the rig, and find which
-   renderers each part drives, on the multipart representatives before the rest.
+**Preview.** Phases and forms are AnimationSet sources. The shared preview builds each one, and the phase / form
+picker chooses between them. Each phase names its clips after its own prefab (`RealDon_1p_Default`,
+`RealDon_2p_Default`), so for Enemies the game's motion suffix (Default, Move, Damaged, Evade, Guard, Dead, Parrying,
+S1…, Special…) is the action the picker switches. A phase that renders nothing here (a Spine rig) isn't offered in the
+picker; it's listed as "exported, not previewed". There is no boss-specific renderer.
 
-Still open:
-- the 93 unclassified units (monster bosses outside the Observation Logs, such as the Roach Emperor or Headless
-  Ichthys; event units; Moby Dick's heart);
-- phases, transformations and multipart rigs (plan above).
+**Body parts.** `abnormalityPartList` → `abnormality-part` gives each part's type and flags (destroyable, sprite change
+on destruction, vanish). In 2026-12 no multipart enemy maps a part to sprite layers:
+
+- 45 are Spine rigs whose `part_spineInfo` names each part's slots, normal and destroyed;
+- 207 have parts with no separate visuals (hit zones on one body).
+
+So the inspector lists each prefab's parts, and the export writes a `parts.json` beside each multipart prefab with
+the static data and the slot map. Isolating a part visually would need a Spine renderer, which limbex doesn't have.
+
+**Combined rendering.** Where a prefab holds its parts as children, the preview already draws them together. Separate
+prefabs (a boss and its companions) carry no placement relative to each other in the data, so they're never composed.
+
+**Transitions.** Only what the assets hold. The preview lists phase-change / transformation effect objects found in a
+phase's prefab:
+
+- `FX_Mon_Cp3_Cromer_Change` in Kromer's second phase;
+- `PhaseChange`, `PhaseChange2` in Le Rouge Highdomestic;
+- `Fx_Char_Transform` / `_Reverse` on the Index disciple;
+- `SKL4_Change`.
+
+These are FX overlays the preview doesn't draw, and they're exported with their prefab. No motion slot names a
+transition.
+
+**Export.**
+
+- **Complete boss:** exporting a boss exports its base prefab plus every phase and form, each in its own folder
+  (`Phase2_8410/`, `Awaken_8106/`). Companions go under `companions/` when "Companion units" is selected.
+- **Selected phase:** the animation export picks the selected phase.
+- **One component:** every component that is its own entry can be exported alone.
+- **Manifest:** each item records `members` (appearance, relation, phase or form, label, container, units, evidence,
+  folder), `member_of`, `ref`, `encounters` (mode, context, role, place, featured, basis), `parts` and `skill_phases`.
+
+**Shadows' content choices** are translated into the identity's: battle sprites → poses + SD Spine, animations →
+animations, particles → particles. Portraits, skill icons and illustration Spine aren't part of the enemy.
+
+**Structural exceptions found in the roster survey (2026-12-19):**
+
+- **Phase chains that cross characters,** from the data's `phaseIDList`:
+  - Pequod crew → Queequeg;
+  - K Corp Grade 3 → Grade 3 Fury;
+  - Le Rouge SPA employee → Highdomestic → Buffet (Immature);
+  - Ch'unokkun mobs → N Corp photographers;
+  - Maggotapple p1 → p2;
+  - Erlking Heathcliff Main2 → Ride.
+- **One prefab, two groups:** Mirror Dungeon Ahab's phases 2–3 wear the regular Awaken prefab. That prefab stays its
+  own entry, with both links in `member_of`.
+- **A typo in the game data:** Ahab's `phaseIDList` second unit (81052) names the appearance `8105_AhabAppearancece`,
+  which doesn't exist, so it links nothing.
+- **Phases known by name only** (no `phaseIDList`): Don Quixote's second phase (hidden beside the first in its
+  stage), the Pinky Nursefather's, Yinglong's 2p / 3p.
+- **Phases that are Spine rigs** (exported, not previewed): Jeanne phase 3, Maggotapple, Kromer phase 2, Papa Bongy
+  (both builds), Yinglong phase 2. 10 groups have no previewable clip at all.
+- **The Middle Nursefather** keeps phases 1–3 as clip sets inside one prefab (`MiddleFinger_father_Phase1_*`…). Its
+  `Phase4` prefab sits in no catalogue container, and no unit wears it.
+
+**Unclassified.** Of the 91 entries without a class, the Ordeal monsters get the Ordeal class from the game's prefab
+names (`Ordeal_Dawn_Green…`). Companions show their group. The rest stay **Unknown**, because nothing in the data says
+what they are: the Roach Emperor, Muga Ryōshū and Erlking Heathcliff are Distortions by the story, not by any field;
+event mobs, trash crabs, gnomes, jar monsters, and prefabs no unit wears (`8366_Test`…).
+
+Still open: naming the actual boss in story stages, which the data doesn't do.
 
 ## Identities
 

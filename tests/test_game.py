@@ -715,3 +715,121 @@ def test_shadows_are_enemy_entries_that_reference_their_identity(game_catalog, t
     assert [j.bundle for j in mod.plan(game_catalog, e, o)] == [j.bundle for j in kinds.get("identity").plan(game_catalog, ident, o)]
     r = preview.anim(game_catalog, "enemy", "10204_Shadow", tmp_path)
     assert r["clips"]
+
+
+def test_bosses_group_phases_forms_companions_and_parts(game_catalog, tmp_path):
+    """Representative bosses: phase prefabs merge into one entry with a phase/form picker; transformations, mode copies
+    and companions stay their own entries, linked both ways; skill-only phases are counted, not shown as forms; body
+    parts come with their type and flags."""
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    load = lambda k: kinds.load(game_catalog, "enemy", k)  # noqa: E731
+    mod = kinds.get("enemy")
+
+    def rels(e):
+        return {m["appearance"]: m["relation"] for m in e.data.get("members", [])}
+    don = load("8390_RealDon_1pAppearance")
+    assert rels(don)["8410_RealDon_2pAppearance"] == "phase" and load("8410_RealDon_2pAppearance") is None
+    assert rels(don)["8403_RealDon_Car_BarberAppearance"] in ("mechanism", "actor")
+    assert [s[3] for s in mod.anim_sources(game_catalog, don)][:2] == ["Phase 1", "Phase 2"]
+    dong = load("8049_DongLang_1pAppearance")
+    assert [rels(dong).get(f"8049_DongLang_{n}pAppearance") for n in (2, 3)] == ["phase", "phase"]
+    assert rels(dong)["8050_DongLang_AwakenAppearance"] == "transformation"
+    awaken = load("8106_Ahab_AwakenAppearance")
+    assert {"key": "8105_AhabAppearance", "relation": "transformation"} in awaken.data["member_of"]
+    assert {"key": "8582_Ahab_Awaken_MirrorAppearance", "relation": "phase"} in awaken.data["member_of"]  # MD copy's phase 2
+    assert awaken.data["skill_phases"] >= 3  # phaseIDList 8106, 81062, 81063: one prefab
+    assert rels(load("8105_AhabAppearance"))["8106_MobiDick_HeartAppearance"] == "component"  # spawned by script: role open
+    kromer = load("8029_CromerAppearance")
+    assert rels(kromer)["8030_Cromer_2pAppearance"] == "phase"
+    assert {p["type"] for p in kromer.data["parts"]["8030_Cromer_2pAppearance"]} >= {"LEFT_ARM", "RIGHT_ARM", "BODY"}
+    assert rels(load("1347_Index_fatherAppearance"))["1348_Index_father_Phase2Appearance"] == "phase"
+    warden = load("1485_WarderAppearance")
+    names = {m["appearance"]: m.get("names", {}).get("en") for m in warden.data["members"]}
+    assert names["1487_Warder_3pAppearance"] == "The Chaplain"  # a phase keeps its own name
+
+
+def test_parts_carry_their_spine_slots_and_spine_phases_say_they_are_export_only(game_catalog, tmp_path):
+    """Kromer's second phase is a Spine rig: its parts map to Spine slots (normal / destroyed, part_spineInfo). limbex
+    doesn't render Spine, so the phase isn't offered in the picker but named as export-only; the export writes the
+    part map beside that phase's files."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "8029_CromerAppearance", tmp_path)
+    parts = {p["id"]: p for p in r["parts"]["Phase 2"]}
+    assert parts[803001]["slots"] == ["arm_01"] and parts[803003]["destroy_slots"]
+    assert r["unpreviewable"] == ["Phase 2"] and not any("Phase 2" in c.get("choice", []) for c in r["clips"])
+    assert "FX_Mon_Cp3_Cromer_Change" in r["transitions"]["Phase 2"] and "Phase 1" not in r["transitions"]  # what the assets hold
+    _, man = _export(game_catalog, ["8029_CromerAppearance"], tmp_path, kind="enemy", contents={"enemy": ["sprites"]})
+    item = man["items"][0]
+    pj = [f["path"] for f in item["files"] if f["path"].endswith("parts.json")]
+    assert any(p.endswith("Phase2_8030/parts.json") for p in pj)
+    assert [m["relation"] for m in item["members"]] == ["base", "phase"] and item["encounters"]
+
+
+def test_complete_boss_export_keeps_each_prefab_and_records_how_they_relate(game_catalog, tmp_path):
+    """Don Quixote: both phase prefabs exported, each in its own folder; companions (the gondolas...) only on request;
+    the manifest names every member, its relation, evidence and folder, and the boss's encounters."""
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    _, man = _export(game_catalog, ["8390_RealDon_1pAppearance"], tmp_path / "a", kind="enemy", contents={"enemy": ["sprites"]})
+    it = man["items"][0]
+    paths = [f["path"] for f in it["files"]]
+    assert any("/Phase2_8410/sprites/" in p for p in paths) and not any("/companions/" in p for p in paths)
+    m2 = next(m for m in it["members"] if m["appearance"] == "8410_RealDon_2pAppearance")
+    assert m2["relation"] == "phase" and m2["folder"] == "Phase2_8410" and m2["evidence"]
+    assert {"mode": "story", "context": "Canto VII"}.items() <= next(x for x in it["encounters"] if x["mode"] == "story").items() or \
+        any(x["mode"] == "story" for x in it["encounters"])
+    _, man = _export(game_catalog, ["8390_RealDon_1pAppearance"], tmp_path / "b", kind="enemy", contents={"enemy": ["sprites", "companions"]})
+    assert any("/companions/" in f["path"] for f in man["items"][0]["files"])
+
+
+def test_shadow_export_writes_its_identitys_assets_and_says_so(game_catalog, tmp_path):
+    """A Shadow's export is its identity's: sprites and animations from the identity's own bundles, under the identity's
+    folder, with the manifest naming the reference and the Shadow's own encounters."""
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    _, man = _export(game_catalog, ["10204_Shadow"], tmp_path, kind="enemy", contents={"enemy": ["sprites", "animations"]})
+    it = man["items"][0]
+    assert it["ref"]["kind"] == "identity" and it["ref"]["key"] == "10204" and it["encounters"]
+    ident = kinds.load(game_catalog, "identity", "10204")
+    own = {r[0] for r in kinds.get("identity")._rows(game_catalog, ident)}
+    files = it["files"]
+    assert any("/animations/" in f["path"] for f in files)
+    assert any(f.get("role") == "owns" and f["path"].endswith(".png") and "/animations/" not in f["path"] for f in files)  # its battle sprites
+    assert not any("portrait" in f["path"].lower() or "skill_icon" in f["path"].lower() for f in files)  # not part of the enemy
+    assert {f["bundle"] for f in files if f.get("role") == "owns"} <= own  # read from the identity's own bundles
+    assert all((tmp_path / f["path"]).exists() for f in files)
+    assert all(f["path"].startswith(kinds.get("identity").folder(ident, __import__("limbex").export.Options()).split("/")[0]) for f in files)
+
+
+def test_phase_clips_share_actions_so_the_picker_switches_phase(game_catalog, tmp_path):
+    """Each phase names its clips after its own prefab (RealDon_1p_Default, RealDon_2p_Default): one action per motion,
+    the phase / form picker choosing between them; a later phase's hidden unit doesn't make the boss a mechanism."""
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "8390_RealDon_1pAppearance", tmp_path)
+    default = [c for c in r["clips"] if c.get("action") == "Default"]
+    assert sorted(c["choice"][0] for c in default) == ["Phase 1", "Phase 2"]
+    assert "mechanism" not in kinds.load(game_catalog, "enemy", "8390_RealDon_1pAppearance").data["functions"]
+
+
+def test_unclassified_enemies_stay_unknown_unless_the_data_says_more(game_catalog):
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+
+    def cls(key):
+        return {x["value"] for x in game_catalog.facets("enemy", [key]) if x["facet"] == "class"}
+    assert cls("8147_Ordeal_Dawn_Green_AAppearance") == {"ordeal"}  # the game's prefab name says Ordeal
+    assert cls("1339_Gregor_EmperorAppearance") == {"unknown"}  # a Distortion, but nothing in the data says so
+    assert "other" not in {x["value"] for x in game_catalog.facets("enemy") if x["facet"] == "class"}
+
+
+def test_elite_roles_known_only_from_mirror_dungeon_pools_are_marked_inferred(game_catalog):
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    src = {}
+    for x in game_catalog.facets("enemy"):
+        if x["facet"] == "role" and x["value"] == "elite":
+            src.setdefault(x["source"], set()).add(x["key"])
+    assert src.get("inferred") and src.get("game")  # Intervallo dungeons' hard_battle nodes are stated; MD pools aren't

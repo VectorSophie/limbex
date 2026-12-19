@@ -9,7 +9,7 @@ from . import _unit
 from ._unit import CONTENTS, export_sprites  # noqa: F401
 
 KIND = "enemy"
-STATIC = ("enemy", "abnormality-unit", "assistant", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
+STATIC = ("enemy", "abnormality-unit", "assistant", "abnormality-part", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
           "mirrordungeon-theme-floor", "railway-dungeon", "boss-raid", *_unit.MODE_TABLES)
 LOC_TABLES = ("Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName", "UnlockCode", "MirrorDungeonTheme",
               "Personalities")
@@ -23,7 +23,7 @@ MODES = {"story": ("Story", "스토리", "ストーリー"), "mirror_dungeon": (
 CLASSES = {"abnormality": ("Abnormality / Distortion", "환상체 / 왜곡", "幻想体 / ねじれ"),
            "corrosion": ("Effloresced E.G.O", "개화 E.G.O", "開花 E.G.O"), "peccatulum": ("Peccatulum", "죄종", "大罪"),
            "human": ("Human", "인간", "人間"), "identity": ("Identity as enemy", "적 인격", "敵人格"), "shadow": ("Shadow", "그림자", "影"),
-           "other": ("Unclassified", "미분류", "未分類")}
+           "ordeal": ("Ordeal", "시련", "試練"), "unknown": ("Unknown", "미상", "不明")}
 FUNCTIONS = {"support": ("Fights alongside you", "아군 지원", "味方支援"), "mechanism": ("Mechanism unit", "기믹 유닛", "ギミックユニット")}
 ROLES = {"final_boss": ("Final boss", "최종 보스", "最終ボス"), "boss": ("Boss", "보스", "ボス"), "elite": ("Elite", "정예", "精鋭"),
          "boss_fight": ("In a boss fight", "보스전 참여", "ボス戦参加")}
@@ -60,6 +60,8 @@ def entities(static, loc, cat=None):
         e.data["modes"] = sorted({x["mode"] for x in es}) or ["unused"]
         e.data["formats"] = sorted({x["format"] for x in es} | ({u["_format"] for u in us} - {"support"}))
         e.data["roles"] = sorted({_role(x) for x in es} - {None})
+        stated = {_role(x) for x in es if x.get("basis", "game") == "game"}
+        e.data["roles_inferred"] = sorted(set(e.data["roles"]) - stated)  # only from unlabelled structure (MD hard pools)
         e.data["classes"] = sorted(_classes(e, us, logs))
         fn = {"support"} if any(u["_format"] == "support" for u in us) else set()
         if es and all(x["place"] == "hidden" for x in es):
@@ -69,7 +71,90 @@ def entities(static, loc, cat=None):
         e.data["functions_curated"] = sorted({c["role"] for c in cs if c["role"] in FUNCTIONS} - fn)
         e.data["tiers"] = sorted({c["role"] for c in cs if c["role"] in TIERS})
         e.data["community"] = cs
+    _group(out, units, enc, static)
     return out
+
+
+UNIFY_FORM_CLIPS = True  # preview: a phase's clips become actions shared across phases (preview._anim)
+FORM_RELS = ("base", "phase", "transformation", "mode_copy", "version")  # what the phase / form picker shows
+RELATIONS = {"base": ("Base", "기본", "基本"), "phase": ("Phase", "페이즈", "フェーズ"), "transformation": ("Transformation", "변신", "変身"),
+             "mode_copy": ("Mode copy", "모드판", "モード版"), "version": ("Version", "버전", "バージョン"), "actor": ("Fights alongside", "함께 싸움", "共闘"),
+             "summon": ("Summon", "소환", "召喚"), "mechanism": ("Mechanism", "기믹", "ギミック"),
+             "component": ("Linked unit", "연결 유닛", "関連ユニット")}
+
+
+def _group(out, units, enc, static):
+    """Phases, forms and companions (kinds/_forms.py): phase prefabs merge into their base entry; the others stay their
+    own entries, linked both ways. Also skill-only phases (one prefab through the whole phaseIDList) and body parts."""
+    from . import _forms
+    app_of = {u["id"]: u.get("appearance") for u in units}
+    byk = {e.key: e for e in out}
+    stages = {}
+    for uid, rows in enc.items():
+        for x in rows:
+            if app_of.get(uid) in byk:
+                stages.setdefault((x["mode"], x["stage"]), []).append((app_of[uid], x["place"]))
+    together = {}
+    for us in stages.values():
+        apps = {a for a, _ in us}
+        for a, place in us:
+            for b in apps - {a}:
+                together.setdefault((a, b), set()).add(place)
+    chains = [[app_of.get(i) for i in u["phaseIDList"]] for u in units if isinstance(u.get("phaseIDList"), list) and len(u["phaseIDList"]) > 1]
+    parts = {p["id"]: p for p in static.get("abnormality-part", [])}
+    for e in out:
+        mine = [c for c in chains if c and c[0] == e.key]
+        e.data["skill_phases"] = max([sum(1 for a in c if a == e.key) for c in mine if len(set(c)) == 1], default=0)
+        ps = {}
+        for u in units:
+            if u.get("appearance") == e.key:
+                for pid in u.get("abnormalityPartList") or []:
+                    p = parts.get(pid if isinstance(pid, int) else (pid or {}).get("partId"))
+                    if p:
+                        ps[p["id"]] = {"id": p["id"], "type": p.get("partType"), "destroyable": str(p.get("isDestroyable")).lower() == "true",
+                                       "sprite_change": str(p.get("canChangeSpriteOnDestoryed")).lower() == "true",
+                                       "vanish": str(p.get("canVanish")).lower() == "true"}
+        e.data["parts"] = {e.key: sorted(ps.values(), key=lambda p: p["id"])} if len(ps) > 1 else {}
+    gone, groups = set(), _forms.group([e.key for e in out if not e.data.get("ref")], together, chains)
+    uses = {}  # a prefab several groups use (Mirror Dungeon Ahab's phase 2 is the regular Awaken prefab) keeps its entry
+    for base, ms in groups.items():
+        for m in ms:
+            uses[m["appearance"]] = uses.get(m["appearance"], 0) + 1
+    for base, ms in groups.items():
+        be, members = byk[base], []
+        for m in ms:
+            me = byk[m["appearance"]]
+            entry = dict(m, container=me.data["container"], names=me.names, units=[u["id"] for u in me.data["units"]], label=_label(m, ms))
+            if m["relation"] == "phase" and uses[m["appearance"]] == 1 and m["appearance"] not in groups:  # the same boss: one entry
+                d = be.data
+                d["units"] += [u for u in me.data["units"] if u not in d["units"]]
+                d["encounters"] += me.data["encounters"]
+                d["also"] += [n for n in [me.names.get("en"), *me.data.get("also", [])] if n and n != be.names.get("en") and n not in d["also"]]
+                d["roles_inferred"] = sorted((set(d.get("roles_inferred", [])) | set(me.data.get("roles_inferred", []))) - (set(d["roles"]) - set(d.get("roles_inferred", []))))
+                for k in ("modes", "formats", "roles", "classes", "tiers"):  # not functions: a later phase waits hidden
+                    d[k] = sorted(set(d.get(k, [])) | set(me.data.get(k, [])) - ({"unused"} if k == "modes" else set()))
+                d["modes"] = d["modes"] or ["unused"]
+                d["community"] += me.data["community"]
+                d["parts"].update(me.data["parts"])
+                for k in ("associations", "traits"):
+                    d[k] = {**me.data.get(k, {}), **d.get(k, {})}
+                gone.add(me.key)
+            elif m["relation"] != "base":
+                me.data.setdefault("member_of", []).append({"key": base, "relation": m["relation"]})
+                entry["key"] = me.key
+            members.append(entry)
+        be.data["members"] = members
+    out[:] = [e for e in out if e.key not in gone]
+
+
+def _label(m, ms):
+    """The picker's name for a member: Phase n, the form suffix (Awaken, Erosion, Awaken (Mirror)), or the unit's name."""
+    if m["relation"] in ("base", "phase"):
+        return f"Phase {m['phase']}" if m.get("phase") else "Base"
+    if m["relation"] in ("transformation", "mode_copy", "version"):
+        w = m["form"].split("_")
+        return w[0] + (f" ({' '.join(w[1:])})" if len(w) > 1 else "")
+    return (m.get("names") or {}).get("en") or m["appearance"][:-len("Appearance")]
 
 
 def _role(x):
@@ -86,8 +171,8 @@ def _merge(es):
     """Encounter rows grouped by (mode, context, role, place, format, featured), with their units and stages."""
     out = {}
     for x in es:
-        k = (x["mode"], x["context"], x["role"], x["place"], x["format"], x["featured"])
-        g = out.setdefault(k, dict(zip(("mode", "context", "role", "place", "format", "featured"), k), units=[], stages=[]))
+        k = (x["mode"], x["context"], x["role"], x["place"], x["format"], x["featured"], x.get("basis", "game"))
+        g = out.setdefault(k, dict(zip(("mode", "context", "role", "place", "format", "featured", "basis"), k), units=[], stages=[]))
         for f, vs in (("units", [x["unit"]]), ("stages", [x["stage"]]), ("bgm", x["bgm"])):
             g.setdefault(f, [])
             g[f] += [v for v in vs if v not in g[f]]
@@ -99,6 +184,8 @@ def _classes(e, us, logs):
     out, name = set(), " ".join(n for n in (e.names.get("en"), *e.data.get("also", [])) if n)
     kw = {k for u in us for k in u.get("unitKeywordList") or []}
     log = [logs[u["id"]] for u in us if u["id"] in logs]
+    if re.search(r"(^|_)Ordeal_", e.key):  # the game's own prefab name (Ordeal_Dawn_Green...)
+        out.add("ordeal")
     if "Peccatul" in name:
         out.add("peccatulum")
     elif log or "Effloresced" in name:
@@ -109,7 +196,7 @@ def _classes(e, us, logs):
         out.add("shadow")
     if not out and (kw & HUMAN or any(u.get("associationList") for u in us) or any(u.get("isOriginNormalEnemy") for u in us)):
         out.add("human")
-    return out or {"other"}
+    return out or {"unknown"}  # nothing in the data says what it is
 
 
 def facets(e):
@@ -117,7 +204,7 @@ def facets(e):
     return ([Facet("mode", m, lab(MODES[m])) for m in d.get("modes", [])] + [Facet("class", c, lab(CLASSES[c])) for c in d.get("classes", [])]
             + [Facet("function", f, lab(FUNCTIONS[f])) for f in d.get("functions", [])]
             + [Facet("function", f, lab(FUNCTIONS[f]), "curated") for f in d.get("functions_curated", [])]
-            + [Facet("role", r, lab(ROLES[r])) for r in d.get("roles", [])]
+            + [Facet("role", r, lab(ROLES[r]), "inferred" if r in d.get("roles_inferred", []) else "game") for r in d.get("roles", [])]
             + [Facet("tier", t, lab(TIERS[t]), "curated") for t in d.get("tiers", [])]
             + [Facet("format", f, lab(FORMATS[f])) for f in d.get("formats", [])] + _unit.facets(e, ("association", "risk", "sin", "trait")))
 
@@ -146,7 +233,21 @@ def contents(e, counts):
     return (identity.contents if e.data.get("ref") else _unit.contents)(e, counts)
 
 
-anim_sources = _delegate("anim_sources", _unit.anim_sources)
+def _own_sources(db, e):
+    """[(bundle, path_id, None, label)]: base, phases and forms in picker order; one prefab: the plain source."""
+    ms = [m for m in e.data.get("members", []) if m["relation"] in FORM_RELS]
+    if len(ms) < 2:
+        return _unit.anim_sources(db, e)
+    ms = sorted(ms, key=lambda m: (FORM_RELS.index(m["relation"]) > 1, m.get("phase") or 0))
+    out = []
+    for m in ms:
+        r = next((r for r in db.select(type="GameObject", name_glob=m["appearance"]) if r[4] == m["container"]), None)
+        if r:
+            out.append((r[0], r[1], None, m["label"]))
+    return out
+
+
+anim_sources = _delegate("anim_sources", _own_sources)
 anim_source = _delegate("anim_source", _unit.anim_source)
 thumb_source = _delegate("thumb_source", _unit.thumb_source)
 
@@ -168,7 +269,75 @@ def plan(db, e, options):
     if r:
         return r[0].plan(db, r[1], options)
     from ..export import ascii_name
-    return _unit.plan(db, e, ascii_name(e.names.get("en", e.key)) + "_" + e.key.split("_", 1)[0], KIND)
+    sub = ascii_name(e.names.get("en", e.key)) + "_" + e.key.split("_", 1)[0]
+    jobs = _unit.plan(db, e, sub, KIND) + _parts_job(db, e, e.key, e.data.get("container"), sub)
+    want = (options.contents or {}).get(KIND) if options is not None else None
+    with_companions = "companions" in want if want is not None else False
+    for m in e.data.get("members", []):  # the complete boss: every phase and form, companions on request
+        if m["relation"] == "base" or (m["relation"] not in FORM_RELS and not with_companions):
+            continue
+        jobs += _unit.plan(db, _member(e, m), f"{sub}/{_member_folder(m)}", KIND)
+        jobs += _parts_job(db, e, m["appearance"], m["container"], f"{sub}/{_member_folder(m)}")
+    return jobs
+
+
+def _parts_job(db, e, app, container, sub):
+    """A parts.json beside a multipart prefab's files: its parts' types and flags, and what draws them (Spine slots)."""
+    static = (e.data.get("parts") or {}).get(app)
+    r = next((r for r in db.select(type="GameObject", name_glob=app) if r[4] == container), None) if static else None
+    if not r:
+        return []
+    from . import Job
+    return [Job(f"{r[0]}#parts:{app}", r[0], 0, "limbex.kinds.enemy:export_parts",
+                {"bundle": r[0], "path_id": r[1], "folder": sub, "out": None, "want": None, "parts": static, "appearance": app})]
+
+
+def export_parts(bundle, path_id, folder, out, parts, appearance, want=None):
+    """Worker: parts.json for one prefab: static part data (abnormality-part) joined with its part views."""
+    import json
+    import os
+    from .. import identities, preview, unity
+    root = next((o for o in unity.load(bundle).objects if o.path_id == path_id), None)
+    views = {p["id"]: p for p in (preview.part_views(root, identities._reachable(root)) if root is not None else [])}
+    rows = [dict(p, **{k: v for k, v in views.get(p["id"], {}).items() if k != "id"}) for p in parts]
+    path = os.path.join(out, folder, "parts.json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"appearance": appearance, "parts": rows}, f, ensure_ascii=False, indent=1)
+    return {"files": [{"path": path, "bundle": bundle, "path_id": path_id, "role": "owns"}], "counts": {"parts": len(rows)}}
+
+
+def _member(e, m):
+    from . import Entity
+    return Entity(KIND, m["appearance"], m.get("names") or {}, e.sort, dict(e.data, container=m["container"]))
+
+
+def _member_folder(m):
+    from ..export import ascii_name
+    head = ascii_name(m["label"]) if m["relation"] in FORM_RELS else "companions/" + ascii_name(m["label"])
+    return f"{head}_{m['appearance'].split('_', 1)[0]}"
+
+
+def manifest_info(db, e):
+    """What a manifest keeps beside an item's files: its members and their folders, what it belongs to, the identity it
+    references, its encounters and body parts."""
+    d = e.data
+    return {k: v for k, v in {
+        "members": [{"appearance": m["appearance"], "relation": m["relation"], "phase": m.get("phase"), "form": m.get("form"),
+                     "label": m["label"], "container": m["container"], "units": m["units"], "evidence": m["evidence"],
+                     "folder": None if m["relation"] == "base" else _member_folder(m), **({"key": m["key"]} if m.get("key") else {})}
+                    for m in d.get("members", [])],
+        "member_of": d.get("member_of"), "ref": d.get("ref"), "container": d.get("container"),
+        "encounters": [{k: x[k] for k in ("mode", "context", "role", "place", "featured", "basis") if k in x} for x in d.get("encounters", [])],
+        "parts": d.get("parts"), "skill_phases": d.get("skill_phases")}.items() if v}
+
+
+IDENTITY_WANT = {"sprites": ["poses", "spine_sd"], "animations": ["animations"], "particles": ["particles"]}  # what a Shadow wears in battle
+
+
+def want_for(e, want):
+    """Enemy content choices in the referenced kind's names (Shadows: battle sprites -> poses + SD Spine)."""
+    return sorted({w for c in want for w in IDENTITY_WANT.get(c, [])}) if e.data.get("ref") else want
 
 
 def finish(db, e, base, options, converter, records=None):

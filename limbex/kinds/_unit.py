@@ -9,7 +9,8 @@ from .. import identities, unity
 
 CONTENTS = (("sprites", {"en": "Battle sprites", "kr": "전투 스프라이트", "jp": "戦闘スプライト"}, True),
             ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),
-            ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False))
+            ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False),
+            ("companions", {"en": "Companion units", "kr": "동반 유닛", "jp": "随伴ユニット"}, False))
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 
 

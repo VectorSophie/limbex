@@ -21,6 +21,13 @@ class Cancelled(Exception):
 
 
 
+def _info(cat, kind, key):
+    """A kind's extra manifest fields for an item (members, references, encounters...), if it has any."""
+    mod = kinds.get(kind)
+    e = kinds.load(cat, kind, key) if hasattr(mod, "manifest_info") else None
+    return mod.manifest_info(cat, e) if e else {}
+
+
 @dataclass
 class Options:
     container: str = "folder"        # folder | zip | targz
@@ -177,7 +184,9 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
                 if _stale(cat, j.bundle):
                     failed.append(dict(it, code="stale_bundle", message="The game updated since the last scan; rescan and try again."))
                     continue
-                j.args.update(out=str(base), **({"want": o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])} if "want" in j.args else {}),
+                want = o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])
+                want = mod.want_for(e, want) if hasattr(mod, "want_for") else want  # an entry exported through another kind
+                j.args.update(out=str(base), **({"want": want} if "want" in j.args else {}),
                               **({"png": o.png} if "png" in j.args else {}),
                               **({"anim": dict(o.animation or {}, **(it.get("anim") or {}))} if "anim" in j.args else {}))
                 jobs.append(j); owner[id(j)] = it
@@ -210,7 +219,7 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
                 raise Cancelled()
         if o.manifest:
             man = {"engine": __version__, "created": time.strftime("%Y-%m-%dT%H:%M:%S"), "options": asdict(o),
-                   "items": [{"kind": k, "key": key, "files": [_rel(f, staging) for f in fs if Path(f["path"]).exists()]}
+                   "items": [dict({"kind": k, "key": key, "files": [_rel(f, staging) for f in fs if Path(f["path"]).exists()]}, **_info(cat, k, key))
                              for (k, key), fs in records.items()],
                    "failed": failed}
             (staging / "limbex-manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=1), encoding="utf-8")

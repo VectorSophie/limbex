@@ -260,6 +260,61 @@ static void keyboard(int cols, bool was_editing) {
     if (IsKeyPressed(KEY_ENTER) && A.nsel && !*A.job) start_export();
 }
 
+// ── an enemy's phases, forms, companions and parts (data: members / member_of / parts; preview: unpreviewable / transitions)
+static const char *rel_label(const char *r) {
+    if (!strcmp(r, "phase")) return T("Phase", "페이즈", "フェーズ");
+    if (!strcmp(r, "transformation")) return T("Transformation", "변신", "変身");
+    if (!strcmp(r, "mode_copy")) return T("Mode copy", "모드판", "モード版");
+    if (!strcmp(r, "version")) return T("Version", "버전", "バージョン");
+    if (!strcmp(r, "actor")) return T("Fights alongside", "함께 싸움", "共闘");
+    if (!strcmp(r, "summon")) return T("Summon", "소환", "召喚");
+    if (!strcmp(r, "mechanism")) return T("Mechanism", "기믹", "ギミック");
+    if (!strcmp(r, "component")) return T("Linked unit", "연결 유닛", "関連ユニット");
+    return T("Base", "기본", "基本");
+}
+static float boss_lines(cJSON *data, float x, float y, float w) {
+    char line[256]; cJSON *m;
+    cJSON_ArrayForEach(m, cJSON_GetObjectItem(data, "member_of")) {  // this entry belongs to another boss: go there
+        snprintf(line, sizeof line, "%s %s  ›", rel_label(jstr(m, "relation")), T("of", "·", "·")); ui_need(line);
+        float tw = twidth(F_BODY, line, 13);
+        text(F_BODY, line, x, y, 13, C_DIM);
+        if (toggle_text(F_BODY, jstr(m, "key"), x + tw + 8, y, 13, false)) { inspect_key(jstr(m, "key")); return y; }
+        y += 18;
+    }
+    cJSON_ArrayForEach(m, cJSON_GetObjectItem(data, "members")) {  // phases merged here; forms and companions are their own entries
+        if (!strcmp(jstr(m, "relation"), "base")) continue;
+        const char *nm = jlabel(cJSON_GetObjectItem(m, "names")); ui_need(nm);
+        char id[16]; snprintf(id, sizeof id, "%.*s", (int)strcspn(jstr(m, "appearance"), "_"), jstr(m, "appearance"));  // same-named prefabs (gondolas) apart
+        snprintf(line, sizeof line, "%s · %s · %s", rel_label(jstr(m, "relation")), *nm ? nm : jstr(m, "appearance"), id); ui_need(line);
+        if (*jstr(m, "key")) { if (toggle_text(F_BODY, line, x, y, 13, false)) { inspect_key(jstr(m, "key")); return y; } }
+        else text_clip(F_BODY, line, x, y, 13, w, C_DIM);
+        y += 18;
+    }
+    int sp = (int)jnum(data, "skill_phases", 0);
+    if (sp > 1) { snprintf(line, sizeof line, T("%d phases on this model (skills change, the look doesn't)", "이 모델의 페이즈 %d개 (스킬만 바뀜)",
+                                              "このモデルのフェーズ %d 個 (スキルのみ変化)"), sp); ui_need(line); text(F_BODY, line, x, y, 13, C_DIM); y += 18; }
+    cJSON *pg; cJSON_ArrayForEach(pg, cJSON_GetObjectItem(data, "parts")) {  // body parts per prefab: "Phase 2 parts: BODY ×2*, LEFT_ARM*"
+        const char *who = ""; cJSON_ArrayForEach(m, cJSON_GetObjectItem(data, "members")) if (!strcmp(jstr(m, "appearance"), pg->string)) who = jstr(m, "label");
+        int n = snprintf(line, sizeof line, "%s%s%s:", who, *who ? " · " : "", T("parts", "부위", "部位")); cJSON *pt, *q;
+        cJSON_ArrayForEach(pt, pg) {
+            bool seen = false; for (q = pg->child; q != pt; q = q->next) if (!strcmp(jstr(q, "type"), jstr(pt, "type"))) seen = true;
+            if (seen) continue;
+            int cnt = 0, br = 0; for (q = pt; q; q = q->next) if (!strcmp(jstr(q, "type"), jstr(pt, "type"))) { cnt++; br |= cJSON_IsTrue(cJSON_GetObjectItem(q, "destroyable")); }
+            char c[16] = ""; if (cnt > 1) snprintf(c, sizeof c, " ×%d", cnt);
+            n += snprintf(line + n, n < (int)sizeof line ? sizeof line - n : 0, " %s%s%s", jstr(pt, "type"), c, br ? "*" : "");
+        }
+        ui_need(line); text_clip(F_BODY, line, x, y, 13, w, C_DIM); y += 18;
+    }
+    cJSON *lost = cJSON_GetObjectItem(A.anim, "unpreviewable"), *v;
+    cJSON_ArrayForEach(v, lost) { snprintf(line, sizeof line, T("%s: Spine rig, exported but not previewed", "%s: 스파인 리그, 내보내기만 가능", "%s: Spine リグ、書き出しのみ"),
+                                           v->valuestring); ui_need(line); text_clip(F_BODY, line, x, y, 13, w, C_DIM); y += 18; }
+    cJSON *tr = cJSON_GetObjectItem(A.anim, "transitions");
+    cJSON_ArrayForEach(v, tr) { cJSON *first = cJSON_GetArrayItem(v, 0);
+        snprintf(line, sizeof line, T("%s: transition effect %s", "%s: 전환 이펙트 %s", "%s: 転換エフェクト %s"), *v->string ? v->string : "-",
+                 cJSON_IsString(first) ? first->valuestring : ""); ui_need(line); text_clip(F_BODY, line, x, y, 13, w, C_DIM); y += 18; }
+    return y;
+}
+
 // ── animation explorer: actions grouped, contextual variants, playback (data: preview.anim clips)
 static int view_i = 2, grp_i = 0, loop_on = 1, speed_i = 2, advanced, scrubbing;
 static char act_key[96], psel[8][2][64];  // psel: chosen value per parameter name (a Form stays across actions)
@@ -359,10 +414,9 @@ static void inspector(Rectangle R) {
             if (!assoc && strcmp(jstr(f, "facet"), "trait")) continue;
             const char *l = jlabel(cJSON_GetObjectItem(f, "labels")); float tw = twidth(F_BODY, l, 13);
             if (cx + tw > x + w) { cx = x; cy += 18; }
-            text(F_BODY, l, cx, cy, 13, assoc && strcmp(jstr(f, "source"), "curated") ? C_CREAM : C_DIM); cx += tw + 14;  // curated: dimmer
+            text(F_BODY, l, cx, cy, 13, assoc && !strcmp(jstr(f, "source"), "game") ? C_CREAM : C_DIM); cx += tw + 14;  // curated / inferred: dimmer
         }
-        (void)data;
-        y = cy + 28;
+        y = boss_lines(data, x, cy + 22, w) + 6;
     } else y += 98;
 
     if (cJSON_IsFalse(cJSON_GetObjectItem(kind_obj(), "previews"))) {  // sound banks: nothing to look at
@@ -438,7 +492,7 @@ static void inspector(Rectangle R) {
         if (cJSON_GetArraySize(vals) < 2) continue;
         bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
         const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
-                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "form") ? T("Form", "형태", "形態") : pn;
+                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "form") ? (!strcmp(jstr(kind_obj(), "kind"), "enemy") ? T("Phase / form", "페이즈 / 형태", "フェーズ / 形態") : T("Form", "형태", "形態")) : pn;
         // how sure the choice is: curated as inferred, or alternatives only by guess (unknown names)
         const char *conf = !strcmp(jstr(p, "confidence"), "inferred") ? T(" (inferred)", " (추정)", " (推定)")
                          : (!*jstr(p, "confidence") && !strcmp(jstr(p, "basis"), "unknown")) ? T(" (unconfirmed)", " (미확인)", " (未確認)") : "";

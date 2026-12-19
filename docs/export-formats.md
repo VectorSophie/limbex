@@ -50,7 +50,19 @@ E.G.O/20101_Crows_Eye_View/
 ## Enemies, NPCs
 
 `<name>_<appearance id>/sprites/` (every sprite the prefab reaches), plus `animations/` and `particles/` when
-chosen.
+chosen. A boss with phases and forms is exported whole, each prefab in its own folder:
+
+```
+Enemies/Don_Quixote_8390/
+  sprites/ animations/ particles/   the base (first phase)
+  parts.json                        multipart prefabs: part types, flags, Spine slots (normal / destroyed)
+  Phase2_8410/                      a later phase's prefab, same subfolders
+  Awaken_8106/                      a transformation or mode copy (also its own entry)
+  companions/Gondola_8403/          companion units, summons and mechanisms, when "Companion units" is chosen
+```
+
+A Shadow (Peccatulum Invidiae) is exported through its identity: the identity's battle sprites, SD Spine,
+animations and particles, under the identity's folder.
 
 ## Story and Audio
 
@@ -129,6 +141,23 @@ This is Unity's own data, unprocessed; nothing in limbex simulates it.
 `role` is `owns` (drawn by the entity's own renderers), `references` (drawn but owned elsewhere, such as another
 character's frames), `derived` (made by limbex: converted `.skel`, combined skeletons, assembled animations), with
 `sources` naming what a derived file was made from. Paths are relative to the export root.
+
+Enemy items also carry what the files belong to:
+
+```json
+{ "kind": "enemy", "key": "8390_RealDon_1pAppearance", "files": ["…"],
+  "members": [ { "appearance": "8410_RealDon_2pAppearance", "relation": "phase", "phase": 2, "label": "Phase 2",
+                 "container": "…/8410_RealDon_2pAppearance.prefab", "units": [8410, 1240],
+                 "evidence": ["name suffix phase 2"], "folder": "Phase2_8410" }, "…" ],
+  "encounters": [ { "mode": "story", "context": "Canto VII", "role": "boss", "place": "main", "featured": null,
+                    "basis": "game" }, "…" ],
+  "parts": { "8390_RealDon_1pAppearance": [ { "id": 839001, "type": "BODY", "destroyable": false, "...": "..." } ] },
+  "member_of": [ { "key": "…", "relation": "transformation" } ], "ref": { "kind": "identity", "key": "10204" } }
+```
+
+`members` lists the base, its phases and forms, and its companions, each with the evidence that links it and the
+folder its files went to. `member_of` is present when the item belongs to another boss, and `ref` when its assets are
+another entity's (Shadows). See [game-data-notes.md](game-data-notes.md#phases-and-forms).
 
 `failed` lists anything that didn't export or would be unusable, for example a skeleton whose atlas lacks regions
 a runtime would need (`spine_incomplete`); limbex reports it instead of writing a file that looks fine but won't

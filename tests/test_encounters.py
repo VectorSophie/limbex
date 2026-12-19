@@ -75,3 +75,17 @@ def test_schemacraft_labels_name_the_featured_units_and_summons_have_their_place
 def test_boss_music_is_kept_as_evidence():
     enc = encounters.by_unit(STATIC, LOC)
     assert {tuple(e["bgm"]) for e in enc[8104] if e["mode"] == "story"} == {("Battle_Cp5_MiddleBossBattle",)}
+
+
+def test_hidden_copies_of_a_unit_on_the_field_are_reserves_not_mechanisms():
+    st = {"battle-mirrordungeon": [stage(9, [(7, False), (7, True), (8, True)])],
+          "mirrordungeon-theme-floor": [{"id": 1, "mapGenOption": {"battlePool": [9]}}]}
+    enc = encounters.by_unit(st, {})
+    assert sorted(e["place"] for e in enc[7]) == ["main", "reserve"] and [e["place"] for e in enc[8]] == ["hidden"]
+
+
+def test_mirror_dungeon_elites_are_marked_inferred():
+    """The hard pools aren't labelled elite anywhere in the data: rows say so, unlike roles the data states."""
+    enc = encounters.by_unit(STATIC, LOC)
+    assert {e["basis"] for e in enc[1306] if e["role"] == "elite"} == {"inferred"}
+    assert {e["basis"] for e in enc[8104] if e["role"] == "boss"} == {"game"}

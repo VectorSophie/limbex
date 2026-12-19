@@ -3,6 +3,8 @@ game's compiled AnimationClips, with the sprites it shows). Cached under <app_di
 they came from, so a game update re-makes only what changed."""
 import json
 import math
+import os
+import re
 import struct
 import zlib
 from collections import OrderedDict
@@ -10,7 +12,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 27  # bump when preview output changes: old cached previews are then ignored
+VERSION = 32  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -158,7 +160,7 @@ def _nodes(animator):
             ct = ch.read(); g = ct.m_GameObject.read()
             path = f"{rel}/{g.m_Name}" if rel else g.m_Name
             q = ct.m_LocalRotation
-            node = {"hash": zlib.crc32(path.encode()), "pos": (ct.m_LocalPosition.x, ct.m_LocalPosition.y),
+            node = {"hash": zlib.crc32(path.encode()), "name": g.m_Name, "pos": (ct.m_LocalPosition.x, ct.m_LocalPosition.y),
                     "scale": (ct.m_LocalScale.x, ct.m_LocalScale.y), "rot": math.degrees(2 * math.atan2(q.z, q.w)),
                     "active": bool(g.m_IsActive)}
             sr = next((c.component.read() for c in g.m_Component if c.component.type.name == "SpriteRenderer"), None)
@@ -275,6 +277,8 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
             frames.append(dict(im or blank, t=round(t, 4)))
         clip = {"name": o.peek_name(), "id": o.path_id, "frames": frames, "ppu": ppu}
         tree = max(trees, key=lambda tr: sum(k in tr for k in layers), default={})
+        if main in tree:  # renderer names: what a body part (part_views) lists
+            clip["body"] = tree[main][0][0]["name"]
         if main in tree and len(layers) > 1:  # every other renderer the clip drives, placed relative to the body
             end = max([x[0] for x in fr] + [0.0]) + 0.15
             body_chain, body_sr, body_i = tree[main]
@@ -303,9 +307,9 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
                     lf.append(dict(im, t=round(t, 4), on=on, dx=round((lx - bx) / (bsx or 1) * ppu, 1), dy=round((ly - by) / (bsy or 1) * ppu, 1),
                                    sx=round(lsx / (bsx or 1), 3), sy=round(lsy / (bsy or 1), 3)))
                 order = (sr.m_SortingOrder if sr else 0, i)
-                extra.append((order, lf))
+                extra.append((order, lf, chain[0]["name"]))
             body_order = (body_sr.m_SortingOrder if body_sr else 0, body_i)
-            clip["layers"] = [{"front": order > body_order, "frames": lf} for order, lf in sorted(extra, key=lambda x: x[0])]
+            clip["layers"] = [{"front": order > body_order, "frames": lf, "name": nm} for order, lf, nm in sorted(extra, key=lambda x: x[0])]
         clips.append(clip)
     clips.sort(key=lambda c: clip_rank(c["name"]))
     from . import animset  # actions from the prefab's motion slots; the old name-based grouping where it has none
@@ -314,7 +318,57 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
         raw = [dict(c, name=f"{view_action}/{c['name']}", **({} if view_action == "Corroded" else {"group": "clips"})) for c in clips]
         return {"clips": seq + raw, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": []}
     clips += animset.sequences(reached, clips) or skill_timelines(reached, {c["name"]: c for c in clips})
-    return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)]}
+    return {"clips": clips, "bundles": sorted(b for b in bundles if isinstance(b, str)), "partners": [partners[k] for k in sorted(partners)],
+            "parts": part_views(root, reached), "transitions": transition_objects(reached)}
+
+
+MOTION = re.compile(r"_((?:Default|Move|Damaged|Evade|Guard|Dead|Parrying|DuelWin|S\d+|Special\d*)(?:_(?:Right|Left))?)$")
+TRANSITION = re.compile(r"PhaseChange|_Change(?:_|$)|Fx_Char_Transform", re.I)
+
+
+def transition_objects(reached):
+    """Names of phase-change / transformation effect objects a prefab holds (FX_Mon_Cp3_Cromer_Change, PhaseChange...):
+    what the assets provide for a transition. Most are FX overlays the preview doesn't draw; the export carries them."""
+    out = set()
+    for o in reached.values():
+        if o.type.name == "GameObject":
+            n = o.peek_name() or ""
+            if TRANSITION.search(n):
+                out.add(re.sub(r"(_ani)?( \(\d+\))?$", "", n))
+    return sorted(out)
+
+
+def part_views(root, reached):
+    """Body parts of a multipart prefab: [{id, normal: [renderer names], destroy: [...], slots / destroy_slots (Spine)}]
+    from its partsViewInfo / part_spineInfo (the game's own map of part id -> what draws it, whole and destroyed)."""
+    def names(refs):
+        out = []
+        for x in refs or []:
+            t = reached.get(x.get("m_PathID")) or root.assets_file.objects.get(x.get("m_PathID")) if isinstance(x, dict) else None
+            try:
+                n = t.read().m_Name if t is not None else None
+            except Exception:
+                n = None
+            if n and n not in out:
+                out.append(n)
+        return out
+    parts = {}
+    for o in reached.values():
+        if o.type.name != "MonoBehaviour":
+            continue
+        try:
+            t = o.read_typetree()
+        except Exception:
+            continue
+        for pv in t.get("partsViewInfo") or []:
+            p = parts.setdefault(int(pv["partsId"]), {"id": int(pv["partsId"]), "normal": [], "destroy": []})
+            p["normal"] += names(pv.get("part_normal")) + names(pv.get("part_normal_phase"))
+            p["destroy"] += names(pv.get("part_destroy")) + names(pv.get("part_destroy_phase"))
+        for sp in t.get("part_spineInfo") or []:
+            p = parts.setdefault(int(sp["partID"]), {"id": int(sp["partID"]), "normal": [], "destroy": []})
+            p["slots"] = [s.get("partSlots") or s.get("partSlot") for s in (sp.get("slotInfo_Normal") or []) + (sp.get("slotInfo_Normal_Phase") or [])]
+            p["destroy_slots"] = [s.get("partSlots") or s.get("partSlot") for s in (sp.get("slotInfo_Destroy") or []) + (sp.get("slotInfo_Destroy_Phase") or [])]
+    return sorted(parts.values(), key=lambda p: p["id"])
 
 
 SKILL_FPS = 30
@@ -419,17 +473,27 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     if not srcs:  # several prefabs: E.G.O (a view per skill, the corroded unit), identities' alternate forms
         return {"clips": []}
     ctx = mod.partners_context(cat, e) if hasattr(mod, "partners_context") else (None, (), None, None)
-    forms = [f for *_, f in srcs if f]
-    clips, bundles, partners = [], set(), []
-    for b, pid, action, form in srcs:
-        r = run(make_anim, b, pid, str(d), *ctx, action)
+    made = [(b, pid, action, form, run(make_anim, b, pid, str(d), *ctx, action)) for b, pid, action, form in srcs]
+    forms = [f for *_, f, r in made if f and r["clips"]]
+    clips, bundles, partners, parts, trans = [], set(), [], {}, {}
+    unify = getattr(mod, "UNIFY_FORM_CLIPS", False) and len(forms) > 1
+    for b, pid, action, form, r in made:
+        if unify:  # phases name clips after their own prefab (RealDon_1p_Default, RealDon_2p_Default): the motion is the action
+            r["clips"] = [dict(c, action=m[1]) if not c.get("action") and (m := MOTION.search(c["name"])) else c for c in r["clips"]]
         bundles |= set(r["bundles"]); partners += [p for p in r.get("partners", []) if p not in partners]
+        if r.get("parts"):
+            parts[form or ""] = r["parts"]
+        if r.get("transitions"):
+            trans[form or ""] = r["transitions"]
         clips += [c if not form else dict(c, name=f"{form}/{c['name']}" if not c.get("action") else c["name"],
                                           variant=" · ".join(x for x in (form, c.get("variant")) if x),
                                           choice=[form, *c.get("choice", [])], params=[{"name": "form", "values": forms}, *c.get("params", [])])
                   for c in r["clips"]]
     r = {"clips": clips, "bundles": sorted(bundles), "partners": partners}
-    out = {"clips": r["clips"], "partners": r.get("partners", [])}
+    out = {"clips": r["clips"], "partners": r.get("partners", []), **({"parts": parts} if parts else {}), **({"transitions": trans} if trans else {})}
+    lost = [f for *_, f, r in made if f and not r["clips"]]  # forms that render nothing here (Spine rigs): exported, not previewed
+    if lost:
+        out["unpreviewable"] = lost
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])
     return out

@@ -16,12 +16,14 @@ DUNGEON_NODES = {"boss": "boss", "hard_battle": "elite", "hard_ab_battle": "elit
 
 
 def _units(st):
-    """[(unit id, place)] of a stage's waves: main, reinforcement (subUnitList), summon (summonList) or hidden (isHide)."""
+    """[(unit id, place)] of a stage's waves: main, reinforcement (subUnitList), summon (summonList), hidden (isHide), or
+    reserve: a hidden copy of a unit that also stands visible in the stage (a refill, not a mechanism)."""
     out = []
     for w in st.get("waveList") or []:
         for key, place in (("unitList", "main"), ("subUnitList", "reinforcement"), ("summonList", "summon")):
             out += [(u["unitID"], "hidden" if u.get("isHide") else place) for u in w.get(key) or []]
-    return out
+    shown = {u for u, p in out if p != "hidden"}
+    return [(u, "reserve" if p == "hidden" and u in shown else p) for u, p in out]
 
 
 def _bgm(st):
@@ -56,12 +58,13 @@ def chapters(static, loc):
 
 
 def by_unit(static, loc):
-    """{unit id: [{mode, context, stage, format, role, place, featured}]} with one entry per (stage, place). role is the
+    """{unit id: [{mode, context, stage, format, role, place, featured, bgm, basis}]} with one entry per (stage, place). role is the
     encounter's tier (a boss fight's adds share it); featured says whether the data names this unit as that fight's
-    boss (True / False), or None where the mode names nobody."""
+    boss (True / False), or None where the mode names nobody. basis: "game" where the data states the role, "inferred"
+    where limbex reads it from unlabelled structure (Mirror Dungeon hard pools as elite)."""
     enc, done = {}, set()
 
-    def add(st, mode, context, role, named=None):
+    def add(st, mode, context, role, named=None, basis="game"):
         if st is None:
             return
         fmt, bgm = "focused" if st.get("stageType") == "Abnormality" else "regular", _bgm(st)
@@ -70,7 +73,8 @@ def by_unit(static, loc):
                 continue
             done.add((u, place, st["id"], mode, context, role))
             enc.setdefault(u, []).append({"mode": mode, "context": context, "stage": st["id"], "format": fmt,
-                                          "role": role, "place": place, "featured": None if named is None else u in named, "bgm": bgm})
+                                          "role": role, "place": place, "featured": None if named is None else u in named, "bgm": bgm,
+                                          "basis": basis if role else "game"})
     stages = {t: {s["id"]: s for s in static.get(t, [])} for t in
               ("battle-story", "battle-ab", "battle-dungeon", "battle-mirrordungeon", "battle-railway-dungeon", "battle-bossraid",
                "battle-exp-dungeon", "battle-thread-dungeon")}
@@ -104,7 +108,8 @@ def by_unit(static, loc):
         shown = set((th.get("uiConfigs") or {}).get("showBossIds") or []) or None
         for pool, role in MD_POOLS.items():
             for sid in (th.get("mapGenOption") or {}).get(pool) or []:
-                add(stages["battle-mirrordungeon"].get(sid), "mirror_dungeon", name, role, shown if pool == "bossPool" else None)
+                add(stages["battle-mirrordungeon"].get(sid), "mirror_dungeon", name, role, shown if pool == "bossPool" else None,
+                    "inferred" if role == "elite" else "game")
     for line in static.get("railway-dungeon", []):
         num = (line.get("uiConfig") or {}).get("railwayLineNumber") or line["id"]
         ctx = f"Line {num}" + (" (BokGak)" if (line.get("uiConfig") or {}).get("isBokgak") else "")
