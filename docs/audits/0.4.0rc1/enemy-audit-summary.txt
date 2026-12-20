@@ -1,0 +1,6 @@
+575 entries in 2087 s
+preview: 0 errors
+animation coverage (separate from sprite extraction): 560 of 575 entries have playable actions; 572 have any clip; frame-object motions in 55, part states in 36; no clip: ['8106_MobiDick_HeartAppearance', '8505_RedBuddhaAppearance', '8606_BygoneDaysAppearance']; forms not previewed: {'1522_JeanneAppearance': ['Phase 3']}
+plan: 0 entries plan nothing
+export: 59487 files, failed {}, 0 entries without files, 0 manifest paths missing
+animations (60 entries): 94520 files, failed {}, 1 previewable entries without frames

@@ -1,0 +1,5201 @@
+{
+ "entries": 575,
+ "preview": {
+  "1079_Sancho_BerserkAppearance": {
+   "clips": 46,
+   "actions": 14,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1080_Septempeccata_Ground3Appearance": {
+   "clips": 18,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1081_Septempeccata_Water3Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1082_Distorted_HohenheimAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1126_BlackHand_Mao_JaroAppearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1133_BlackHand_Mao_JaroAppearance": {
+   "clips": 18,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1135_NLONL_ContemptSpiral_JiahuanAppearance": {
+   "clips": 26,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1136_NLONL_DerSchutze_GuboAppearance": {
+   "clips": 32,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1137_JiaqiuAppearance": {
+   "clips": 58,
+   "actions": 14,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1145_Thumb_LeiHengAppearance": {
+   "clips": 45,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1146_Elder_1Appearance": {
+   "clips": 18,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1152_Elder_2Appearance": {
+   "clips": 19,
+   "actions": 13,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "1153_GamoAppearance": {
+   "clips": 1,
+   "actions": 1,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1154_GamoAppearance": {
+   "clips": 1,
+   "actions": 1,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1157_XueBanAppearance": {
+   "clips": 12,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1158_SaYihuaAppearance": {
+   "clips": 13,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1159_WangChungSanAppearance": {
+   "clips": 37,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1160_SaSajungAppearance": {
+   "clips": 9,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1167_SaHwajungAppearance": {
+   "clips": 11,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1223_KnightOfDespairAppearance": {
+   "clips": 18,
+   "actions": 13,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "1224_KnightOfDespairSwordAppearance": {
+   "clips": 2,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1247_Wei_BerserkAppearance": {
+   "clips": 19,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1286_SFamily_Mob_Named_UpgradeAppearance": {
+   "clips": 53,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1306_Thumb_DiscipleAppearance": {
+   "clips": 18,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1307_SnowWhite_Subspecies_RemakeAppearance": {
+   "clips": 33,
+   "actions": 14,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1314_Thumb_FatherAppearance": {
+   "clips": 19,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1318_Pinky_DiscipleAppearance": {
+   "clips": 19,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1319_RingFinger_DiscipleAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1322_Pinky_FatherAppearance": {
+   "clips": 121,
+   "actions": 19,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1325_Index_Disciple_NormalAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1327_MiddleFinger_fatherAppearance": {
+   "clips": 56,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1328_MiddleFinger_discipleAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1331_RingFinger_FatherAppearance": {
+   "clips": 20,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1332_RingFinger_LivingSpecimenAppearance": {
+   "clips": 1,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1336_RingFinger_Disciple_CastoffAppearance": {
+   "clips": 17,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1339_Gregor_EmperorAppearance": {
+   "clips": 21,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1343_Ryoshu_LostSelfAppearance": {
+   "clips": 13,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1347_Index_fatherAppearance": {
+   "clips": 72,
+   "actions": 26,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1353_Pinky_DiscipleAppearance": {
+   "clips": 17,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1354_RingFinger_DiscipleAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1355_Index_Disciple_NormalAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1365_Chicken_SuperEliteAppearance": {
+   "clips": 52,
+   "actions": 12,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1365_Chicken_SuperElite_MirrorAppearance": {
+   "clips": 31,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1366_Ordeal_Dawn_Amber_Perfect_FoodAppearance": {
+   "clips": 21,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1369_Ordeal_Dusk_Amber_Food_ChainAppearance": {
+   "clips": 23,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1411_WaterFishAppearance": {
+   "clips": 90,
+   "actions": 12,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "1422_RingFinger_FauvismeDocent_WolfAppearance": {
+   "clips": 34,
+   "actions": 14,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1448_Distorted_Chunokkun_Mob_AAppearance": {
+   "clips": 39,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1449_Distorted_Chunokkun_Mob_BAppearance": {
+   "clips": 33,
+   "actions": 11,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1450_Distorted_ChoiAppearance": {
+   "clips": 25,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1465_LaNoirContemporaryAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1474_B1SabsalPuppetAppearance": {
+   "clips": 25,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1480_B1CubeAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1482_4F_LeNoir_Shoes_AAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1483_4F_LeNoir_Shoes_BAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1485_WarderAppearance": {
+   "clips": 84,
+   "actions": 17,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1493_3F_LeRouge_fanaticAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1494_LeRouge_SPA_EmployeeAppearance": {
+   "clips": 70,
+   "actions": 22,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "1495_3F_ScissorsAppearance": {
+   "clips": 19,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1496_B2_Needle_KingAppearance": {
+   "clips": 22,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1497_UnstableCreatureAppearance": {
+   "clips": 8,
+   "actions": 2,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1501_4F_AlriuneAppearance": {
+   "clips": 14,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1502_4F_Alriune_EmergedAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1503_BlackThreadAppearance": {
+   "clips": 22,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "1504_3F_LeNoir_NPC_AAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1505_3F_LeNoir_NPC_BAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1506_5F_LeNoir_CaptainAppearance": {
+   "clips": 24,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1517_Buffet_PerfectAppearance": {
+   "clips": 42,
+   "actions": 15,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1519_B2_Dye_GuardAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1520_Warder_Candle_AAppearance": {
+   "clips": 3,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1521_LeRouge_Buffet_AAppearance": {
+   "clips": 17,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1522_JeanneAppearance": {
+   "clips": 26,
+   "actions": 12,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [
+    "Phase 3"
+   ],
+   "parts": false
+  },
+  "1525_JeanneBlueprint_DefaultAppearance": {
+   "clips": 6,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1526_JeanneBlueprint_LeRougeAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1527_JeanneBlueprint_LeNoirAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1580_SalvadorAppearance": {
+   "clips": 20,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1581_YunaAppearance": {
+   "clips": 20,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1582_PhilipAppearance": {
+   "clips": 54,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1583_OscarAppearance": {
+   "clips": 28,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1584_PamelyAppearance": {
+   "clips": 32,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1585_PamelaAppearance": {
+   "clips": 36,
+   "actions": 12,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1587_Philip_AwakenAppearance": {
+   "clips": 39,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "6001_LeRouge_BrandDirectorAppearance": {
+   "clips": 19,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "6002_Kurokumo_kumichoAppearance": {
+   "clips": 19,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8001_SnowWhite_Subspecies_Appearance": {
+   "clips": 23,
+   "actions": 9,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8002_Aztec_CircleAppearance": {
+   "clips": 2,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8003_Aztec_Tow_p1Appearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8004_Aztec_Tow_p2Appearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8005_Septempeccata_GrassAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8006_Septempeccata_GroundAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8007_Septempeccata_FireAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8008_Maggotapple_p1Appearance": {
+   "clips": 69,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8010_EnhancedMan_AAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8011_EnhancedMan_BAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8012_EnhancedMan_CAppearance": {
+   "clips": 14,
+   "actions": 10,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8013_PinkShose_AAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8014_PinkShose_BAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8015_PinkShose_CAppearance": {
+   "clips": 14,
+   "actions": 9,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8016_Septempeccata_WaterAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8017_Septempeccata_BloodAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8018_Septempeccata_IronAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8019_Villager_Rodion_AAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8020_Villager_Rodion_BAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8021_BabayagaSlave_AAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8022_BabayagaSlave_BAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8024_Nothing_ThereAppearance": {
+   "clips": 32,
+   "actions": 10,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8025_Wolf_EnhancedAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8026_Nothing_There_BossAppearance": {
+   "clips": 32,
+   "actions": 10,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8027_Wolf_ErosionAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8028_SnakeAppearance": {
+   "clips": 16,
+   "actions": 12,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8029_CromerAppearance": {
+   "clips": 64,
+   "actions": 21,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8031_WaterFishAppearance": {
+   "clips": 90,
+   "actions": 12,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8032_LightningBeastAppearance": {
+   "clips": 90,
+   "actions": 13,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8032_LightningBeastNewAppearance": {
+   "clips": 105,
+   "actions": 14,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8033_Snake_weakAppearance": {
+   "clips": 13,
+   "actions": 10,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8034_Chicken_NormalAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8035_Chicken_SeasoningAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8036_Chicken_SoyAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8037_Chicken_EliteAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8038_Chicken_ChefAppearance": {
+   "clips": 20,
+   "actions": 4,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8038_Chicken_Chef_MirrorAppearance": {
+   "clips": 10,
+   "actions": 4,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8041_BrassBullAppearance": {
+   "clips": 32,
+   "actions": 9,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8043_CamelliaAppearance": {
+   "clips": 32,
+   "actions": 14,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8044_Camellia_AwakenAppearance": {
+   "clips": 18,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8045_ElectricCentipedeAppearance": {
+   "clips": 60,
+   "actions": 10,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8046_UmbrellaFoxAppearance": {
+   "clips": 48,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8047_DontcryAppearance": {
+   "clips": 18,
+   "actions": 5,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8048_GentleFairyAppearance": {
+   "clips": 12,
+   "actions": 8,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8049_DongLang_1pAppearance": {
+   "clips": 51,
+   "actions": 12,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8050_DongLang_AwakenAppearance": {
+   "clips": 15,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8051_FairyWineAppearance": {
+   "clips": 3,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8053_Camellia_RainbowAppearance": {
+   "clips": 3,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8054_Camellia_FlowerAppearance": {
+   "clips": 6,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8056_DongLang_TreeAppearance": {
+   "clips": 6,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8058_FairyLanternAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8059_FairyLongLegsAppearance": {
+   "clips": 39,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8062_FairyLongLegs_CloverAppearance": {
+   "clips": 4,
+   "actions": 2,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8063_Crab_BossAppearance": {
+   "clips": 44,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8099_MiddleFinger_RicardoAppearance": {
+   "clips": 23,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8099_MiddleFinger_Ricardo_2Appearance": {
+   "clips": 33,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8100_ProphetofSkinAppearance": {
+   "clips": 41,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8101_WalkingPearlAppearance": {
+   "clips": 33,
+   "actions": 5,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8102_FluorescentWhaleAppearance": {
+   "clips": 41,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8104_StarbuckAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8105_AhabAppearance": {
+   "clips": 100,
+   "actions": 20,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8106_Ahab_AwakenAppearance": {
+   "clips": 43,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8107_ProphetofSkinCandleAppearance": {
+   "clips": 3,
+   "actions": 2,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8108_FluorescentWhaleAppearance": {
+   "clips": 5,
+   "actions": 2,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8109_WalkingPearlAppearance": {
+   "clips": 1,
+   "actions": 1,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8113_SantaOgreAppearance": {
+   "clips": 17,
+   "actions": 5,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8147_Ordeal_Dawn_Green_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8148_Ordeal_Dawn_Green_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8149_Ordeal_Dawn_Green_CAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8150_Ordeal_Dawn_Green_EliteAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8151_Septempeccata_Fire2Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8152_Septempeccata_Water2Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8153_KimSatGat_ErodeAppearance": {
+   "clips": 45,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8159_SeptempeccataAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8160_SeptempeccataAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8161_Septempeccata_Fire3Appearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8164_MaouHeathclif_DeadRabbitsAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8165_Hindley_BeastAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8166_DistortedAppearance": {
+   "clips": 10,
+   "actions": 3,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8170_Hindley_BeastWHAppearance": {
+   "clips": 17,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8171_NellyAppearance": {
+   "clips": 17,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8172_MaouHeathclif_MainAppearance": {
+   "clips": 28,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8173_MaouHeathclif_Main2Appearance": {
+   "clips": 66,
+   "actions": 15,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8174_CathyAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8192_CathyAppearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8263_FairyFestivalAppearance": {
+   "clips": 45,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8264_FairyFestivalAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8277_TimeGolemAppearance": {
+   "clips": 24,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8278_TimeGolemAppearance": {
+   "clips": 22,
+   "actions": 7,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8279_TCorp_Brain_MonAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8350_CassetteAppearance": {
+   "clips": 20,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8363_Ordeal_Dawn_Purple_FruitAppearance": {
+   "clips": 12,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8366_Ordeal_Noon_Purple_LoveMeAppearance": {
+   "clips": 17,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8371_Cinq_CamilleAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8372_Barber_NicoleAppearance": {
+   "clips": 63,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8373_Septempeccata_Blood2Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8375A_Barber_Blood_RoseAppearance": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8375C_Priest_Vamp_RoseAppearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8375D_Dulcinea_Vamp_RoseAppearance": {
+   "clips": 18,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8375_Camille_RoseAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8376_RoseHunterAppearance": {
+   "clips": 18,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8377_RoseHunter_VineAppearance": {
+   "clips": 2,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8378_Priest_BossAppearance": {
+   "clips": 55,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8379_TeddyAppearance": {
+   "clips": 22,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8380_SanchoAppearance": {
+   "clips": 34,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8381_Dulcinea_BossAppearance": {
+   "clips": 59,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8389_Theatre_BariAppearance": {
+   "clips": 23,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8390_RealDon_1pAppearance": {
+   "clips": 47,
+   "actions": 18,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8394_FourHundredRoses_ZweiAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8403_RealDon_Car_BarberAppearance": {
+   "clips": 2,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8404_RealDon_Car_DulcineaAppearance": {
+   "clips": 2,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8405_RealDon_Car_PriestAppearance": {
+   "clips": 2,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8411_RealDon_BrokenHorseAppearance": {
+   "clips": 3,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8412_RealDon_BrokenHorseAppearance": {
+   "clips": 3,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8413_RealDon_BrokenHorseAppearance": {
+   "clips": 3,
+   "actions": 1,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8501_KCorp_Grade3Appearance": {
+   "clips": 24,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8503_CryToadAppearance": {
+   "clips": 30,
+   "actions": 9,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8504_kqe1j23Appearance": {
+   "clips": 32,
+   "actions": 12,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8505_RedBuddhaAppearance": {
+   "clips": 0,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8520_kqe1j23HandAppearance": {
+   "clips": 2,
+   "actions": 1,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8537_WaterFishAppearance": {
+   "clips": 90,
+   "actions": 12,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8550_LostPassengerAppearance": {
+   "clips": 50,
+   "actions": 8,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8551_LostPassengerPortalAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8555_SteamMachineAppearance": {
+   "clips": 35,
+   "actions": 8,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8556_RoseSignAppearance": {
+   "clips": 11,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8564_RoseSign_RoseAppearance": {
+   "clips": 1,
+   "actions": 1,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8577_FireMothAppearance": {
+   "clips": 45,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8578_BloodSoakedCottonAppearance": {
+   "clips": 28,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8582_Ahab_Awaken_MirrorAppearance": {
+   "clips": 86,
+   "actions": 20,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8585_ContemptSpiralAppearance": {
+   "clips": 56,
+   "actions": 9,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8604_ContemptSpiralHandAppearance": {
+   "clips": 7,
+   "actions": 2,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8605_BygoneDaysAppearance": {
+   "clips": 22,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8606_BygoneDaysAppearance": {
+   "clips": 0,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8608_ElcSheep_AbnormalityAppearance": {
+   "clips": 41,
+   "actions": 11,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8628_SheepGeneratorAppearance": {
+   "clips": 4,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8629_TiedKingAppearance": {
+   "clips": 18,
+   "actions": 12,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8630_DerSchutzeAppearance": {
+   "clips": 21,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8632_NebulizerAppearance": {
+   "clips": 27,
+   "actions": 7,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8633_FourHundredRosesAppearance": {
+   "clips": 35,
+   "actions": 9,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8999_VergiliusKkomiAppearance": {
+   "clips": 63,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9556_WillYouPlayAppearance": {
+   "clips": 21,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "9563_ButterflyofEntangledLives_CocoonAppearance": {
+   "clips": 29,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9564_ButterflyofEntangledLives_PastAppearance": {
+   "clips": 14,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9565_ButterflyofEntangledLives_PresentAppearance": {
+   "clips": 17,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9566_ButterflyofEntangledLives_FutureAppearance": {
+   "clips": 17,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9567_ButterflyofEntangledLivesAppearance": {
+   "clips": 32,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9568_YinglongAppearance": {
+   "clips": 42,
+   "actions": 16,
+   "frame_objects": true,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "9571_YinglongSpearAppearance": {
+   "clips": 1,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "9999_VergiliusAppearance": {
+   "clips": 35,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10101_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10103_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10106_Shadow": {
+   "clips": 31,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10108_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10109_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10110_Shadow": {
+   "clips": 22,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10111_Shadow": {
+   "clips": 17,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10114_Shadow": {
+   "clips": 23,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10201_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10202_Shadow": {
+   "clips": 18,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10204_Shadow": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10206_Shadow": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10208_Shadow": {
+   "clips": 17,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10209_Shadow": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10211_Shadow": {
+   "clips": 30,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10212_Shadow": {
+   "clips": 25,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10302_Shadow": {
+   "clips": 19,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10304_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10305_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10306_Shadow": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10308_Shadow": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10310_Shadow": {
+   "clips": 30,
+   "actions": 13,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10313_Shadow": {
+   "clips": 20,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10403_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10405_Shadow": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10406_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10407_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10408_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10410_Shadow": {
+   "clips": 45,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10411_Shadow": {
+   "clips": 17,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10502_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10504_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10506_Shadow": {
+   "clips": 25,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10507_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10508_Shadow": {
+   "clips": 17,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10509_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10511_Shadow": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10601_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10602_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10604_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10605_Shadow": {
+   "clips": 23,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10606_Shadow": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10608_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10611_Shadow": {
+   "clips": 31,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10613_Shadow": {
+   "clips": 23,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10702_Shadow": {
+   "clips": 17,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10703_Shadow": {
+   "clips": 31,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10704_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10705_Shadow": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10710_Shadow": {
+   "clips": 47,
+   "actions": 15,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10711_Shadow": {
+   "clips": 25,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10712_Shadow": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10714_Shadow": {
+   "clips": 19,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10715_Shadow": {
+   "clips": 45,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10801_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10804_Shadow": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10806_Shadow": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10808_Shadow": {
+   "clips": 25,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10809_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10811_Shadow": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10812_Shadow": {
+   "clips": 21,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10814_Shadow": {
+   "clips": 31,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10901_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10902_Shadow": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10904_Shadow": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10907_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10908_Shadow": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10910_Shadow": {
+   "clips": 24,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10911_Shadow": {
+   "clips": 52,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "10912_Shadow": {
+   "clips": 23,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11001_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11002_Shadow": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11005_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11008_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11009_Shadow": {
+   "clips": 58,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11011_Shadow": {
+   "clips": 21,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11012_Shadow": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11014_Shadow": {
+   "clips": 20,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11102_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11103_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11104_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11106_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11107_Shadow": {
+   "clips": 24,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11108_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11110_Shadow": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11111_Shadow": {
+   "clips": 40,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11112_Shadow": {
+   "clips": 19,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11115_Shadow": {
+   "clips": 49,
+   "actions": 14,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11202_Shadow": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11203_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11206_Shadow": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11207_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11208_Shadow": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11209_Shadow": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11210_Shadow": {
+   "clips": 40,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11212_Shadow": {
+   "clips": 24,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90001_GCorp_Enhanced_BaldAppearance": {
+   "clips": 16,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90002_GCorp_Enhanced_ShortcutAppearance": {
+   "clips": 21,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90003_GCorp_Enhanced_BobAppearance": {
+   "clips": 18,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90004_backstreet_slashmobAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90005_backstreet_piercemobAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90006_backstreet_hitmobAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90007_backstreet_bossAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90008_GCorp_Homeless_BaldAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90009_GCorp_Homeless_BobAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90010_GCorp_Homeless_ShortcutAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90011_GCorp_Normal_BaldAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90012_GCorp_Normal_BobAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90013_GCorp_Normal_ShortcutAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90014_GCorp_Infested_BaldAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90015_GCorp_Infested_BobAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90016_GCorp_Infested_ShortcutAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90017_ConconAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90018_ConconAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90019_ConconAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90020_VipAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90021_VipAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90022_VipAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90023_VipAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90024_MexicanAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90025_MexicanAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90026_CnBigGuyAppearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90027_CnBigGuyAppearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90028_KCorpAppearance": {
+   "clips": 12,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90029_KCorpAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90032_NCorpAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90035_NCorpAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90038_NCorpAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90041_SlaveAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90042_KCorp_Chick_StickAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90043_KCorp_Chick_StickLAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90044_KCorp_Chick_AxeAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90045_KCorp_Chick_ShieldAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90046_KCorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90047_KCorpAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90048_KCorpAppearance": {
+   "clips": 9,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90049_KCorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90050_KCorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90051_TroubleshooterAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90052_TroubleshooterAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90053_TroubleshooterAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90054_KCorpAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90055_KCorpAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90056_KCorpAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90058_LobotomyAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90059_LobotomyAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90070_TCorpAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90071_KCorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90077_Crab_SlashAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90078_Crab_PenetrateAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90079_Crab_HitAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90080_Crab_Elite_BAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90081_Crab_Elite_AAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90083_FishCreatureAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90084_DoubleHook_Mob_AAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90085_DoubleHook_Mob_BAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90086_DoubleHook_Elite_AAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90087_DoubleHook_Elite_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90088_Fishman_CruiseAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90089_Fishman_Infested_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90090_Fishman_Infested_BAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90091_Fishman_Infested_CAppearance": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90092_LCCB_Infested_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90093_LCCB_Infested_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90094_DoubleHook_Infested_AAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90095_DoubleHook_Infested_BAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90096_MiddleFinger_Mob_AAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90097_MiddleFinger_Mob_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90098_PequodAppearance": {
+   "clips": 24,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90099_PequodAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90100_Fishman_Infested_BAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90101_Gnome_GreenAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90102_Gnome_RedAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90103_Gnome_BlackAppearance": {
+   "clips": 11,
+   "actions": 3,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90104_Gnome_EliteAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90110_KuroKumo_Mob_1Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90111_KuroKumo_Mob_2Appearance": {
+   "clips": 22,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90112_KuroKumo_Mob_3Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90113_KuroKumo_Mob_4Appearance": {
+   "clips": 22,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90114_TCrop_Gang_1Appearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90115_TCrop_Gang_2Appearance": {
+   "clips": 24,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90116_DeadRabbits_1Appearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90117_DeadRabbits_2Appearance": {
+   "clips": 25,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90118_DeadRabbits_RedEye_1Appearance": {
+   "clips": 25,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90119_DeadRabbits_RedEye_2Appearance": {
+   "clips": 25,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90120_Maid_1Appearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90121_Maid_2Appearance": {
+   "clips": 20,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90122_Maid_3Appearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90123_Butler_1Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90124_Butler_2Appearance": {
+   "clips": 19,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90125_Butler_3Appearance": {
+   "clips": 18,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90126_Butler_W_1Appearance": {
+   "clips": 23,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90126_Butler_W_1_v1Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90127_Butler_W_2Appearance": {
+   "clips": 37,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90127_Butler_W_2_v1Appearance": {
+   "clips": 19,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90128_Oufi_1Appearance": {
+   "clips": 25,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90129_Oufi_2Appearance": {
+   "clips": 41,
+   "actions": 10,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90130_Oufi_EliteAppearance": {
+   "clips": 42,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90131_Oufi_1_v1Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90132_Oufi_2_v1Appearance": {
+   "clips": 21,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90133_Oufi_Elite_v1Appearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90134_Oufi_Elite_v2Appearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90136_JosephineWHAppearance": {
+   "clips": 18,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90137_HindleyWHAppearance": {
+   "clips": 19,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90138_LintonWHAppearance": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90140_Euro_Mob_1Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90141_Euro_Mob_2Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90142_TCorp_StaffAppearance": {
+   "clips": 22,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90143_TCorp_EliteAppearance": {
+   "clips": 20,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90144_TCorp_EliteAppearance": {
+   "clips": 20,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90145_Passenger_Blood_AAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90146_Passenger_Blood_BAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90147_Passenger_Blood_CAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90148_WCorp_Blood_AxeAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90149_WCorp_Blood_DuelswordAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90150_WCorp_Blood_SpearAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90151_CyborgFixer_Blood_SpearAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90152_Barber_Blood_AAppearance": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90153_Barber_Blood_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90154_barber_vamp_1Appearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90155_barber_vamp_2Appearance": {
+   "clips": 18,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90156_BloodfiendHunter_Mob_AAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90157_BloodfiendHunter_Mob_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90158_BloodfiendHunter_Blood_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90159_BloodfiendHunter_Blood_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90160_Theatre_BanditAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90161_Theatre_BearAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90169_Priest_Blood_AAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90170_Priest_Blood_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90171_Priest_Vamp_AAppearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90172_Priest_Vamp_BAppearance": {
+   "clips": 17,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90173_Dulcinea_Blood_AAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90174_Dulcinea_Blood_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90175_Dulcinea_Vamp_AAppearance": {
+   "clips": 18,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90176_Dulcinea_Vamp_BAppearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90178_ChurchOfGears_GearWorshiper_AAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90179_ChurchOfGears_GearWorshiper_BAppearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90180_ChurchOfGears_GearWorshiper_EliteAppearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90181_Lobotomy_Employees_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90182_Lobotomy_Employees_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90183_JangOffice_A1Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90184_JangOffice_B1Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90185_BlackHand_Mao_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90186_BlackHand_Mao_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90187_Sweepers_AAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90188_Sweepers_BAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90189_Sweepers_CAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90190_Sweepers_DAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90193_JangOffice_A2Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90194_JangOffice_B2Appearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90195_Pot_Mob_AAppearance": {
+   "clips": 19,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90196_Pot_Mob_BAppearance": {
+   "clips": 20,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90197_Pot_Mob_CAppearance": {
+   "clips": 23,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90198_SFamily_Mob_AAppearance": {
+   "clips": 23,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90199_SFamily_Mob_BAppearance": {
+   "clips": 28,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90200_SFamily_Mob_EliteAppearance": {
+   "clips": 34,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90201_WoodenDummy_AAppearance": {
+   "clips": 16,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90202_WoodenDummy_BAppearance": {
+   "clips": 17,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90203_Strangers_AAppearance": {
+   "clips": 22,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90204_Strangers_BAppearance": {
+   "clips": 24,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90205_Hcorp_Mob_AAppearance": {
+   "clips": 34,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90206_Hcorp_Mob_BAppearance": {
+   "clips": 30,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90207_Hcorp_Mob_CAppearance": {
+   "clips": 35,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90208_WangFamily_Mob_AAppearance": {
+   "clips": 35,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90209_WangFamily_Mob_EliteAppearance": {
+   "clips": 38,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90210_SaFamily_Mob_AAppearance": {
+   "clips": 39,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90211_SaFamily_Mob_BAppearance": {
+   "clips": 42,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90212_SaFamily_Mob_EliteAppearance": {
+   "clips": 44,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90213_NCorp_mob_1Appearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90214_NCorp_mob_2Appearance": {
+   "clips": 15,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90215_Heishou_Si_mob_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90216_Heishou_Si_mob_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90217_Thumb_mob_1Appearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "90218_Thumb_mob_2Appearance": {
+   "clips": 17,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91001_GCorp_Enhanced_BossAppearance": {
+   "clips": 21,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91002_GCorp_Infested_BossAppearance": {
+   "clips": 17,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91003_ConconAppearance": {
+   "clips": 17,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91004_EyedAppearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91005_NCorpAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91006_NCorpAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91007_KCorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91008_TroubleshooterAppearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91009_LobotomyEGOBossAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91011_FishCreature_EliteAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91012_DoubleHook_SmeeAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91013_Kurokumo_MiddleBossAppearance": {
+   "clips": 33,
+   "actions": 12,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91013_Kurokumo_MiddleBoss_v1Appearance": {
+   "clips": 17,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91014_JosephineAppearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91015_HindleyAppearance": {
+   "clips": 13,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91016_DeadRabbits_BossAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91017_Yuro_EliteAppearance": {
+   "clips": 15,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91018_CyborgFixer_Blood_SwordAppearance": {
+   "clips": 15,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91020_MiddleFinger_MiddleBroAppearance": {
+   "clips": 14,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91021_SFamily_Mob_NamedAppearance": {
+   "clips": 39,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91022_Pot_Mob_Elite_AAppearance": {
+   "clips": 20,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91023_Heishou_Si_Mob_EliteAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91026_Sinclair_Base_TrainingAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91034_Index_Mob_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91035_Index_Mob_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91036_RingFinger_MobAAppearance": {
+   "clips": 17,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91037_RingFinger_MobBAppearance": {
+   "clips": 18,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91038_RingFinger_MobCAppearance": {
+   "clips": 17,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91039_Bonge_Mob_GcorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91040_Bonge_Mob_CasinoAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91041_Bonge_Mob_KcorpAppearance": {
+   "clips": 12,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91043_RingFinger_Fauvism_Bear_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91044_RingFinger_Fauvism_Bear_BAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91045_RingFinger_Fauvism_Bird_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91046_RingFinger_Fauvism_Bird_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91059_GrandMagasin_Customer_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91060_GrandMagasin_Customer_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91061_B1_Local_AAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91062_B1_Local_BAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91063_Pin_AAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91064_Pin_BAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91066_3F_LeNoir_FanaticAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "91068_3F_LeNoir_FanaticAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400001_JiashichunAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400002_LindaiyuAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400005_Jiashichun_CultivationAppearance": {
+   "clips": 23,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400006_VespaAppearance": {
+   "clips": 25,
+   "actions": 11,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400007_LCE_AlyssaAppearance": {
+   "clips": 21,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400008_LCE_HoheheimAppearance": {
+   "clips": 14,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400010_MosesAppearance": {
+   "clips": 20,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400011_EzraAppearance": {
+   "clips": 17,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400013_Sinclair_FutureAppearance": {
+   "clips": 46,
+   "actions": 8,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400037_MiddleFinger_discipleAllyAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400038_LCD_AengduAppearance": {
+   "clips": 26,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400040_LCD_KimSatGatAppearance": {
+   "clips": 16,
+   "actions": 7,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400041_LittleBuffeAppearance": {
+   "clips": 16,
+   "actions": 5,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400042_Buffe_CocoonAppearance": {
+   "clips": 6,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "1460_ProjectorAppearance": {
+   "clips": 4,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8106_MobiDick_HeartAppearance": {
+   "clips": 0,
+   "actions": 0,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8366_TestAppearance": {
+   "clips": 45,
+   "actions": 6,
+   "frame_objects": true,
+   "states": true,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "8374_Septempeccata_Iron2Appearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "8375B_barber_vamp_RoseAppearance": {
+   "clips": 16,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11108_Outis_JosephineAppearance": {
+   "clips": 13,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "11209_Gregor_LintonAppearance": {
+   "clips": 14,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "99001_LionAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "99002_WolfAppearance": {
+   "clips": 23,
+   "actions": 9,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": true
+  },
+  "99003_PantherAppearance": {
+   "clips": 11,
+   "actions": 4,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  },
+  "400012_VergiliusAppearance": {
+   "clips": 35,
+   "actions": 6,
+   "frame_objects": false,
+   "states": false,
+   "unpreviewable": [],
+   "parts": false
+  }
+ },
+ "plan": {
+  "1079_Sancho_BerserkAppearance": 4,
+  "1080_Septempeccata_Ground3Appearance": 4,
+  "1081_Septempeccata_Water3Appearance": 4,
+  "1082_Distorted_HohenheimAppearance": 4,
+  "1126_BlackHand_Mao_JaroAppearance": 4,
+  "1133_BlackHand_Mao_JaroAppearance": 4,
+  "1135_NLONL_ContemptSpiral_JiahuanAppearance": 4,
+  "1136_NLONL_DerSchutze_GuboAppearance": 4,
+  "1137_JiaqiuAppearance": 4,
+  "1145_Thumb_LeiHengAppearance": 4,
+  "1146_Elder_1Appearance": 4,
+  "1152_Elder_2Appearance": 4,
+  "1153_GamoAppearance": 3,
+  "1154_GamoAppearance": 3,
+  "1157_XueBanAppearance": 4,
+  "1158_SaYihuaAppearance": 4,
+  "1159_WangChungSanAppearance": 4,
+  "1160_SaSajungAppearance": 4,
+  "1167_SaHwajungAppearance": 4,
+  "1223_KnightOfDespairAppearance": 4,
+  "1224_KnightOfDespairSwordAppearance": 4,
+  "1247_Wei_BerserkAppearance": 4,
+  "1286_SFamily_Mob_Named_UpgradeAppearance": 4,
+  "1306_Thumb_DiscipleAppearance": 4,
+  "1307_SnowWhite_Subspecies_RemakeAppearance": 4,
+  "1314_Thumb_FatherAppearance": 4,
+  "1318_Pinky_DiscipleAppearance": 4,
+  "1319_RingFinger_DiscipleAppearance": 4,
+  "1322_Pinky_FatherAppearance": 7,
+  "1325_Index_Disciple_NormalAppearance": 4,
+  "1327_MiddleFinger_fatherAppearance": 4,
+  "1328_MiddleFinger_discipleAppearance": 4,
+  "1331_RingFinger_FatherAppearance": 4,
+  "1332_RingFinger_LivingSpecimenAppearance": 3,
+  "1336_RingFinger_Disciple_CastoffAppearance": 4,
+  "1339_Gregor_EmperorAppearance": 3,
+  "1343_Ryoshu_LostSelfAppearance": 3,
+  "1347_Index_fatherAppearance": 8,
+  "1353_Pinky_DiscipleAppearance": 3,
+  "1354_RingFinger_DiscipleAppearance": 3,
+  "1355_Index_Disciple_NormalAppearance": 3,
+  "1365_Chicken_SuperEliteAppearance": 6,
+  "1365_Chicken_SuperElite_MirrorAppearance": 3,
+  "1366_Ordeal_Dawn_Amber_Perfect_FoodAppearance": 4,
+  "1369_Ordeal_Dusk_Amber_Food_ChainAppearance": 4,
+  "1411_WaterFishAppearance": 4,
+  "1422_RingFinger_FauvismeDocent_WolfAppearance": 8,
+  "1448_Distorted_Chunokkun_Mob_AAppearance": 8,
+  "1449_Distorted_Chunokkun_Mob_BAppearance": 8,
+  "1450_Distorted_ChoiAppearance": 4,
+  "1465_LaNoirContemporaryAppearance": 3,
+  "1474_B1SabsalPuppetAppearance": 3,
+  "1480_B1CubeAppearance": 4,
+  "1482_4F_LeNoir_Shoes_AAppearance": 4,
+  "1483_4F_LeNoir_Shoes_BAppearance": 3,
+  "1485_WarderAppearance": 9,
+  "1493_3F_LeRouge_fanaticAppearance": 3,
+  "1494_LeRouge_SPA_EmployeeAppearance": 12,
+  "1495_3F_ScissorsAppearance": 3,
+  "1496_B2_Needle_KingAppearance": 3,
+  "1497_UnstableCreatureAppearance": 4,
+  "1501_4F_AlriuneAppearance": 6,
+  "1502_4F_Alriune_EmergedAppearance": 3,
+  "1503_BlackThreadAppearance": 4,
+  "1504_3F_LeNoir_NPC_AAppearance": 3,
+  "1505_3F_LeNoir_NPC_BAppearance": 3,
+  "1506_5F_LeNoir_CaptainAppearance": 3,
+  "1517_Buffet_PerfectAppearance": 3,
+  "1519_B2_Dye_GuardAppearance": 3,
+  "1520_Warder_Candle_AAppearance": 3,
+  "1521_LeRouge_Buffet_AAppearance": 4,
+  "1522_JeanneAppearance": 10,
+  "1525_JeanneBlueprint_DefaultAppearance": 3,
+  "1526_JeanneBlueprint_LeRougeAppearance": 3,
+  "1527_JeanneBlueprint_LeNoirAppearance": 3,
+  "1580_SalvadorAppearance": 3,
+  "1581_YunaAppearance": 3,
+  "1582_PhilipAppearance": 7,
+  "1583_OscarAppearance": 3,
+  "1584_PamelyAppearance": 3,
+  "1585_PamelaAppearance": 3,
+  "1587_Philip_AwakenAppearance": 3,
+  "6001_LeRouge_BrandDirectorAppearance": 3,
+  "6002_Kurokumo_kumichoAppearance": 3,
+  "8001_SnowWhite_Subspecies_Appearance": 4,
+  "8002_Aztec_CircleAppearance": 3,
+  "8003_Aztec_Tow_p1Appearance": 4,
+  "8004_Aztec_Tow_p2Appearance": 4,
+  "8005_Septempeccata_GrassAppearance": 4,
+  "8006_Septempeccata_GroundAppearance": 4,
+  "8007_Septempeccata_FireAppearance": 4,
+  "8008_Maggotapple_p1Appearance": 8,
+  "8010_EnhancedMan_AAppearance": 4,
+  "8011_EnhancedMan_BAppearance": 4,
+  "8012_EnhancedMan_CAppearance": 4,
+  "8013_PinkShose_AAppearance": 4,
+  "8014_PinkShose_BAppearance": 4,
+  "8015_PinkShose_CAppearance": 4,
+  "8016_Septempeccata_WaterAppearance": 4,
+  "8017_Septempeccata_BloodAppearance": 4,
+  "8018_Septempeccata_IronAppearance": 4,
+  "8019_Villager_Rodion_AAppearance": 4,
+  "8020_Villager_Rodion_BAppearance": 4,
+  "8021_BabayagaSlave_AAppearance": 4,
+  "8022_BabayagaSlave_BAppearance": 4,
+  "8024_Nothing_ThereAppearance": 7,
+  "8025_Wolf_EnhancedAppearance": 4,
+  "8026_Nothing_There_BossAppearance": 4,
+  "8027_Wolf_ErosionAppearance": 3,
+  "8028_SnakeAppearance": 7,
+  "8029_CromerAppearance": 8,
+  "8031_WaterFishAppearance": 4,
+  "8032_LightningBeastAppearance": 7,
+  "8032_LightningBeastNewAppearance": 7,
+  "8033_Snake_weakAppearance": 3,
+  "8034_Chicken_NormalAppearance": 4,
+  "8035_Chicken_SeasoningAppearance": 4,
+  "8036_Chicken_SoyAppearance": 4,
+  "8037_Chicken_EliteAppearance": 4,
+  "8038_Chicken_ChefAppearance": 7,
+  "8038_Chicken_Chef_MirrorAppearance": 4,
+  "8041_BrassBullAppearance": 4,
+  "8043_CamelliaAppearance": 13,
+  "8044_Camellia_AwakenAppearance": 4,
+  "8045_ElectricCentipedeAppearance": 4,
+  "8046_UmbrellaFoxAppearance": 4,
+  "8047_DontcryAppearance": 4,
+  "8048_GentleFairyAppearance": 4,
+  "8049_DongLang_1pAppearance": 18,
+  "8050_DongLang_AwakenAppearance": 4,
+  "8051_FairyWineAppearance": 4,
+  "8053_Camellia_RainbowAppearance": 4,
+  "8054_Camellia_FlowerAppearance": 4,
+  "8056_DongLang_TreeAppearance": 4,
+  "8058_FairyLanternAppearance": 4,
+  "8059_FairyLongLegsAppearance": 7,
+  "8062_FairyLongLegs_CloverAppearance": 4,
+  "8063_Crab_BossAppearance": 4,
+  "8099_MiddleFinger_RicardoAppearance": 6,
+  "8099_MiddleFinger_Ricardo_2Appearance": 7,
+  "8100_ProphetofSkinAppearance": 4,
+  "8101_WalkingPearlAppearance": 4,
+  "8102_FluorescentWhaleAppearance": 4,
+  "8104_StarbuckAppearance": 4,
+  "8105_AhabAppearance": 13,
+  "8106_Ahab_AwakenAppearance": 4,
+  "8107_ProphetofSkinCandleAppearance": 4,
+  "8108_FluorescentWhaleAppearance": 4,
+  "8109_WalkingPearlAppearance": 4,
+  "8113_SantaOgreAppearance": 4,
+  "8147_Ordeal_Dawn_Green_AAppearance": 3,
+  "8148_Ordeal_Dawn_Green_BAppearance": 3,
+  "8149_Ordeal_Dawn_Green_CAppearance": 3,
+  "8150_Ordeal_Dawn_Green_EliteAppearance": 3,
+  "8151_Septempeccata_Fire2Appearance": 4,
+  "8152_Septempeccata_Water2Appearance": 4,
+  "8153_KimSatGat_ErodeAppearance": 4,
+  "8159_SeptempeccataAppearance": 4,
+  "8160_SeptempeccataAppearance": 37,
+  "8161_Septempeccata_Fire3Appearance": 4,
+  "8164_MaouHeathclif_DeadRabbitsAppearance": 4,
+  "8165_Hindley_BeastAppearance": 4,
+  "8166_DistortedAppearance": 4,
+  "8170_Hindley_BeastWHAppearance": 4,
+  "8171_NellyAppearance": 4,
+  "8172_MaouHeathclif_MainAppearance": 4,
+  "8173_MaouHeathclif_Main2Appearance": 6,
+  "8174_CathyAppearance": 3,
+  "8192_CathyAppearance": 4,
+  "8263_FairyFestivalAppearance": 4,
+  "8264_FairyFestivalAppearance": 4,
+  "8277_TimeGolemAppearance": 4,
+  "8278_TimeGolemAppearance": 4,
+  "8279_TCorp_Brain_MonAppearance": 4,
+  "8350_CassetteAppearance": 4,
+  "8363_Ordeal_Dawn_Purple_FruitAppearance": 4,
+  "8366_Ordeal_Noon_Purple_LoveMeAppearance": 7,
+  "8371_Cinq_CamilleAppearance": 3,
+  "8372_Barber_NicoleAppearance": 4,
+  "8373_Septempeccata_Blood2Appearance": 4,
+  "8375A_Barber_Blood_RoseAppearance": 12,
+  "8375C_Priest_Vamp_RoseAppearance": 3,
+  "8375D_Dulcinea_Vamp_RoseAppearance": 3,
+  "8375_Camille_RoseAppearance": 3,
+  "8376_RoseHunterAppearance": 7,
+  "8377_RoseHunter_VineAppearance": 4,
+  "8378_Priest_BossAppearance": 4,
+  "8379_TeddyAppearance": 4,
+  "8380_SanchoAppearance": 4,
+  "8381_Dulcinea_BossAppearance": 4,
+  "8389_Theatre_BariAppearance": 3,
+  "8390_RealDon_1pAppearance": 23,
+  "8394_FourHundredRoses_ZweiAppearance": 3,
+  "8403_RealDon_Car_BarberAppearance": 4,
+  "8404_RealDon_Car_DulcineaAppearance": 4,
+  "8405_RealDon_Car_PriestAppearance": 4,
+  "8411_RealDon_BrokenHorseAppearance": 4,
+  "8412_RealDon_BrokenHorseAppearance": 4,
+  "8413_RealDon_BrokenHorseAppearance": 4,
+  "8501_KCorp_Grade3Appearance": 8,
+  "8503_CryToadAppearance": 4,
+  "8504_kqe1j23Appearance": 4,
+  "8505_RedBuddhaAppearance": 4,
+  "8520_kqe1j23HandAppearance": 4,
+  "8537_WaterFishAppearance": 4,
+  "8550_LostPassengerAppearance": 4,
+  "8551_LostPassengerPortalAppearance": 4,
+  "8555_SteamMachineAppearance": 4,
+  "8556_RoseSignAppearance": 7,
+  "8564_RoseSign_RoseAppearance": 4,
+  "8577_FireMothAppearance": 4,
+  "8578_BloodSoakedCottonAppearance": 4,
+  "8582_Ahab_Awaken_MirrorAppearance": 7,
+  "8585_ContemptSpiralAppearance": 4,
+  "8604_ContemptSpiralHandAppearance": 4,
+  "8605_BygoneDaysAppearance": 4,
+  "8606_BygoneDaysAppearance": 4,
+  "8608_ElcSheep_AbnormalityAppearance": 4,
+  "8628_SheepGeneratorAppearance": 4,
+  "8629_TiedKingAppearance": 4,
+  "8630_DerSchutzeAppearance": 4,
+  "8632_NebulizerAppearance": 4,
+  "8633_FourHundredRosesAppearance": 4,
+  "8999_VergiliusKkomiAppearance": 4,
+  "9556_WillYouPlayAppearance": 4,
+  "9563_ButterflyofEntangledLives_CocoonAppearance": 3,
+  "9564_ButterflyofEntangledLives_PastAppearance": 3,
+  "9565_ButterflyofEntangledLives_PresentAppearance": 3,
+  "9566_ButterflyofEntangledLives_FutureAppearance": 3,
+  "9567_ButterflyofEntangledLivesAppearance": 12,
+  "9568_YinglongAppearance": 12,
+  "9571_YinglongSpearAppearance": 4,
+  "9999_VergiliusAppearance": 3,
+  "10101_Shadow": 3,
+  "10103_Shadow": 3,
+  "10106_Shadow": 3,
+  "10108_Shadow": 3,
+  "10109_Shadow": 3,
+  "10110_Shadow": 3,
+  "10111_Shadow": 3,
+  "10114_Shadow": 3,
+  "10201_Shadow": 3,
+  "10202_Shadow": 3,
+  "10204_Shadow": 3,
+  "10206_Shadow": 3,
+  "10208_Shadow": 3,
+  "10209_Shadow": 3,
+  "10211_Shadow": 3,
+  "10212_Shadow": 3,
+  "10302_Shadow": 3,
+  "10304_Shadow": 3,
+  "10305_Shadow": 3,
+  "10306_Shadow": 3,
+  "10308_Shadow": 3,
+  "10310_Shadow": 3,
+  "10313_Shadow": 3,
+  "10403_Shadow": 3,
+  "10405_Shadow": 3,
+  "10406_Shadow": 3,
+  "10407_Shadow": 3,
+  "10408_Shadow": 3,
+  "10410_Shadow": 3,
+  "10411_Shadow": 3,
+  "10502_Shadow": 3,
+  "10504_Shadow": 3,
+  "10506_Shadow": 3,
+  "10507_Shadow": 3,
+  "10508_Shadow": 3,
+  "10509_Shadow": 3,
+  "10511_Shadow": 3,
+  "10601_Shadow": 3,
+  "10602_Shadow": 3,
+  "10604_Shadow": 3,
+  "10605_Shadow": 3,
+  "10606_Shadow": 3,
+  "10608_Shadow": 3,
+  "10611_Shadow": 3,
+  "10613_Shadow": 3,
+  "10702_Shadow": 3,
+  "10703_Shadow": 3,
+  "10704_Shadow": 3,
+  "10705_Shadow": 3,
+  "10710_Shadow": 4,
+  "10711_Shadow": 3,
+  "10712_Shadow": 3,
+  "10714_Shadow": 3,
+  "10715_Shadow": 3,
+  "10801_Shadow": 3,
+  "10804_Shadow": 3,
+  "10806_Shadow": 3,
+  "10808_Shadow": 3,
+  "10809_Shadow": 3,
+  "10811_Shadow": 3,
+  "10812_Shadow": 3,
+  "10814_Shadow": 3,
+  "10901_Shadow": 3,
+  "10902_Shadow": 3,
+  "10904_Shadow": 3,
+  "10907_Shadow": 3,
+  "10908_Shadow": 3,
+  "10910_Shadow": 3,
+  "10911_Shadow": 3,
+  "10912_Shadow": 3,
+  "11001_Shadow": 3,
+  "11002_Shadow": 3,
+  "11005_Shadow": 3,
+  "11008_Shadow": 3,
+  "11009_Shadow": 4,
+  "11011_Shadow": 3,
+  "11012_Shadow": 3,
+  "11014_Shadow": 3,
+  "11102_Shadow": 3,
+  "11103_Shadow": 3,
+  "11104_Shadow": 3,
+  "11106_Shadow": 3,
+  "11107_Shadow": 3,
+  "11108_Shadow": 3,
+  "11110_Shadow": 3,
+  "11111_Shadow": 3,
+  "11112_Shadow": 3,
+  "11115_Shadow": 3,
+  "11202_Shadow": 3,
+  "11203_Shadow": 3,
+  "11206_Shadow": 3,
+  "11207_Shadow": 3,
+  "11208_Shadow": 3,
+  "11209_Shadow": 3,
+  "11210_Shadow": 3,
+  "11212_Shadow": 3,
+  "90001_GCorp_Enhanced_BaldAppearance": 3,
+  "90002_GCorp_Enhanced_ShortcutAppearance": 4,
+  "90003_GCorp_Enhanced_BobAppearance": 3,
+  "90004_backstreet_slashmobAppearance": 3,
+  "90005_backstreet_piercemobAppearance": 3,
+  "90006_backstreet_hitmobAppearance": 3,
+  "90007_backstreet_bossAppearance": 3,
+  "90008_GCorp_Homeless_BaldAppearance": 3,
+  "90009_GCorp_Homeless_BobAppearance": 3,
+  "90010_GCorp_Homeless_ShortcutAppearance": 3,
+  "90011_GCorp_Normal_BaldAppearance": 3,
+  "90012_GCorp_Normal_BobAppearance": 3,
+  "90013_GCorp_Normal_ShortcutAppearance": 3,
+  "90014_GCorp_Infested_BaldAppearance": 4,
+  "90015_GCorp_Infested_BobAppearance": 4,
+  "90016_GCorp_Infested_ShortcutAppearance": 4,
+  "90017_ConconAppearance": 3,
+  "90018_ConconAppearance": 3,
+  "90019_ConconAppearance": 3,
+  "90020_VipAppearance": 3,
+  "90021_VipAppearance": 3,
+  "90022_VipAppearance": 3,
+  "90023_VipAppearance": 3,
+  "90024_MexicanAppearance": 4,
+  "90025_MexicanAppearance": 4,
+  "90026_CnBigGuyAppearance": 4,
+  "90027_CnBigGuyAppearance": 4,
+  "90028_KCorpAppearance": 4,
+  "90029_KCorpAppearance": 4,
+  "90032_NCorpAppearance": 4,
+  "90035_NCorpAppearance": 4,
+  "90038_NCorpAppearance": 4,
+  "90041_SlaveAppearance": 3,
+  "90042_KCorp_Chick_StickAppearance": 3,
+  "90043_KCorp_Chick_StickLAppearance": 3,
+  "90044_KCorp_Chick_AxeAppearance": 3,
+  "90045_KCorp_Chick_ShieldAppearance": 3,
+  "90046_KCorpAppearance": 3,
+  "90047_KCorpAppearance": 3,
+  "90048_KCorpAppearance": 3,
+  "90049_KCorpAppearance": 3,
+  "90050_KCorpAppearance": 3,
+  "90051_TroubleshooterAppearance": 3,
+  "90052_TroubleshooterAppearance": 3,
+  "90053_TroubleshooterAppearance": 3,
+  "90054_KCorpAppearance": 3,
+  "90055_KCorpAppearance": 3,
+  "90056_KCorpAppearance": 3,
+  "90058_LobotomyAppearance": 3,
+  "90059_LobotomyAppearance": 3,
+  "90070_TCorpAppearance": 4,
+  "90071_KCorpAppearance": 3,
+  "90077_Crab_SlashAppearance": 4,
+  "90078_Crab_PenetrateAppearance": 4,
+  "90079_Crab_HitAppearance": 4,
+  "90080_Crab_Elite_BAppearance": 4,
+  "90081_Crab_Elite_AAppearance": 4,
+  "90083_FishCreatureAppearance": 6,
+  "90084_DoubleHook_Mob_AAppearance": 3,
+  "90085_DoubleHook_Mob_BAppearance": 3,
+  "90086_DoubleHook_Elite_AAppearance": 3,
+  "90087_DoubleHook_Elite_BAppearance": 3,
+  "90088_Fishman_CruiseAppearance": 3,
+  "90089_Fishman_Infested_AAppearance": 3,
+  "90090_Fishman_Infested_BAppearance": 3,
+  "90091_Fishman_Infested_CAppearance": 3,
+  "90092_LCCB_Infested_AAppearance": 3,
+  "90093_LCCB_Infested_BAppearance": 3,
+  "90094_DoubleHook_Infested_AAppearance": 3,
+  "90095_DoubleHook_Infested_BAppearance": 3,
+  "90096_MiddleFinger_Mob_AAppearance": 4,
+  "90097_MiddleFinger_Mob_BAppearance": 4,
+  "90098_PequodAppearance": 8,
+  "90099_PequodAppearance": 4,
+  "90100_Fishman_Infested_BAppearance": 3,
+  "90101_Gnome_GreenAppearance": 3,
+  "90102_Gnome_RedAppearance": 3,
+  "90103_Gnome_BlackAppearance": 3,
+  "90104_Gnome_EliteAppearance": 3,
+  "90110_KuroKumo_Mob_1Appearance": 3,
+  "90111_KuroKumo_Mob_2Appearance": 3,
+  "90112_KuroKumo_Mob_3Appearance": 3,
+  "90113_KuroKumo_Mob_4Appearance": 3,
+  "90114_TCrop_Gang_1Appearance": 3,
+  "90115_TCrop_Gang_2Appearance": 3,
+  "90116_DeadRabbits_1Appearance": 3,
+  "90117_DeadRabbits_2Appearance": 3,
+  "90118_DeadRabbits_RedEye_1Appearance": 4,
+  "90119_DeadRabbits_RedEye_2Appearance": 4,
+  "90120_Maid_1Appearance": 3,
+  "90121_Maid_2Appearance": 3,
+  "90122_Maid_3Appearance": 3,
+  "90123_Butler_1Appearance": 3,
+  "90124_Butler_2Appearance": 3,
+  "90125_Butler_3Appearance": 3,
+  "90126_Butler_W_1Appearance": 6,
+  "90126_Butler_W_1_v1Appearance": 3,
+  "90127_Butler_W_2Appearance": 6,
+  "90127_Butler_W_2_v1Appearance": 3,
+  "90128_Oufi_1Appearance": 6,
+  "90129_Oufi_2Appearance": 6,
+  "90130_Oufi_EliteAppearance": 9,
+  "90131_Oufi_1_v1Appearance": 4,
+  "90132_Oufi_2_v1Appearance": 4,
+  "90133_Oufi_Elite_v1Appearance": 4,
+  "90134_Oufi_Elite_v2Appearance": 3,
+  "90136_JosephineWHAppearance": 4,
+  "90137_HindleyWHAppearance": 4,
+  "90138_LintonWHAppearance": 4,
+  "90140_Euro_Mob_1Appearance": 3,
+  "90141_Euro_Mob_2Appearance": 3,
+  "90142_TCorp_StaffAppearance": 3,
+  "90143_TCorp_EliteAppearance": 3,
+  "90144_TCorp_EliteAppearance": 3,
+  "90145_Passenger_Blood_AAppearance": 4,
+  "90146_Passenger_Blood_BAppearance": 3,
+  "90147_Passenger_Blood_CAppearance": 3,
+  "90148_WCorp_Blood_AxeAppearance": 3,
+  "90149_WCorp_Blood_DuelswordAppearance": 3,
+  "90150_WCorp_Blood_SpearAppearance": 4,
+  "90151_CyborgFixer_Blood_SpearAppearance": 4,
+  "90152_Barber_Blood_AAppearance": 4,
+  "90153_Barber_Blood_BAppearance": 3,
+  "90154_barber_vamp_1Appearance": 4,
+  "90155_barber_vamp_2Appearance": 3,
+  "90156_BloodfiendHunter_Mob_AAppearance": 3,
+  "90157_BloodfiendHunter_Mob_BAppearance": 3,
+  "90158_BloodfiendHunter_Blood_AAppearance": 4,
+  "90159_BloodfiendHunter_Blood_BAppearance": 4,
+  "90160_Theatre_BanditAppearance": 3,
+  "90161_Theatre_BearAppearance": 3,
+  "90169_Priest_Blood_AAppearance": 3,
+  "90170_Priest_Blood_BAppearance": 4,
+  "90171_Priest_Vamp_AAppearance": 3,
+  "90172_Priest_Vamp_BAppearance": 4,
+  "90173_Dulcinea_Blood_AAppearance": 4,
+  "90174_Dulcinea_Blood_BAppearance": 4,
+  "90175_Dulcinea_Vamp_AAppearance": 4,
+  "90176_Dulcinea_Vamp_BAppearance": 4,
+  "90178_ChurchOfGears_GearWorshiper_AAppearance": 3,
+  "90179_ChurchOfGears_GearWorshiper_BAppearance": 3,
+  "90180_ChurchOfGears_GearWorshiper_EliteAppearance": 3,
+  "90181_Lobotomy_Employees_AAppearance": 3,
+  "90182_Lobotomy_Employees_BAppearance": 3,
+  "90183_JangOffice_A1Appearance": 3,
+  "90184_JangOffice_B1Appearance": 3,
+  "90185_BlackHand_Mao_AAppearance": 3,
+  "90186_BlackHand_Mao_BAppearance": 3,
+  "90187_Sweepers_AAppearance": 3,
+  "90188_Sweepers_BAppearance": 3,
+  "90189_Sweepers_CAppearance": 3,
+  "90190_Sweepers_DAppearance": 3,
+  "90193_JangOffice_A2Appearance": 3,
+  "90194_JangOffice_B2Appearance": 3,
+  "90195_Pot_Mob_AAppearance": 3,
+  "90196_Pot_Mob_BAppearance": 3,
+  "90197_Pot_Mob_CAppearance": 3,
+  "90198_SFamily_Mob_AAppearance": 3,
+  "90199_SFamily_Mob_BAppearance": 3,
+  "90200_SFamily_Mob_EliteAppearance": 3,
+  "90201_WoodenDummy_AAppearance": 3,
+  "90202_WoodenDummy_BAppearance": 3,
+  "90203_Strangers_AAppearance": 3,
+  "90204_Strangers_BAppearance": 3,
+  "90205_Hcorp_Mob_AAppearance": 3,
+  "90206_Hcorp_Mob_BAppearance": 3,
+  "90207_Hcorp_Mob_CAppearance": 3,
+  "90208_WangFamily_Mob_AAppearance": 3,
+  "90209_WangFamily_Mob_EliteAppearance": 3,
+  "90210_SaFamily_Mob_AAppearance": 3,
+  "90211_SaFamily_Mob_BAppearance": 3,
+  "90212_SaFamily_Mob_EliteAppearance": 3,
+  "90213_NCorp_mob_1Appearance": 3,
+  "90214_NCorp_mob_2Appearance": 3,
+  "90215_Heishou_Si_mob_AAppearance": 3,
+  "90216_Heishou_Si_mob_BAppearance": 3,
+  "90217_Thumb_mob_1Appearance": 4,
+  "90218_Thumb_mob_2Appearance": 3,
+  "91001_GCorp_Enhanced_BossAppearance": 4,
+  "91002_GCorp_Infested_BossAppearance": 4,
+  "91003_ConconAppearance": 3,
+  "91004_EyedAppearance": 4,
+  "91005_NCorpAppearance": 3,
+  "91006_NCorpAppearance": 4,
+  "91007_KCorpAppearance": 3,
+  "91008_TroubleshooterAppearance": 3,
+  "91009_LobotomyEGOBossAppearance": 3,
+  "91011_FishCreature_EliteAppearance": 3,
+  "91012_DoubleHook_SmeeAppearance": 3,
+  "91013_Kurokumo_MiddleBossAppearance": 6,
+  "91013_Kurokumo_MiddleBoss_v1Appearance": 3,
+  "91014_JosephineAppearance": 3,
+  "91015_HindleyAppearance": 3,
+  "91016_DeadRabbits_BossAppearance": 4,
+  "91017_Yuro_EliteAppearance": 4,
+  "91018_CyborgFixer_Blood_SwordAppearance": 4,
+  "91020_MiddleFinger_MiddleBroAppearance": 4,
+  "91021_SFamily_Mob_NamedAppearance": 4,
+  "91022_Pot_Mob_Elite_AAppearance": 3,
+  "91023_Heishou_Si_Mob_EliteAppearance": 3,
+  "91026_Sinclair_Base_TrainingAppearance": 3,
+  "91034_Index_Mob_AAppearance": 4,
+  "91035_Index_Mob_BAppearance": 4,
+  "91036_RingFinger_MobAAppearance": 4,
+  "91037_RingFinger_MobBAppearance": 4,
+  "91038_RingFinger_MobCAppearance": 3,
+  "91039_Bonge_Mob_GcorpAppearance": 3,
+  "91040_Bonge_Mob_CasinoAppearance": 3,
+  "91041_Bonge_Mob_KcorpAppearance": 3,
+  "91043_RingFinger_Fauvism_Bear_AAppearance": 4,
+  "91044_RingFinger_Fauvism_Bear_BAppearance": 4,
+  "91045_RingFinger_Fauvism_Bird_AAppearance": 4,
+  "91046_RingFinger_Fauvism_Bird_BAppearance": 4,
+  "91059_GrandMagasin_Customer_AAppearance": 3,
+  "91060_GrandMagasin_Customer_BAppearance": 3,
+  "91061_B1_Local_AAppearance": 3,
+  "91062_B1_Local_BAppearance": 3,
+  "91063_Pin_AAppearance": 3,
+  "91064_Pin_BAppearance": 3,
+  "91066_3F_LeNoir_FanaticAppearance": 3,
+  "91068_3F_LeNoir_FanaticAppearance": 3,
+  "400001_JiashichunAppearance": 3,
+  "400002_LindaiyuAppearance": 3,
+  "400005_Jiashichun_CultivationAppearance": 3,
+  "400006_VespaAppearance": 3,
+  "400007_LCE_AlyssaAppearance": 3,
+  "400008_LCE_HoheheimAppearance": 3,
+  "400010_MosesAppearance": 3,
+  "400011_EzraAppearance": 3,
+  "400013_Sinclair_FutureAppearance": 3,
+  "400037_MiddleFinger_discipleAllyAppearance": 3,
+  "400038_LCD_AengduAppearance": 3,
+  "400040_LCD_KimSatGatAppearance": 3,
+  "400041_LittleBuffeAppearance": 3,
+  "400042_Buffe_CocoonAppearance": 3,
+  "1460_ProjectorAppearance": 4,
+  "8106_MobiDick_HeartAppearance": 3,
+  "8366_TestAppearance": 6,
+  "8374_Septempeccata_Iron2Appearance": 3,
+  "8375B_barber_vamp_RoseAppearance": 6,
+  "11108_Outis_JosephineAppearance": 3,
+  "11209_Gregor_LintonAppearance": 3,
+  "99001_LionAppearance": 3,
+  "99002_WolfAppearance": 9,
+  "99003_PantherAppearance": 3,
+  "400012_VergiliusAppearance": 3
+ },
+ "export": {
+  "written": 59487,
+  "failed": {},
+  "failures": [],
+  "entries_without_files": [],
+  "manifest_paths_missing": []
+ },
+ "animations": {
+  "entries": 60,
+  "written": 94520,
+  "failed": {},
+  "failures": [],
+  "without_frames": [
+   "9571_YinglongSpearAppearance"
+  ]
+ },
+ "seconds": 2087
+}
