@@ -680,7 +680,7 @@ def test_ego_names_its_abnormality_and_every_ego_labels_promotion(game_catalog, 
 
 def test_enemy_axes_keep_game_roles_per_encounter_apart_from_community_tiers(game_catalog):
     """Class, function, game role, community tier and format are separate facets; roles keep their encounter and say
-    where they come from (docs/game-data-notes.md#enemy-data-model)."""
+    where they come from (docs/enemies.md#enemy-data-model)."""
     from limbex import catalog
     catalog.rebuild_entities(game_catalog, GAME)
 

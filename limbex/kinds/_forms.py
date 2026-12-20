@@ -1,4 +1,4 @@
-"""Grouping one enemy's appearance prefabs, by evidence the data carries (docs/game-data-notes.md#phases-and-forms):
+"""Grouping one enemy's appearance prefabs, by evidence the data carries (docs/enemies.md#phases-and-forms):
 
 - phase prefabs: the same name stem with a phase suffix (`_2p`, `2p`, `_Phase4`); the unsuffixed or first-phase prefab
   is the base;

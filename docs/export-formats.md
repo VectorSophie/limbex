@@ -157,7 +157,7 @@ Enemy items also carry what the files belong to:
 
 `members` lists the base, its phases and forms, and its companions, each with the evidence that links it and the
 folder its files went to. `member_of` is present when the item belongs to another boss, and `ref` when its assets are
-another entity's (Shadows). See [game-data-notes.md](game-data-notes.md#phases-and-forms).
+another entity's (Shadows). See [enemies.md](enemies.md#phases-and-forms).
 
 `failed` lists anything that didn't export or would be unusable, for example a skeleton whose atlas lacks regions
 a runtime would need (`spine_incomplete`); limbex reports it instead of writing a file that looks fine but won't

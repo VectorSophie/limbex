@@ -1,7 +1,7 @@
 """Enemies: one catalogue of every appearance prefab the regular, focused (part-based) and support unit tables name,
 plus prefabs in the enemy and abnormality prefab folders no unit names (kept under their internal names). Browsed by
 separate axes the game's data mixes up: where it appears, what it is, what it's for, its role per encounter (game),
-its community tier (curated) and how it's fought (docs/game-data-notes.md#enemy-data-model)."""
+its community tier (curated) and how it's fought (docs/enemies.md#enemy-data-model)."""
 import os
 import re
 

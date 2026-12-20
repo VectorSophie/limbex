@@ -1,7 +1,7 @@
 """Encounters from the game's own stage data: for every combat unit, where it appears (mode and a readable context),
 its place in the stage (main, reinforcement, hidden) and the role the data gives it there. Roles keep their
 encounter: a unit can be a boss in one place and an ordinary enemy in another. Only what the data marks becomes a
-role; community tiers (mid-boss...) are curated separately (see docs/game-data-notes.md#enemy-data-model).
+role; community tiers (mid-boss...) are curated separately (see docs/enemies.md#enemy-data-model).
 
 Data used: part (story chapters), battle-story / battle-ab / battle-dungeon / dungeonMap, mirrordungeon-theme-floor
 + battle-mirrordungeon, railway-dungeon + battle-railway-dungeon, boss-raid + battle-bossraid (Reflectrial),

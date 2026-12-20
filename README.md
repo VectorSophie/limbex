@@ -322,7 +322,8 @@ The full reference, including every setting, default, size and invalidation rule
 | [Architecture](docs/architecture.md) | stack, processes, scheduler, lifetime, packaging, testing |
 | [Asset discovery](docs/asset-discovery.md) · [Animation pipeline](docs/animation-pipeline.md) · [Spine](docs/spine.md) | implementation write-ups |
 | [Performance](docs/performance.md) | measurements, conditions, reproduction |
-| [Game data notes](docs/game-data-notes.md) | how the game's files label things: enemy classes vs battle formats vs boss roles, `_normal`/`_gacksung`, unlisted seasons, misspellings |
+| [Game data notes](docs/game-data-notes.md) | where the game's files mislead: battle formats posing as classes, colliding stage ids, missing Canto X stages, placeholder names, misspellings |
+| [Enemies](docs/enemies.md) | how limbex models enemies: axes and their sources, encounter rows, community claims, phases and forms |
 | [Status](docs/status.md) · [Troubleshooting](docs/troubleshooting.md) · [Protocol](docs/protocol.md) | what's verified, fixes, backend protocol |
 
 ## Development

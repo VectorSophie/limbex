@@ -106,7 +106,7 @@ def main(survey, game, catalog_path):
     out = {"about": "Community claims from namu.wiki (collected 2026-12-19), one per survey row, matched to units by in-game "
                     "Korean name: role 최종보스 final_boss / 중간보스 mid_boss / 보스 boss / 일반 regular / 지원 support / 기믹 "
                     "mechanism (null: namu states no tier), designations, where, note, source. Supplementary: the game's "
-                    "files decide which units exist; see docs/game-data-notes.md#enemy-data-model.",
+                    "files decide which units exist; see docs/enemies.md#enemy-data-model.",
            **{str(k): v for k, v in sorted(units.items())}}
     dst = ROOT / "limbex" / "curated" / "enemy_roles.json"
     dst.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
