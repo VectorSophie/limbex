@@ -14,7 +14,7 @@ KIND = "encounter"
 STATIC = ("enemy", "abnormality-unit", "assistant", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
           "mirrordungeon-theme-floor", "railway-dungeon", "boss-raid", "battle-story", "battle-ab", "battle-dungeon",
           "battle-mirrordungeon", "battle-railway-dungeon", "battle-bossraid", "battle-exp-dungeon", "battle-thread-dungeon")
-LOC_TABLES = ("UnlockCode", "MirrorDungeonTheme", "StageNode", "Enemies", "Assist")
+LOC_TABLES = ("StageChapterText", "UnlockCode", "MirrorDungeonTheme", "StageNode", "Enemies", "Assist")
 NAME = {"en": "Encounters", "kr": "전투", "jp": "戦闘"}
 FACETS = ("mode", "context", "role")
 CONTENTS = (("images", {"en": "Battle map", "kr": "전투 맵", "jp": "戦闘マップ"}, True),

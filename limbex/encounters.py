@@ -45,9 +45,14 @@ def chapters(static, loc):
     """{subchapter id: (mode, context)} from the story structure: part 1 = Cantos, chapter 91 = Intervallos (".5"),
     Walpurgis Nights and events."""
     out = {}
+    titles = {k.rsplit("_", 1)[-1]: v.get("chaptertitle") for k, v in (loc.get("en", {}).get("StageChapterText") or {}).items()
+              if isinstance(k, str) and v.get("chaptertitle")}  # chapter_<region>_<subchapter id>
     for p in static.get("part", []):
         for s in p.get("subchapterList") or []:
             name = _loc(loc, "UnlockCode", s["id"], "relatedChapterText", "openCondition")
+            num = s.get("subChapterNumber")
+            if not name and p["id"] == 91 and not (num and num.endswith(".5")):  # events without unlock text (the collaboration)
+                name = titles.get(str(s["id"]))
             num = s.get("subChapterNumber")
             if name and "Walpurgis" in name:
                 mode = "walpurgis"

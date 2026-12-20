@@ -19,6 +19,50 @@ goes, not what to expect at home. The laptop numbers are the realistic ones.
   bound each other loosely. Private bytes (also recorded) exclude shared pages but include memory not currently
   resident.
 
+## Interactive latency (0.5.x)
+
+Measured with `LIMBEX_BENCH=<out.json>`: a scripted run of the real window that waits for a usable catalog, visits
+every tab (switch, let thumbnails fill, scroll 120 frames, select three entries, reselect the first), then types a
+search on the largest tab, recording interaction latency and frame times. `LIMBEX_TRACE=1` adds per-request queue
+and run times to `trace.jsonl` in the app folder; `tools/bench_ui.py` drives the backend alone. Same game version,
+same catalog, same preview cache, warm launch (the catalog was built before). Workstation under Xvfb (software
+rendering; frame times capped at 16.7 ms by vsync), 2026-12-21:
+
+| Interaction | Before (median / p95 / max) | After (median / p95 / max) |
+|---|---|---|
+| Launch to usable catalog | 1.6 s, then a 46 s entity rebuild in the background on every launch | 0.35 s; the update check takes 0.08 s |
+| Tab switch (query to cards shown) | 476 / 633 ms | 77 / 229 ms |
+| Selecting an entry: details | 117 / 383 / 695 ms | 33 / 33 / 44 ms (the request itself: 0.6 / 1.7 ms) |
+| Selecting an entry: cached preview | 100 / 1,417 ms | 33 / 483 ms |
+| Selecting an entry: uncached preview | 688 / 4,293 / 5,071 ms | 419 / 5,528 / 7,267 ms (cold builds: mostly bundle decompression) |
+| Search keystroke | 116 / 409 ms | 67 / 108 ms |
+| Worst frame while selecting | 193 ms | 66 ms |
+| Texture work in the window thread per frame | 11 / 55 / 105 ms | 0 / 0 / 39 ms (one large upload) |
+| Game-backed test suite | 43 min 28 s | 10 min 47 s (same 94 tests) |
+
+What made the difference, in order of effect:
+
+1. **A warm launch reuses the catalog.** Entities used to be rebuilt on every launch (46 s here, minutes on the
+   laptop), competing with the window for the backend's interpreter lock. They're now rebuilt only when their
+   inputs change (bundle signatures, the install's files, limbex's code), in a child process, in one transaction.
+2. **The backend never parses a bundle.** Map thumbnails and assembled stills were built in request threads;
+   UnityPy holds the interpreter lock while parsing, so an entity's details waited up to 5 s behind a thumbnail.
+   Every preview build now runs in a preview worker, behind a priority queue that serves the selection first.
+3. **Lean queries.** The grid's rows no longer carry (or parse) entity data; facet counts are grouped in SQL; an
+   entity's facets come from an index instead of a scan of its whole category; out-of-order replies are dropped.
+4. **The window thread only uploads textures.** PNG decoding moved to a thread; uploads stay within a frame budget.
+5. **Smaller fixes the trace pointed at:** UnityPy imported on first use (0.5 s off the first replies), the subtitle
+   index built once (four first requests each built it), quadratic card reconciliation, a frame-sampling scan in
+   E.G.O previews, sprites decoded once per build (swarm mobs 7.9 s to 0.7 s).
+
+**Trade-offs.** A real entity rebuild (first launch after an update or a limbex upgrade) takes 37 s here and holds
+about 4.2 GB in its child process (the same work and memory as before, which the backend used to do in-process);
+the budget reserves it. The catalog runs in write-ahead-log mode (two small side files). Uncached previews are still
+bounded by bundle decompression and the reference walk: about 0.4 s median, several seconds for the largest
+identities and E.G.O, shown with an elapsed-time note.
+
+Laptop numbers (the realistic ones) are pending.
+
 ## Indexing
 
 The first launch reads the metadata of all 1,678 bundles (18 GB of downloaded game data) and builds the

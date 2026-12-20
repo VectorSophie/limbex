@@ -116,3 +116,11 @@ def test_rows_record_the_stage_table_because_ids_repeat_across_tables():
     tables = {(e["mode"], e["table"]) for rows in enc.values() for e in rows}
     assert ("story", "battle-story") in tables and ("story", "battle-ab") in tables and ("mirror_dungeon", "battle-mirrordungeon") in tables
     assert ("schemacraft", "schema-craft-enemy-set") in tables
+
+
+def test_an_event_without_unlock_text_is_named_by_its_chapter_title():
+    """Pilgrimage of Compassion (the collaboration, 9120) has no UnlockCode text, only StageChapterText
+    chapter_<region>_9120 with its title: stages read under that name, not a code."""
+    static = {"part": [{"id": 91, "subchapterList": [{"id": 9120, "subChapterNumber": "LC-PC", "stageNodeList": []}]}]}
+    loc = {"en": {"StageChapterText": {"chapter_h_9120": {"chaptertitle": "Pilgrimage of Compassion"}}}}
+    assert encounters.chapters(static, loc)[9120] == ("event", "Pilgrimage of Compassion")

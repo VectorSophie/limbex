@@ -108,6 +108,58 @@ their estimates fit, and gives memory back as they finish. Preview workers, the 
 fixed reservations in the same ledger, so an export started while previews are warm can't overshoot. A unit that
 fails is retried once, alone; a crashed worker pool is replaced.
 
+## Interactive work: who waits for what
+
+The window must answer within a frame whatever else runs, so interactive work never shares a queue with bulk work,
+and the backend process never parses a bundle itself (UnityPy's native parsing holds Python's interpreter lock for
+long stretches: before 0.5.1 a map thumbnail built in a request thread held an entity's details for 4 s).
+
+```mermaid
+flowchart LR
+    W[window] -->|catalog.query, entity.detail| T[request threads]
+    T --> C[(catalog SQLite, WAL)]
+    W -->|preview.thumb| TT[thumbnail threads]
+    W -->|preview.anim| T
+    TT & T -->|cache hit| C
+    TT & T -->|miss| PQ{{priority queue}}
+    PQ -->|selected entity first; thumbnails newest first;<br/>a queued selection dropped when a newer one comes| PW[2 preview workers<br/>last bundle kept open]
+    PW -->|own read connection| C
+    W -.->|PNG paths| D[decode thread] -.->|images| U[upload in frame budget<br/>GPU texture LRU]
+    J[jobs: rescan, export] --> S[scheduler + memory ledger] --> XW[job workers]
+    J -->|entities changed| RB[rebuild child process<br/>one transaction]
+    RB --> C
+```
+
+- **Queries** are lean: the grid's rows carry key, names, rank and facet values, never entity data (the inspector
+  asks for one entity at a time). At about 10,000 rows per category one list is cheaper than paging, and grouping and
+  section counts need every row's facets. Search is a substring match over lowercased names and labels, which suits
+  Hangul and kana without a tokenizer at this size. A reply older than the newest query is dropped.
+- **Previews** run in two preview workers, with a priority queue in front of them: the inspected entity's build
+  goes first, thumbnails go newest first (the cards on screen now before ones scrolled past), and a still-queued
+  build for an entity the user left is dropped. A build already running finishes (stopping it would kill the worker
+  and the bundle it keeps open) while the other worker takes the new selection.
+- **Textures** are decoded on a thread; the window thread only uploads, within a few milliseconds per frame, the most
+  recently drawn first. GPU memory is bounded (least recently drawn textures go first).
+- **Startup:** a warm launch shows the existing catalog as soon as the backend answers, then checks for game updates
+  in the background (the rescan) and reloads the grid only if entities changed.
+
+## Caches and what invalidates them
+
+| Layer | Where | Valid while | Invalidated by |
+|---|---|---|---|
+| Bundle index (assets, containers, dependencies) | `catalog.sqlite`: `bundle`, `asset`, `cab`, `dep` | a bundle's size and mtime are unchanged | that bundle changing or disappearing (only it is re-read); a new scanner version (all) |
+| Entities and facets | `catalog.sqlite`: `entity`, `facet`; `meta.entity_inputs` | the input signature matches: every bundle's scan signature, every file of the install (static data, localization, sound banks), limbex's own code | any of those changing: all categories rebuild together in a child process and commit at once; the window keeps the previous catalog until then |
+| Static data and localization | read during a rebuild only (shared tables load once per rebuild) | — | — |
+| Subtitles and the voice clip index | backend memory; the clip index also as a file in the app folder | the backend session / the banks' signature | an entity rebuild; a changed bank |
+| Thumbnails and animation previews | `previews/<kind>/<key>/`, rows in `catalog.sqlite`: `preview` | the source bundles' signatures match and the preview format version (`preview.VERSION`) is current | a source bundle changing; a format bump. Settings > Cache clears them |
+| Decoded preview audio | `previews/audio/` | the clip exists | Settings > Cache |
+| Open bundles | each preview worker keeps its last bundle | 90 s idle | idle timeout, a heavy job (exports and rescans reclaim the memory), a bundle change |
+| GPU textures | the window | 384 MB, least recently drawn evicted | — |
+
+Upgrading from 0.4 or an earlier 0.5 build needs nothing: the catalog gains an index and write-ahead logging on
+first open, the missing input signature triggers one background rebuild, and previews of the same format version
+are reused.
+
 ## Process lifetime
 
 No limbex process may outlive the window, and none may die while its parent lives. Three mechanisms, each

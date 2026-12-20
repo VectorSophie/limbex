@@ -158,6 +158,31 @@ ids (`1411_WaterFish` draws the parts of `8031`).
   enemies appear in no stage (support units, which players choose; those Canto X bosses; prefabs no unit wears).
 - **Battle maps are pre-flattened.** `BattleMapPreset_<map>._defaultMapSprite` is a 2000×1200 composite of the layers.
 
+## Retired content (the Arknights collaboration)
+
+"Pilgrimage of Compassion" (선의의 순례, subchapters 9120 normal / 9121 hard, stages 912001–912114, event code
+`pilgrimage`, season 8000) ended in 2025. Measured 2026-12-21 against the install and the local download cache,
+plus an older Addressables catalog left in LocalLow (`catalog_S1.json`, build s20260521):
+
+- **The game removes the switch, not the content.** The rows that opened the event (`event`, `main-event`, gacha)
+  are gone; the 20 `static-data/<table>/<table>-pilgrimage.json` files, every unit, all 28 stages and 38
+  localization files per language survive, including the complete story dialogue (PC01A–PC14I) in EN/KR/JP. Nothing
+  in the data says the event is over except that nothing reachable points at it any more.
+- **Assets go in stages.** Story standing art for every collab speaker (Amiya, Kal'tsit, Skadi, Irene…) was already
+  gone in May 2026; between May and December 88 more keys disappeared (7 SD prefabs, 25 skill icons, 28 stage
+  images, 19 theatre images, event banners). Battle maps (7 `BattleMapPreset_Cp8.5-2_*`), cutscene prefabs, the
+  Amiya announcer (sprite and 55 voice clips), cosmetics and most event UI remain, and limbex lists them in
+  Backgrounds, Resources, Audio and Encounters; the four collab E.G.O are in E.G.O.
+- **Removed prefabs survive as dependencies.** `1288_LastKnight_Appearance` and the distorted Mayors have no key of
+  their own any more; they sit inside the cutscene prefabs `ProduceObject_1288` / `ProduceObject_Mayors` as child
+  objects, not prefabs. The Mayors object is named `1297_DistortedMeyersAppearance` while the units name
+  `…Mayors…`, so even a name lookup misses it.
+- **Dangling references are left in place.** 19 of the 23 collab units name an `appearance` that matches no object,
+  stage nodes still name their removed illustrations, story speakers have no model code (Mon3tr) or no art. The
+  game never follows them because nothing reachable uses them.
+- **The cache keeps one version per bundle,** so the only history on disk is an old catalog file someone's install
+  happened to leave behind; without it, class "referenced but removed" can't be told from "never shipped".
+
 ## Story and NPCs
 
 - **NPC folder ids look like npcKeys and mostly aren't** (51 agree, 95 don't; BenchKid's folder number is the

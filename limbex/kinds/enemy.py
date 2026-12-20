@@ -12,7 +12,7 @@ from ._unit import CONTENTS, export_sprites  # noqa: F401
 KIND = "enemy"
 STATIC = ("enemy", "abnormality-unit", "assistant", "abnormality-part", "skill", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
           "mirrordungeon-theme-floor", "railway-dungeon", "boss-raid", *_unit.MODE_TABLES)
-LOC_TABLES = ("Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName", "UnlockCode", "MirrorDungeonTheme",
+LOC_TABLES = ("StageChapterText", "Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName", "UnlockCode", "MirrorDungeonTheme",
               "Personalities", "Skills")
 NAME = {"en": "Enemies", "kr": "적", "jp": "敵"}
 FACETS = ("mode", "class", "function", "role", "tier", "format", "association", "risk", "sin", "trait")

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.1 — in development
+
+Responsiveness. See docs/performance.md#interactive-latency-05x for the measurements.
+
+- A warm launch shows the catalog at once and rebuilds entities only when the game or limbex changed (in a child
+  process; the window keeps the previous catalog until the new one is committed).
+- Selecting an entry answers in tens of milliseconds whatever else runs: bundles are only ever parsed in preview
+  workers, the selected entry's preview goes before queued thumbnails, a preview for an entry already left is
+  dropped.
+- Lean catalog queries, SQL facet counts, out-of-order replies ignored; textures decoded off the window thread with a
+  bounded GPU cache; tabs keep their filters, search, scroll and selection.
+- Fixed: the lines view retried an error every frame and could ask with another tab's kind; the texture cache stopped
+  loading after about 12,000 images; a failed preview showed "loading" forever.
+- Encounters: events without unlock text are named by their chapter title (the Arknights collaboration reads
+  "Pilgrimage of Compassion"). Game data notes record how the game keeps retired events.
+- Tools: `LIMBEX_BENCH` (scripted window run), `LIMBEX_TRACE` (per-request timing), `tools/bench_ui.py`. The game
+  suite runs in 11 minutes instead of 43.
+
 ## 0.5.0 — in development
 
 - Audio: story-voice banks (`1D101A`…) and the Canto 10 RPG bank are categorised (they were under Other).
