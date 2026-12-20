@@ -370,7 +370,8 @@ def catalog_kinds(s):
         out.append({"kind": k, "name": mod.NAME, "count": counts[k],
                     "facets": [{"facet": f, "values": list(vals.get(f, {}).values())} for f in mod.FACETS],
                     "contents": [{"name": n, "label": l, "default": d} for n, l, d in mod.CONTENTS],
-                    "art_variants": bool(getattr(mod, "ART", None)), "previews": getattr(mod, "PREVIEWS", True)})  # a two-state card art switch (UT1/UT3, awaken/corrosion)
+                    "art_variants": bool(getattr(mod, "ART", None)), "previews": getattr(mod, "PREVIEWS", True),
+                    "lines": bool(getattr(mod, "LINES", False))})  # a two-state card art switch (UT1/UT3, awaken/corrosion)
     return out
 
 
@@ -422,6 +423,73 @@ def preview_anim(s, kind, key):
     from .. import preview
     _need_ready(s)
     return preview.anim(s.catalog, kind, key, s.app_dir, run=s.run_preview)
+
+
+def _subs(s):
+    from .. import lines, paths
+    if getattr(s, "_subs_cache", None) is None:
+        s._subs_cache = lines.subtitles(paths.localize_dir(s.catalog.meta("game")))
+    return s._subs_cache
+
+
+def _clip_index(s):
+    """{clip name: (assets bank, subsong index)} over every bank (voice.clip_index, cached in the app folder)."""
+    from .. import paths, voice
+    if getattr(s, "_clips_cache", None) is None:
+        idx = voice.clip_index(paths.bank_dirs(s.catalog.meta("game")), s.app_dir, _workers(s))
+        s._clips_cache = {c: (b, i) for b, names in idx.items() for i, c in enumerate(names, 1)}
+    return s._clips_cache
+
+
+@method("lines.list")
+def lines_list(s, kind, key):
+    """Playable lines of an entry: a bank's clips (a story bank's in scene order, with speakers), an identity's voice
+    lines, an announcer's lines; each with its subtitle in every language the game has."""
+    from .. import kinds, lines, paths, voice
+    _need_ready(s)
+    e = kinds.load(s.catalog, kind, key)
+    if e is None:
+        raise Failure("not_found", f"No {kind} {key}.")
+    loc, subs, out = paths.localize_dir(s.catalog.meta("game")), _subs(s), []
+    if kind == "audio":
+        bank = next((f for f in e.data["files"] if f.endswith(".assets.bank")), e.data["files"][0])
+        story = {}
+        if e.data.get("category") == "Story":  # the scene script names each line's clip, its speaker and text
+            rows = [r for r in s.catalog.select(type="TextAsset", container_glob=f"*/Story/Effect/{key}.json")]
+            clips = voice.story_effects(rows)
+            text, who = lines.story_text(loc, key), lines.speakers(loc)
+            for (_, line), clip in clips.items():
+                t = text.get(line) or {}
+                story[clip] = {"line": line, "text": t.get("text"), "speaker": who.get(t.get("model")) or ({"en": t["model"]} if t.get("model") else None)}
+        for c in lines.bank_listing(bank):
+            st = story.get(c["name"])
+            out.append(dict(c, bank=bank, text=st["text"] if st else lines.text_for(subs, c["name"]),
+                            speaker=st["speaker"] if st else None, order=st["line"] if st else 10 ** 6 + c["index"]))
+        out.sort(key=lambda x: x.pop("order"))
+        return {"lines": out}
+    if kind == "identity":
+        group = f"_{key}"
+    elif kind == "resource" and e.data.get("announcer_id") is not None:
+        group = f"_{e.data['announcer_id']}"
+    else:
+        return {"lines": []}
+    where = _clip_index(s)
+    for name, v in sorted(subs.items()):
+        if v["group"].endswith(group) and name in where:
+            b, i = where[name]
+            out.append({"name": name, "bank": b, "index": i, "duration": None, "text": v["text"], "label": v["label"] or None})
+    return {"lines": out}
+
+
+@method("lines.decode")
+def lines_decode(s, bank, index):
+    """One clip as a WAV file (cached under the app folder's previews)."""
+    from .. import lines, paths
+    _need_ready(s)
+    dirs = {str(d.resolve()) for d in paths.bank_dirs(s.catalog.meta("game"))}
+    if str(Path(bank).resolve().parent) not in dirs or not bank.endswith(".bank"):
+        raise Failure("bad_request", "Not one of the game's sound banks.")
+    return {"file": lines.decode(bank, index, str(Path(s.app_dir) / "previews" / "audio"))}
 
 
 @method("skin.status")

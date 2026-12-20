@@ -1112,3 +1112,33 @@ def test_resources_name_ui_sprites_from_the_games_tables(game_catalog, tmp_path)
     assert gift["names"]["en"] and not gift["names"]["en"].isdigit()
     _, man = _export(game_catalog, ["gift/1001", "gacha/1"], tmp_path, kind="resource")
     assert all(any(f["path"].endswith(".png") for f in it["files"]) for it in man["items"])
+
+
+def _server(game_catalog, tmp_path):
+    import io
+    from limbex.backend import server
+    s = server.Server(io.StringIO(), tmp_path)
+    s._catalog, s.state["ready"] = game_catalog, True
+    return s
+
+
+def test_lines_give_playable_clips_with_their_subtitles(game_catalog, tmp_path):
+    """Lines: an identity's voice lines (text keyed by clip name), a story bank's clips in scene order with speakers,
+    an announcer's lines; any clip decodes to a WAV."""
+    import wave
+    from limbex import catalog
+    from limbex.backend import server
+    catalog.rebuild_entities(game_catalog, GAME)
+    s = _server(game_catalog, tmp_path)
+    don = server.lines_list(s, "identity", "10310")["lines"]
+    chat = next(x for x in don if x["name"] == "smalltalk_10310_1")
+    assert chat["text"]["en"].startswith("Father") and chat["text"]["kr"] and chat["label"]["en"] == "Chatter #1"
+    story = server.lines_list(s, "audio", "S1003B")["lines"]
+    first = next(x for x in story if x["name"] == "S1001V-035")
+    assert first["speaker"]["en"] == "Faust" and first["text"]["en"] and story.index(first) < len(story) - 1
+    ann = server.lines_list(s, "resource", "announcer/Angela_announcer")["lines"] or \
+        server.lines_list(s, "resource", "announcer/AngelaLoR_announcer")["lines"]
+    assert ann and all(x["text"] for x in ann)
+    f = server.lines_decode(s, chat["bank"], chat["index"])["file"]
+    with wave.open(f) as w:
+        assert abs(w.getnframes() / w.getframerate() - 20.17) < 0.1

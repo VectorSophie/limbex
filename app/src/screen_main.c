@@ -420,6 +420,11 @@ static void inspector(Rectangle R) {
         y = boss_lines(data, x, cy + 22, w) + 6;
     } else y += 98;
 
+    bool has_lines = cJSON_IsTrue(cJSON_GetObjectItem(kind_obj(), "lines"));
+    if (cJSON_IsFalse(cJSON_GetObjectItem(kind_obj(), "previews")) && has_lines) {  // sound banks: their clips, playable
+        lines_view(x, y, w, R.y + R.height - y - 18);
+        return;
+    }
     if (cJSON_IsFalse(cJSON_GetObjectItem(kind_obj(), "previews"))) {  // sound banks: nothing to look at
         const char *nt = T("Export decodes every clip in this bank to WAV.", "내보내면 이 뱅크의 모든 클립을 WAV로 변환합니다.",
                            "書き出すとこのバンクの全クリップを WAV に変換します。");
@@ -427,10 +432,12 @@ static void inspector(Rectangle R) {
         return;
     }
     // ART · SPRITES · ANIMATION
-    const char *views[3] = {T("ART", "아트", "アート"), T("SPRITES", "스프라이트", "スプライト"), T("ANIMATION", "애니메이션", "アニメーション")};
+    const char *views[4] = {T("ART", "아트", "アート"), T("SPRITES", "스프라이트", "スプライト"), T("ANIMATION", "애니메이션", "アニメーション"), T("LINES", "대사", "セリフ")};
     static bool demo_view;  // screenshots: LIMBEX_DEMO_VIEW=0|1|2
     if (A.demo && getenv("LIMBEX_DEMO_VIEW") && !demo_view) { view_i = atoi(getenv("LIMBEX_DEMO_VIEW")); demo_view = true; }
-    view_i = choice(x, y, views, 3, view_i); y += 26;
+    if (!has_lines && view_i == 3) view_i = 0;
+    view_i = choice(x, y, views, has_lines ? 4 : 3, view_i); y += 26;
+    if (view_i == 3) { lines_view(x, y, w, R.y + R.height - y - 18); return; }
     cJSON *clips = cJSON_GetObjectItem(A.anim, "clips");
     if (view_i == 0) {  // card art (the UT1/UT3 or awakening/corrosion switch above picks it)
         Rectangle art = {x - 6, y, w + 12, R.y + R.height - y - 18};

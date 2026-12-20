@@ -13,6 +13,7 @@ KIND = "resource"
 STATIC = ("buff", "announcer")
 LOC_TABLES = ("Bufs", "BattleKeywords", "Skills", "EGOgift", "PanicInfo", "UserBanner", "UserTicket-L", "UserTicket-R",
               "UserTicket-EGOBg", "GachaTitle", "Announcer")
+LINES = True  # announcers: their voice lines with subtitles (lines.list)
 NAME = {"en": "Resources", "kr": "리소스", "jp": "リソース"}
 FACETS = ("category",)
 CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),)
@@ -103,8 +104,15 @@ def entities(static, loc, cat=None):
                 key = f"{c}/{stem}"
             e = groups.setdefault(key, {"category": c, "sprites": [], "path": path, "stem": stem})
             e["sprites"].append([b, pid, stem])
+    ann = {}
+    for a in static.get("announcer", []):
+        for s in [a.get("imgStr")] + (a.get("imgStrArray") or []):
+            if s:
+                ann.setdefault(s.lower(), a.get("id"))
     out = []
     for key, d in groups.items():
+        if d["category"] == "announcer" and d["stem"].lower() in ann:
+            d["announcer_id"] = ann[d["stem"].lower()]
         n = name(d["category"], d["stem"], d["path"])
         n = {k: v.replace("\n", " ") for k, v in n.items()} if n else {"en": key.split("/", 1)[1].replace("_", " ")}
         num = re.match(r"\d+", key.split("/", 1)[1])

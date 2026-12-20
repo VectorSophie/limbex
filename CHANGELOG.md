@@ -12,6 +12,8 @@
   use each; export the composite and the map's layer sprites) and the story backgrounds by episode.
 - Resources tab: 8,284 UI sprites by category, named from localization: status effects (1,698 of 1,767), skill icons,
   E.G.O gifts, panic types, profile banners and tickets, extraction banners, announcers; loading, chapter and stage art.
+- Lines: a LINES view plays sound clips with their subtitles in EN/KR/JP: an Audio bank's clips (a story bank's in
+  scene order with speakers), an identity's voice lines with their labels, an announcer's lines. Decoded on demand.
 
 ## 0.4.0 — 2026-12-20
 

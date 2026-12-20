@@ -177,7 +177,7 @@ static void on_anim(cJSON *res, cJSON *err, void *ud) {
 void inspect_key(const char *key) {
     if (!strcmp(key, A.inspect)) return;
     snprintf(A.inspect, sizeof A.inspect, "%s", key);
-    replace(&A.detail, NULL); replace(&A.anim, NULL);
+    replace(&A.detail, NULL); replace(&A.anim, NULL); lines_fetch();
     const char *kind = jstr(kind_obj(), "kind");
     cJSON *p = cJSON_CreateObject(); cJSON_AddStringToObject(p, "kind", kind); cJSON_AddStringToObject(p, "key", key);
     call("entity.detail", cJSON_Duplicate(p, 1), on_detail, strdup(key));
@@ -363,6 +363,7 @@ int app_run(void) {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
 #endif
     InitWindow(1440, 900, "limbex");
+    lines_init();
     float s0 = getenv("LIMBEX_UI_SCALE") ? (float)atof(getenv("LIMBEX_UI_SCALE")) : GetWindowScaleDPI().x;  // same apparent size
     if (s0 > 1.01f) SetWindowSize((int)(1440 * s0), (int)(900 * s0));
     if (getenv("LIMBEX_MONITOR")) {  // testing on a multi-monitor desk: open on that monitor (0 = primary)
@@ -382,6 +383,7 @@ int app_run(void) {
     if (ipc_init() != 0) A.screen = SCR_CONNECT;
     while (!WindowShouldClose()) {
         ipc_poll();
+        lines_update();
         ui_frame();
         apply_demo();
         if (IsKeyPressed(KEY_F1)) A.diag = !A.diag;
@@ -403,6 +405,7 @@ int app_run(void) {
         EndDrawing();
     }
     ipc_shutdown(3.0);
+    lines_close();
     CloseWindow();
     return 0;
 }

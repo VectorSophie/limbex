@@ -8,6 +8,7 @@ from .. import identities
 from ..sinners import SINNERS
 
 KIND = "identity"
+LINES = True  # its voice lines with subtitles (lines.list)
 STATIC = ("personality", "season-info", "vending-machine", "skill")
 LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters", "Skills")
 NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}

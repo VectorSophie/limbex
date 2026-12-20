@@ -9,6 +9,7 @@ from .. import paths
 KIND = "audio"
 STATIC = ()
 LOC_TABLES = ()
+LINES = True  # its clips, playable, with subtitles (lines.list)
 NAME = {"en": "Audio", "kr": "오디오", "jp": "オーディオ"}
 FACETS = ("category",)
 PREVIEWS = False  # no art or animation: the inspector shows what the bank is

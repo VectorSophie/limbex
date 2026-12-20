@@ -58,6 +58,12 @@ void start_export(void);
 void start_anim_export(const char *kind, const char *key, cJSON *anim);
 void want_thumb(Card *c);
 int card_art(const char *key);          // 0 UT1 / 1 UT3 for this identity
+// lines.c: playable lines with subtitles
+void lines_init(void);
+void lines_close(void);
+void lines_fetch(void);
+void lines_update(void);
+void lines_view(float x, float y, float w, float h);
 void set_card_art(const char *key, int v);  // key NULL: everyone (clears overrides)
 void env_detect(void);
 bool content_on(const char *name);
