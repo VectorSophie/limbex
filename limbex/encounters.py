@@ -74,10 +74,10 @@ def by_unit(static, loc):
             if (u, place, st["id"], mode, context, role) in done:  # parts list a stage more than once
                 continue
             done.add((u, place, st["id"], mode, context, role))
-            enc.setdefault(u, []).append({"mode": mode, "context": context, "stage": st["id"], "format": fmt,
+            enc.setdefault(u, []).append({"mode": mode, "context": context, "stage": st["id"], "table": st.get("_table"), "format": fmt,
                                           "role": role, "place": place, "featured": None if named is None else u in named, "bgm": bgm,
                                           "basis": basis if role else "game"})
-    stages = {t: {s["id"]: s for s in static.get(t, [])} for t in
+    stages = {t: {s["id"]: dict(s, _table=t) for s in static.get(t, [])} for t in
               ("battle-story", "battle-ab", "battle-dungeon", "battle-mirrordungeon", "battle-railway-dungeon", "battle-bossraid",
                "battle-exp-dungeon", "battle-thread-dungeon")}
     story = {}  # stage ids repeat across battle-story and battle-ab (85 in 2026-12): a story node plays both
@@ -138,7 +138,8 @@ def by_unit(static, loc):
                  for k, src in (("unitList", "enemies"), ("subUnitList", "refill"), ("summonList", "summons"))}
         label = set(re.split(r"\s*·\s*", s.get("label") or "")) - {""}  # the set's label names its featured units
         named = {e["unitId"] for e in s.get("enemies") or [] if isinstance(e, dict) and e.get("name") in label} or None
-        add({"id": s.get("id"), "stageType": None, "waveList": [lists]}, "schemacraft", f"Floor {s.get('floor')}", role, named)
+        add({"id": s.get("id"), "stageType": None, "waveList": [lists], "_table": "schema-craft-enemy-set"}, "schemacraft",
+            f"Floor {s.get('floor')}", role, named)
     listed = {(x["mode"], x["stage"]) for rows in enc.values() for x in rows}
     for table, mode in (("battle-mirrordungeon", "mirror_dungeon"), ("battle-railway-dungeon", "railway"), ("battle-bossraid", "reflectrial")):
         for st in stages[table].values():  # rotated-out packs and lines: nothing references the stage any more

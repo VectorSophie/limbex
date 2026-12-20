@@ -181,7 +181,7 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
             if not planned:
                 failed.append(dict(it, code="nothing_to_export", message="limbex found nothing to export for this one."))
             for j in planned:
-                if _stale(cat, j.bundle):
+                if j.bundle and _stale(cat, j.bundle):  # jobs that read no bundle (written data) can't be stale
                     failed.append(dict(it, code="stale_bundle", message="The game updated since the last scan; rescan and try again."))
                     continue
                 want = o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])

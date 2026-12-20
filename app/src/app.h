@@ -51,6 +51,7 @@ void refresh_query(void);
 void refresh_deps(void);
 void start_rescan(void);
 void inspect_key(const char *key);
+void open_entity(const char *kind, const char *key);
 bool is_selected(const char *key);
 void set_selected(Card *c, bool on);
 void config_set(const char *k, cJSON *v);

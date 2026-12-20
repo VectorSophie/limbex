@@ -109,3 +109,10 @@ def test_stages_no_current_pack_or_line_lists_still_count_for_their_mode():
 def test_backup_units_from_the_support_list_count_too():
     st = {"battle-mirrordungeon": [{"id": 9, "stageType": "Normal", "waveList": [{"unitList": [{"unitID": 7}], "supportUnitList": [{"unitID": 8286}]}]}]}
     assert [e["place"] for e in encounters.by_unit(st, {})[8286]] == ["backup"]
+
+
+def test_rows_record_the_stage_table_because_ids_repeat_across_tables():
+    enc = encounters.by_unit(STATIC, LOC)
+    tables = {(e["mode"], e["table"]) for rows in enc.values() for e in rows}
+    assert ("story", "battle-story") in tables and ("story", "battle-ab") in tables and ("mirror_dungeon", "battle-mirrordungeon") in tables
+    assert ("schemacraft", "schema-craft-enemy-set") in tables

@@ -30,6 +30,7 @@ static const char *facet_title(const char *f) {
     if (!strcmp(f, "format")) return T("ENCOUNTER", "전투 형식", "戦闘形式");
     if (!strcmp(f, "role")) return T("ROLE", "역할", "役割");
     if (!strcmp(f, "function")) return T("FUNCTION", "기능", "機能");
+    if (!strcmp(f, "context")) return T("WHERE", "장소", "場所");
     if (!strcmp(f, "tier")) return T("COMMUNITY TIER", "커뮤니티 등급", "コミュニティ分類");
     return f;
 }
@@ -316,6 +317,32 @@ static float boss_lines(cJSON *data, float x, float y, float w) {
     return y;
 }
 
+// ── an encounter's waves: map, then every unit as a chip (name ×count Lv) that opens its Enemies entry
+static void encounter_lines(cJSON *data, float x, float y, float w, float bottom) {
+    char line[256]; int wi = 0; cJSON *wv;
+    double lv = jnum(data, "level", 0);
+    if (lv > 0) { snprintf(line, sizeof line, T("Level %d · %s", "레벨 %d · %s", "レベル %d · %s"), (int)lv, jstr(data, "context")); ui_need(line); text(F_BODY, line, x, y, 13, C_DIM); y += 20; }
+    cJSON_ArrayForEach(wv, cJSON_GetObjectItem(data, "waves")) {
+        if (y > bottom) break;
+        snprintf(line, sizeof line, T("Wave %d · %s", "웨이브 %d · %s", "ウェーブ %d · %s"), ++wi, *jstr(wv, "map") ? jstr(wv, "map") : "-"); ui_need(line);
+        text(F_HEAD, line, x, y, 12, C_CREAM); y += 20;
+        float cx = x; cJSON *u;
+        cJSON_ArrayForEach(u, cJSON_GetObjectItem(wv, "units")) {
+            const char *nm = jlabel(cJSON_GetObjectItem(u, "name")); char chip[160];
+            int n = snprintf(chip, sizeof chip, "%s", *nm ? nm : "?");
+            if (jnum(u, "count", 1) > 1) n += snprintf(chip + n, sizeof chip - n, " ×%d", (int)jnum(u, "count", 1));
+            if (jnum(u, "level", 0) > 0) n += snprintf(chip + n, sizeof chip - n, " Lv%d", (int)jnum(u, "level", 0));
+            if (strcmp(jstr(u, "place"), "main")) snprintf(chip + n, sizeof chip - n, " (%s)", jstr(u, "place"));
+            ui_need(chip); float tw = twidth(F_BODY, chip, 13);
+            if (cx + tw > x + w) { cx = x; y += 18; if (y > bottom) return; }
+            if (*jstr(u, "enemy")) { if (toggle_text(F_BODY, chip, cx, y, 13, false)) { open_entity("enemy", jstr(u, "enemy")); return; } }
+            else text(F_BODY, chip, cx, y, 13, C_DIM);
+            cx += tw + 14;
+        }
+        y += 24;
+    }
+}
+
 // ── animation explorer: actions grouped, contextual variants, playback (data: preview.anim clips)
 static int view_i = 2, grp_i = 0, loop_on = 1, speed_i = 2, advanced, scrubbing;
 static char act_key[96], psel[8][2][64];  // psel: chosen value per parameter name (a Form stays across actions)
@@ -418,6 +445,7 @@ static void inspector(Rectangle R) {
             text(F_BODY, l, cx, cy, 13, assoc && !strcmp(jstr(f, "source"), "game") ? C_CREAM : C_DIM); cx += tw + 14;  // curated / inferred: dimmer
         }
         y = boss_lines(data, x, cy + 22, w) + 6;
+        if (!strcmp(jstr(kind_obj(), "kind"), "encounter")) { encounter_lines(data, x, y, w, R.y + R.height - 40); return; }
     } else y += 98;
 
     bool has_lines = cJSON_IsTrue(cJSON_GetObjectItem(kind_obj(), "lines"));

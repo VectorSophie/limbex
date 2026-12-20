@@ -174,6 +174,14 @@ static void on_anim(cJSON *res, cJSON *err, void *ud) {
     }
     free(key);
 }
+void open_entity(const char *kind, const char *key) {  // jump to another tab's entry (an encounter's unit -> Enemies)
+    for (int k = 0; k < cJSON_GetArraySize(A.kinds); k++)
+        if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, k), "kind"), kind)) {
+            if (A.kind != k) { A.kind = k; A.group = 0; A.nfilter = 0; refresh_query(); }
+            inspect_key(key);
+            return;
+        }
+}
 void inspect_key(const char *key) {
     if (!strcmp(key, A.inspect)) return;
     snprintf(A.inspect, sizeof A.inspect, "%s", key);

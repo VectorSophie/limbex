@@ -1142,3 +1142,26 @@ def test_lines_give_playable_clips_with_their_subtitles(game_catalog, tmp_path):
     f = server.lines_decode(s, chat["bank"], chat["index"])["file"]
     with wave.open(f) as w:
         assert abs(w.getnframes() / w.getframerate() - 20.17) < 0.1
+
+
+def test_encounters_list_stages_with_waves_units_and_maps(game_catalog, tmp_path):
+    """Encounters: one entry per stage, by mode and context (Canto, theme pack, line, raid, floor); a stage names its
+    node where the game does, lists its waves (map carried forward, units with count, level, place and their Enemies
+    entry) and previews by its battle map."""
+    from limbex import catalog, kinds, unity
+    catalog.rebuild_entities(game_catalog, GAME)
+    listed = game_catalog.query("encounter", {})
+    modes = {x["key"].split("/")[0] for x in listed}
+    assert {"story", "mirror_dungeon", "railway", "reflectrial", "schemacraft", "luxcavation"} <= modes
+    e = kinds.load(game_catalog, "encounter", "story/battle-story/10602")
+    assert e.names["en"] and not e.names["en"].isdigit() and e.data["context"]
+    w = e.data["waves"][0]
+    assert w["map"] == "Cp6_TCorpBackstreet" and {"id": 90114, "count": 2, "level": 25} in [{k: u[k] for k in ("id", "count", "level")} for u in w["units"]]
+    assert all(u.get("enemy") for u in w["units"] if u["place"] == "main")
+    b, pid = kinds.get("encounter").thumb_source(game_catalog, e)
+    assert next(o for o in unity.load(b).objects if o.path_id == pid).peek_name() == "battle_t_backstreet"
+    md = [x for x in listed if x["key"].startswith("mirror_dungeon/")]
+    assert len(md) > 2000 and any(x["names"]["en"] for x in md)
+    _, man = _export(game_catalog, ["story/battle-story/10602"], tmp_path, kind="encounter")
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any(p.endswith("encounter.json") for p in paths) and any(p.endswith("battle_t_backstreet.png") for p in paths)

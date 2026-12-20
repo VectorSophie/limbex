@@ -14,6 +14,9 @@
   E.G.O gifts, panic types, profile banners and tickets, extraction banners, announcers; loading, chapter and stage art.
 - Lines: a LINES view plays sound clips with their subtitles in EN/KR/JP: an Audio bank's clips (a story bank's in
   scene order with speakers), an identity's voice lines with their labels, an announcer's lines. Decoded on demand.
+- Encounters tab: 7,230 stages by mode and where (Canto, theme pack, line, raid, floor), named by stage node or units;
+  waves with map and units (count, level, place), each unit opening its Enemies entry; previewed by the battle map;
+  export the map and the stage data as JSON.
 
 ## 0.4.0 — 2026-12-20
 
