@@ -17,3 +17,20 @@ re-checked by hand: the assembled standing pose, the flattened battle-map art, a
 
 Fixed first, from what the survey found in the released app: 152 story-voice sound banks (`1D101A`…) were
 categorised "Other" in the Audio tab.
+
+## Decisions (maintainer, 2026-12-20)
+
+- **Encounters:** a new Encounters tab: mode → chapter / pack / line / raid / floor → stage. A stage shows its
+  waves and units, each unit opening its Enemies entry, plus its battle map and story scenes.
+- **Story characters:** inside the Story tab, as a Characters type beside CGs and backgrounds. One entry per
+  character code, named, with an expression picker and the scenes they appear in.
+- **Resources:** one Resources tab with a category facet (status effects, skill icons, E.G.O gifts, banners,
+  announcers, loading art…), plus a separate Backgrounds tab for battle and story backgrounds.
+- **Playback,** in all four places:
+  - the Audio tab's clip list;
+  - identity voice lines;
+  - story scenes' voiced lines in order, played one by one (no scene playback);
+  - announcers' lines.
+  Subtitles in EN, KR and JP wherever the game has text.
+
+Order: NPC names, story characters, Backgrounds, Resources, playback and subtitles, Encounters, extras.
