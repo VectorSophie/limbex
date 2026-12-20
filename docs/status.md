@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-20, version 0.4.0rc1 (release candidate; 0.3.0 is the published pre-release). Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-20, version 0.4.0 (pre-release). 0.3.0 and 0.4.0rc1 remain published. Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 
@@ -56,8 +56,8 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 | Platform | State |
 |---|---|
-| Linux x86-64 (development) | verified for 0.4.0rc1: unit suite (222 passed), game-backed suite (80 passed), full enemy audit, package smoke test; the packaged app starts under glibc 2.28 (AlmaLinux 8 container, Xvfb) |
-| Windows 11 x64 | **automated, verified** for 0.4.0rc1 on a 4-core / 16 GB laptop: MSVC build, unit suite (220 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths; a real-data check from the release package (index 170 s, frame-object previews, exported frame pixel-identical to the preview). 0.3.0's release package passed interactive testing (2026-12-19); 0.4.0rc1 hasn't been tested interactively yet |
+| Linux x86-64 (development) | verified for 0.4.0: unit suite (222 passed), game-backed suite (86 passed; MegaDot tests run separately: Hanafuda pairing and Spine enemies passed), package smoke test, display checks from the package (skill names, phase labels, multi-mode captions); the frontend is built against glibc 2.28 (AlmaLinux 8 container). The full enemy audit was run on 0.4.0rc1 (see above) |
+| Windows 11 x64 | **automated, verified** for 0.4.0 on a 4-core / 16 GB laptop: MSVC build, unit suite (220 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths. The real-data check passed on 0.4.0rc1's package; on 0.4.0 it was stopped because the laptop was in use (under 1.5 GB free). The maintainer's interactive pass covered 0.4.0rc2 (phases, part states, frame animations, exports) |
 | macOS | unverified; source builds should work with explicit folders |
 
 ## Known limitations

@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.4.0 — in preparation (0.4.0rc1 published 2026-12-20)
+## 0.4.0 — 2026-12-20
+
+Enemies, bosses and Abnormalities join identities and E.G.O as the supported scope. 0.4.0rc1 was published
+the same day as a release candidate.
 
 Since rc1:
 

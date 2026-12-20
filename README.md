@@ -9,7 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows, Linux">
-  <img src="https://img.shields.io/badge/version-0.4.0rc1%20release%20candidate-8b0000" alt="version 0.4.0rc1, release candidate">
+  <img src="https://img.shields.io/badge/version-0.4.0%20pre--release-8b0000" alt="version 0.4.0, pre-release">
 </p>
 
 <p align="center">
@@ -25,9 +25,9 @@
 
 ![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
-> **Status: 0.4.0rc1, release candidate.** Identities, E.G.O and enemies are the supported scope: all 211
-> identities, 118 E.G.O and 575 enemy entries index, preview and export, checked by an 80-test regression suite run
-> against a real install and a full enemy export audit. NPCs, Story and Audio are experimental tabs. Linux is the development platform;
+> **Status: 0.4.0, pre-release.** Identities, E.G.O and enemies are the supported scope: all 211 identities,
+> 118 E.G.O and 576 enemy entries index, preview and export, checked by an 86-test regression suite run against a
+> real install and a full enemy export audit. NPCs, Story and Audio are experimental tabs. Linux is the development platform;
 > on Windows 11 the build, test suite, package and smoke tests run automatically, and the release package passed
 > interactive testing. [docs/status.md](docs/status.md) says exactly what was verified where.
 
@@ -53,7 +53,7 @@ and don't re-upload it.
 |---|---|---|---|---|
 | Identities | 211, by sinner, season, association, trait | card art (Uptie 1/3), battle animations with forms and variants | sprites, portraits, icons, effects, SD and illustration Spine, animations, particle data | supported |
 | E.G.O | 118, by sinner, season, risk, Abnormality | card art (awakening/corrosion), skill views, corroded unit | art, icons, animations, particle data | supported |
-| Enemies | 575 entries (bosses with their phases, forms and companions; 96 Shadows referencing their identity), by where they appear, class, function, role per encounter, community tier, encounter format, association | portraits, animations with phase / form, part state and part isolation | sprites, animations, particle data, part maps, complete bosses with relationship manifests | supported in 0.4 (572 entries animate; Spine enemies not yet) |
+| Enemies | 576 entries (bosses with their phases, forms and companions; 96 Shadows referencing their identity), by where they appear, class, function, role per encounter, community tier, encounter format, association | portraits, animations with phase / form, part state and part isolation | sprites, animations, particle data, part maps, complete bosses with relationship manifests | supported in 0.4 (572 entries animate; Spine enemies not yet) |
 | NPCs, Story, Audio | 191 prefabs, 76 art folders, 920 sound banks | animations / images / — | sprites, images, named WAVs | experimental |
 
 ## Getting started
@@ -337,7 +337,7 @@ category.
 
 - **0.3** — identities and E.G.O, supported; other categories experimental.
 - **0.4** — enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
-  *(release candidate)*
+  *(this release)*
 - **0.5** — encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
   NPCs, story standing poses, audio clip inspection and subtitles.
 - **1.0** — full catalogue audit, stable formats, cross-platform verification.
