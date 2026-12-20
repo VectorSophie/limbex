@@ -492,7 +492,7 @@ static void inspector(Rectangle R) {
         if (cJSON_GetArraySize(vals) < 2) continue;
         bool generic = !strcmp(pn, "set") || !strcmp(pn, "#") || !strcmp(pn, "branch");
         const char *pl = cJSON_IsObject(cJSON_GetObjectItem(p, "label")) ? jlabel(cJSON_GetObjectItem(p, "label"))
-                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "state") ? T("State", "상태", "状態") : !strcmp(pn, "form") ? (!strcmp(jstr(kind_obj(), "kind"), "enemy") ? T("Phase / form", "페이즈 / 형태", "フェーズ / 形態") : T("Form", "형태", "形態")) : pn;
+                       : generic ? T("Variant", "변형", "バリエーション") : !strcmp(pn, "state") ? T("State", "상태", "状態") : !strcmp(pn, "expression") ? T("Expression", "표정", "表情") : !strcmp(pn, "form") ? (!strcmp(jstr(kind_obj(), "kind"), "enemy") ? T("Phase / form", "페이즈 / 형태", "フェーズ / 形態") : T("Form", "형태", "形態")) : pn;
         // how sure the choice is: curated as inferred, or alternatives only by guess (unknown names)
         const char *conf = !strcmp(jstr(p, "confidence"), "inferred") ? T(" (inferred)", " (추정)", " (推定)")
                          : (!*jstr(p, "confidence") && !strcmp(jstr(p, "basis"), "unknown")) ? T(" (unconfirmed)", " (미확인)", " (未確認)") : "";

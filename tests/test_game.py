@@ -1046,3 +1046,25 @@ def test_npcs_take_their_names_from_the_rpg_localization_through_the_prefab_key(
     assert set(kinds.load(game_catalog, "npc", "NPC_Overhead_QuestKill").names) == {"en"}  # a UI marker: folder name only
     named = [e for e in game_catalog.query("npc", {}) if e["names"].get("kr")]
     assert len(named) >= 140
+
+
+def test_story_characters_assemble_their_expressions_from_the_standing_model(game_catalog, tmp_path):
+    """One Story entry per standing art (ScenarioModelCodeAddressable fileName), named from the model codes; the
+    preview offers each expression (default body, default + face_<feeling>), assembled from the layers' own
+    positions and sort order, the head marker ('pivot') skipped; the export writes each assembled pose and the parts."""
+    from PIL import Image
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    listed = game_catalog.query("story", {})  # the tab's own query: every entry's sort key must compare
+    assert any(x["key"] == "character/Sinclair_knight2" for x in listed) and any(x["key"].startswith("cg/") for x in listed)
+    e = kinds.load(game_catalog, "story", "character/Sinclair_knight2")
+    assert e.names["en"] == "Sinclair · The Knight of the White Moon" and e.names["kr"].startswith("싱클레어") and "기사싱클2" in e.data["codes"]
+    r = preview.anim(game_catalog, "story", "character/Sinclair_knight2", tmp_path)
+    p = next(p for c in r["clips"] for p in c.get("params", []) if p["name"] == "expression")
+    assert {"default", "angry"} <= set(p["values"]) and "pivot" not in p["values"]
+    angry = next(c for c in r["clips"] if "angry" in c.get("choice", []))
+    im = Image.open(angry["frames"][0]["file"])
+    assert im.size == (1746, 1610)  # body 1745x1609 plus the face patch, no pivot marker square
+    _, man = _export(game_catalog, ["character/Sinclair_knight2"], tmp_path / "o", kind="story")
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any(p.endswith("poses/angry.png") for p in paths) and any("/parts/" in p and p.endswith("face_angry.png") for p in paths)

@@ -514,6 +514,12 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     d = Path(app_dir) / "previews" / kind / key / "anim"
     srcs = (mod.anim_sources(cat, e) if hasattr(mod, "anim_sources") else
             [(*src[:2], None, None)] if (src := mod.anim_source(cat, e)) else []) if e else []
+    still = mod.pose_clips(cat, e, str(d)) if e and hasattr(mod, "pose_clips") else None
+    if still is not None:  # stills a kind assembles itself (story characters' expressions)
+        out = {"clips": still, "partners": []}
+        (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), [])
+        return out
     if not srcs:  # several prefabs: E.G.O (a view per skill, the corroded unit), identities' alternate forms
         return {"clips": []}
     ctx = mod.partners_context(cat, e) if hasattr(mod, "partners_context") else (None, (), None, None)
