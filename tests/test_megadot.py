@@ -71,3 +71,23 @@ def test_every_identity_skeleton_loads(game_catalog, tmp_path):
     _import(proj, timeout=3600)
     log = _godot(proj, "-s", "roster.gd", timeout=3600)
     assert f"ROSTER loaded {len(skels)} failed 0" in log and len(skels) >= 380, log[-2000:]
+
+
+def test_spine_enemy_skeletons_load(game_catalog, tmp_path):
+    """The Red Buddha and Jeanne's third phase (isSpineAnim 1), exported through the identity Spine pipeline and
+    converted, load in the runtime like identities' skeletons."""
+    from limbex import catalog, export, spine, unity
+    from limbex.backend import scheduler
+    from limbex.backend.lifetime import worker_init
+    catalog.rebuild_entities(game_catalog, os.environ["LIMBEX_GAME"])
+    proj = _project(tmp_path)
+    s = scheduler.Scheduler(4, scheduler.default_budget(), {}, initializer=worker_init,
+                            initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    export.run(game_catalog, [{"kind": "enemy", "key": k} for k in ("8505_RedBuddhaAppearance", "1522_JeanneAppearance")],
+               export.Options(formats="converted", contents={"enemy": ["spine"]}), proj / "roster", s, None, lambda: False, "t",
+               spine.find_converter())
+    skels = sorted(str(p.relative_to(proj)).replace(os.sep, "/") for p in (proj / "roster").rglob("*.skel"))
+    (proj / "roster.txt").write_text("\n".join(f"res://{x}" for x in skels), encoding="utf-8")
+    _import(proj)
+    log = _godot(proj, "-s", "roster.gd")
+    assert skels and f"ROSTER loaded {len(skels)} failed 0" in log, log[-2000:]

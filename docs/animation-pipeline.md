@@ -11,9 +11,9 @@ Animators, AnimationClips, Timelines) are standard Unity.
 renderers over time. There is no skeleton: a skill is a sequence of whole-body poses plus independently moving
 parts (a weapon, an effect sheet, a detached brush head).
 
-**Spine** is used for cut-ins, illustrations and some idle loops: a skeleton with bones, weighted meshes and
-its own animation timelines, stored as Spine JSON plus an atlas. limbex exports Spine data and checks that it
-loads, but doesn't play it (see [spine.md](spine.md)).
+**Spine** is used for cut-ins, illustrations, some idle loops and a few enemies (the Red Buddha, Jeanne's third
+phase: `isSpineAnim` 1): a skeleton with bones, weighted meshes and its own animation timelines, stored as Spine JSON
+plus an atlas. limbex exports Spine data and checks that it loads, but doesn't play it (see [spine.md](spine.md)).
 
 **Frame-object motions** animate many Abnormalities and some bosses (Brazen Bull, the Knight of Despair, Headless
 Ichthys, Golden Apple, Kromer's second phase, the Dreaming Electric Sheep, the Tied King). Every pose is a
@@ -21,7 +21,33 @@ pre-placed GameObject of layer sprites, and clips switch the poses on and off. l
 model the sprite path produces, so the preview, the sequence engine and the export need nothing new (see
 [Frame-object motions](#frame-object-motions) below).
 
-This document is about the sprite side, which is where the hard problems are.
+### How they feed one extraction architecture
+
+```
+                       ┌─ sprite-swap AnimationClips ──► preview.make_anim ───────┐
+appearance prefab ─────┼─ frame-object motions ───────► framemotion.clips ───────┼─► clip model ─► AnimationSet ─► render ─► preview / export
+  (+ motion slots,     │   (m_IsActive curves on frame objects)                  │   (frames +      (actions,      (one       (inspector,
+   Timelines)          │                                                         │    placed         variants,      compositor) PNG/sheet/
+                       └─ Spine skeletons ────────────► identities Spine export ──┴─► files only     states)                    WebP/GIF)
+                            (skeleton/atlas TextAssets)   pair, file, rig, convert,     (.json/.atlas/
+                                                          spine.check, MegaDot          .skel/.rig.json)
+```
+
+| Representation | Reader | What it produces | Preview | Export |
+|---|---|---|---|---|
+| Sprite-swap clips (identities, E.G.O, most enemies) | `preview.make_anim` | clips: a body frame track plus placed layers | yes | assembled frames, raw clips, sprites |
+| Frame-object motions (55 enemies) | `framemotion.clips` | the same clip model: an empty body, every frame layer placed and switched | yes | assembled frames (per part state), sprites, `parts.json` |
+| Spine (identities' SD and illustrations, 2 enemies) | the identity Spine export (`identities.pair_atlases`, `sort_spine`, `rigs.find`, `combine_rigs`, `spine.convert_tree`) | skeleton, atlas and pages, paired and filed; rig files; `.skel` | no | Spine files, checked by `spine.check`; loaded in MegaDot by `tests/test_megadot.py` |
+
+Whatever the representation, everything after the reader is shared:
+
+- AnimationSet turns clips into actions and variants (forms, phases, part states, branches);
+- `render.parts` / `render.compose` draw them for both the inspector and the exporter;
+- the manifest records where every file came from.
+
+Spine is the one representation that stops at files: limbex has no Spine renderer.
+
+This document is mostly about the sprite side, which is where the hard problems are.
 
 ## From prefab to actions
 
@@ -206,16 +232,33 @@ list, and nothing else, gives the "State" parameter:
 
 Renderers no part lists (Brazen Bull's `e_n` / `e_d` effect pairs) are drawn as the prefab has them. Layers carry
 their part id, so the inspector can show one part alone. Export writes each state as its own variant folder
-(`animations/S1/Intact/`, `animations/S1/804102 destroyed/`).
+(`animations/S1/Intact/`, `animations/S1/804102_destroyed/`).
 
 **Dependencies.** An assembled animation draws only renderers inside its own prefab, and every sprite those
 renderers reference is resolved, whatever bundle holds it. Companion units (separate prefabs: summons, gondolas,
 the Heart) are never needed to render it, so they stay optional in the export.
 
-**What isn't read.** Spine motions (`isSpineAnim` 1: the Red Buddha, part of Jeanne's third phase) are neither
-previewed nor, for enemies, exported as Spine yet: their sprites and particles export, but the skeleton doesn't.
-The identity Spine exporter is built around identity jobs. Layer rotation from a renderer's own curve isn't drawn (positions are). Effect animators
-(`FX_…`) and particles stay as described below.
+**Spine enemies.** Enemies animated in Spine (`isSpineAnim` 1: the Red Buddha, part of Jeanne's third phase)
+export their skeletons through the identity Spine pipeline. The `_unit.export_spine` worker saves the skeleton and
+atlas TextAssets the prefab reaches, plus the pages the atlas names. The identity post-pass then pairs, files,
+combines, converts and checks them. They aren't previewed.
+
+## Unsupported animation cases
+
+Listed so nothing is mistaken for coverage. Counts from the 0.4.0rc1 audit; each case is exported as data or
+sprites, just not animated.
+
+| Case | Where | What limbex does |
+|---|---|---|
+| Spine playback | identities' SD and illustration rigs; the Red Buddha; Jeanne's third phase | exports and validates the Spine files; no preview |
+| No animation data | Moby Dick's Heart (no AnimationClip) | sprites only |
+| Only effect-animator clips | the Portrait (`8606_BygoneDays`) | sprites and particle data; no body animation to read |
+| Clips not named for a motion slot | 12 companion props and mechanisms (swords, candles, the gondolas, Yinglong's pin, the Projector, the Generator) | raw clips in the inspector's advanced clips; not selected by animation export, which exports actions |
+| Rotation keyed on a frame layer's own renderer | frame-object motions | positions and scales are drawn, rotations aren't |
+| Part states for renderers no part map lists | Brazen Bull's `e_n` / `e_d` effect pairs | drawn as the prefab has them |
+| Particle systems, effect animators (`FX_…`), cameras, knockbacks | everywhere | exported as data (below), not drawn |
+| Phase-change effects | Kromer's `FX_…_Change`, Highdomestic's `PhaseChange` | named in the inspector and exported; not played between phases |
+| Story boss identity | story boss stages | the stage is a boss fight; which unit is the boss isn't in the data |
 
 ## What is preserved but not rendered
 

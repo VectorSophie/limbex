@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.4.0rc1 — release candidate
+## 0.4.0 — in preparation (0.4.0rc1 published 2026-12-20)
+
+Since rc1:
+
+- Spine enemies (the Red Buddha, Jeanne's third phase) export their skeletons through the identity Spine pipeline
+  (paired, filed, rig files, `.skel`, `spine.check`), and the converted skeletons load in MegaDot.
+- Assembled animation exports always carry the part map (`parts.json`); a test holds it.
+- `docs/animation-pipeline.md` explains the three motion representations and lists every unsupported case.
+
+In rc1:
 
 - One Enemies catalogue replaces the Enemies and Abnormalities tabs: every appearance from the regular, focused
   and support unit tables, browsed by where it appears (story, Mirror Dungeon, Railway, Reflectrial, Schemacraft,
@@ -35,7 +44,7 @@
 
 ### Known gaps
 
-- Spine enemies (the Red Buddha, part of Jeanne's third phase) are neither previewed nor exported as Spine yet.
+- Spine enemies (the Red Buddha, part of Jeanne's third phase) aren't previewed (their Spine data exports).
 - Story boss stages don't say which unit is the boss; those appear as "In a boss fight".
 - 81 enemies stay Unknown where nothing in the data classifies them.
 

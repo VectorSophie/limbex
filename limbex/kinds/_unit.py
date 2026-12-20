@@ -10,7 +10,8 @@ from .. import identities, unity
 CONTENTS = (("sprites", {"en": "Battle sprites", "kr": "전투 스프라이트", "jp": "戦闘スプライト"}, True),
             ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),
             ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False),
-            ("companions", {"en": "Companion units", "kr": "동반 유닛", "jp": "随伴ユニット"}, False))
+            ("companions", {"en": "Companion units", "kr": "동반 유닛", "jp": "随伴ユニット"}, False),
+            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 
 
@@ -100,6 +101,9 @@ def plan(db, e, sub, kind):
     size = os.path.getsize(b) if os.path.exists(b) else 0
     jobs = [Job(b, b, size, "limbex.kinds._unit:export_sprites", {"bundle": b, "path_id": pid, "folder": sub, "out": None, "want": None,
                                                                    "png": "fast"}, db.dep_bytes(b))]
+    if any(r[2] == "TextAsset" and r[3].endswith(".atlas") for r in db.select(bundle=b)):  # a Spine atlas in its bundle
+        jobs.append(Job(f"{b}#spine:{e.key}", b, size, "limbex.kinds._unit:export_spine",
+                        {"bundle": b, "path_id": pid, "folder": sub, "out": None, "want": None, "png": "fast"}, db.dep_bytes(b)))
     for what, fn in (("animations", "limbex.render:export_entity"), ("particles", "limbex.particles:export_entity")):
         jobs.append(Job(f"{b}#{what}", b, size, fn, {"sources": [[b, pid, None, None]], "folder": sub, "out": None, "want": None,
                                                     "png": "fast", "anim": None, "labels": {"entry": curated.load(kind, e.key)}}, db.dep_bytes(b)))
@@ -121,6 +125,45 @@ def export_sprites(bundle, path_id, folder, out, want=None, png="fast"):
                 continue
             files.append({"path": f, "bundle": unity.CAB_MAP.get(o.assets_file.name.lower(), bundle), "path_id": o.path_id, "role": "owns"})
     return {"files": files, "counts": {"sprites": len(files)}}
+
+
+def export_spine(bundle, path_id, folder, out, want=None, png="fast"):
+    """Worker: the Spine rigs a prefab reaches (skeleton and atlas TextAssets, the pages the atlas names), through the
+    identity Spine pipeline: paired by name, filed by renderer (spine/sd, spine/illustration), rig files. Used by
+    enemies animated in Spine (isSpineAnim 1: the Red Buddha, Jeanne's third phase)."""
+    from .. import rigs
+    if want is not None and "spine" not in want:
+        return {"files": [], "counts": {}}
+    unity.PNG_LEVEL = unity.PNG_LEVELS[png]
+    root = next((o for o in unity.load(bundle).objects if o.path_id == path_id), None)
+    reached = identities._reachable(root) if root is not None else {}
+    texts = [o for o in reached.values() if o.type.name == "TextAsset"]
+    if not any((o.peek_name() or "").endswith(".atlas") for o in texts):
+        return {"files": [], "counts": {}}
+    pages = set()
+    for o in texts:
+        if (o.peek_name() or "").endswith(".atlas"):
+            s = o.read().m_Script
+            s = s if isinstance(s, str) else s.decode("utf-8", "replace")
+            pages |= {ln.strip()[:-4] for ln in s.splitlines() if ln.strip().endswith(".png")}
+    pages_objs = [o for o in root.assets_file.objects.values() if o.type.name == "Texture2D" and o.peek_name() in pages]
+    records, paths, failures = [], {}, []
+    for o in texts + pages_objs:
+        try:
+            f = unity.save(o, os.path.join(out, folder, "spine", unity.safe_name(o)))
+        except Exception as ex:  # recorded, not fatal
+            failures.append({"name": o.peek_name(), "error": f"{type(ex).__name__}: {ex}"})
+            continue
+        paths[identities._key(o)] = f
+        records.append({"path": f, "bundle": unity.CAB_MAP.get(o.assets_file.name.lower(), bundle), "path_id": o.path_id, "role": "owns"})
+    objs = list(reached.values()) + pages_objs
+    identities.pair_atlases(objs, paths, records)
+    identities.sort_spine(objs, paths, records, list(identities.SPINE_KINDS))
+    n = 0
+    for r in rigs.find(objs, paths, identities._target, identities._key):
+        identities.write_rig(r, records, bundle)
+        n += 1
+    return {"files": records, "counts": {"spine": len(records), "rigs": n, **({"failures": failures} if failures else {})}}
 
 
 def thumb_source(db, e, variant="ut1"):

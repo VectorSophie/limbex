@@ -960,3 +960,28 @@ def test_identities_never_go_through_the_frame_object_reader(game_catalog, tmp_p
     for key in ("10109", "10115", "10710"):
         r = preview.anim(game_catalog, "identity", key, tmp_path)
         assert r["clips"] and not any(c.get("motion") == "frame_objects" or any(p["name"] == "state" for p in c.get("params", [])) for c in r["clips"]), key
+
+
+def test_spine_enemies_export_skeletons_through_the_identity_spine_pipeline(game_catalog, tmp_path):
+    """The Red Buddha and Jeanne's third phase animate in Spine (isSpineAnim 1): their skeletons, atlases and pages
+    export the way identities' do (paired by name, filed by renderer, rig files), and spine.check finds them complete."""
+    from limbex import catalog, spine
+    catalog.rebuild_entities(game_catalog, GAME)
+    _, man = _export(game_catalog, ["8505_RedBuddhaAppearance", "1522_JeanneAppearance"], tmp_path, kind="enemy",
+                     contents={"enemy": ["sprites", "spine"]})
+    files = {it["key"]: [f["path"] for f in it["files"]] for it in man["items"]}
+    for key, where in (("8505_RedBuddhaAppearance", "/spine/"), ("1522_JeanneAppearance", "Phase3_1524/spine/")):
+        sk = [p for p in files[key] if where in p and p.endswith(".json")]
+        assert sk and any(p.endswith(".atlas") for p in files[key] if where in p), key
+    assert spine.check(tmp_path) == []
+
+
+def test_assembled_animation_exports_always_carry_the_part_map(game_catalog, tmp_path):
+    """Exporting only animations of a multipart enemy still writes its parts.json (part ids, types, intact /
+    destroyed renderers) beside the state variants that depend on it; every part's renderers draw inside the frames."""
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    _, man = _export(game_catalog, ["1411_WaterFishAppearance"], tmp_path, kind="enemy", contents={"enemy": ["animations"]})
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any(p.endswith("parts.json") for p in paths)
+    assert any("/animations/Default/Intact/" in p for p in paths) and any("/animations/Default/All_destroyed/" in p for p in paths)

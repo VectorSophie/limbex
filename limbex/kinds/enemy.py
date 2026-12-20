@@ -2,6 +2,7 @@
 plus prefabs in the enemy and abnormality prefab folders no unit names (kept under their internal names). Browsed by
 separate axes the game's data mixes up: where it appears, what it is, what it's for, its role per encounter (game),
 its community tier (curated) and how it's fought (docs/game-data-notes.md#enemy-data-model)."""
+import os
 import re
 
 from . import Facet
@@ -374,7 +375,12 @@ def want_for(e, want):
 
 def finish(db, e, base, options, converter, records=None):
     r = _ref(db, e)
-    return r[0].finish(db, r[1], base, options, converter, records=records) if r and hasattr(r[0], "finish") else []
+    if r:
+        return r[0].finish(db, r[1], base, options, converter, records=records) if hasattr(r[0], "finish") else []
+    if not any(f"{os.sep}spine{os.sep}" in rec["path"] or "/spine/" in rec["path"] for rec in records or ()):
+        return []
+    from . import identity  # Spine enemies: the identity post-pass (pages from other bundles, rigs, .skel, check)
+    return identity.finish(db, e, base, options, converter, records=records)
 
 
 class _RefEntity:

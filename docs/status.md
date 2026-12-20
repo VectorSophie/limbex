@@ -27,7 +27,9 @@ that setting.
   Projector, the Generator) whose only clips aren't named for a motion slot; they show as raw clips.
 - **Frame-object motions** animate 55 entries, and 36 have intact / destroyed part states.
 - **No clip** (3): Moby Dick's Heart (no AnimationClip at all), the Portrait (only effect-animator clips), the Red
-  Buddha (Spine). One form isn't previewed: Jeanne's third phase (Spine).
+  Buddha (Spine). One form isn't previewed: Jeanne's third phase (Spine). Since rc1 both Spine cases export their
+  skeletons, and they load in MegaDot. The full list of unsupported cases is in
+  [animation-pipeline.md](animation-pipeline.md#unsupported-animation-cases).
 
 **Sprite extraction:** every entry plans and exports (sprites, particle data, companions): 59,487 files, 0
 failures, 0 entries without files, every manifest path present.
@@ -71,6 +73,5 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 ## Not done
 
-Tracked for the next releases (see the roadmap in the [README](../README.md#roadmap)): encounter-based browsing and
-game-mode classification; multipart abnormalities and boss phases; assembled story standing poses; audio clip
+Tracked for the next releases (see the roadmap in the [README](../README.md#roadmap)): encounter-based browsing beyond the enemy facets; assembled story standing poses; audio clip
 inspection and subtitles; generic UI and background assets in the window.
