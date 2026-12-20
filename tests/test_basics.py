@@ -178,3 +178,12 @@ def test_identity_motions_get_their_skill_names():
            "kr": {"Skills": {1010101: {"levelList": [{"name": "\ud758\ub824\ubcf4\ub0b4\uae30"}]}}}}
     (e,) = identity.entities(static, loc)
     assert e.data["motions"] == {"S1": {"en": "Deflect", "kr": "\ud758\ub824\ubcf4\ub0b4\uae30"}, "S3": {"en": "Overbreathe"}}
+
+
+def test_audio_bank_categories_cover_story_voice_and_rpg_banks():
+    """'1D101A'..'9D...' banks hold story voice lines (the 0.5 survey found 152 of them under Other); 'CP10-RPG-A'
+    is the Canto 10 RPG layer."""
+    from limbex.kinds import audio
+    assert audio.category("1D101A") == "Story" and audio.category("9D306I2") == "Story"
+    assert audio.category("CP10-RPG-A") == "RPG"
+    assert audio.category("S648A") == "Story" and audio.category("E302B") == "Event" and audio.category("Master") == "Other"

@@ -24,8 +24,10 @@ def category(name):
             return c
     if re.match(r"ES?\d", name):  # E302B, ES12...: event chapters
         return "Event"
-    if re.match(r"S\d", name):  # S648A...: story chapters
+    if re.match(r"S\d|\dD\d", name):  # S648A...: story chapters; 1D101A...: story voice lines
         return "Story"
+    if "RPG" in name:  # CP10-RPG-A: Canto 10's RPG layer
+        return "RPG"
     return "Other"
 
 
