@@ -1068,3 +1068,22 @@ def test_story_characters_assemble_their_expressions_from_the_standing_model(gam
     _, man = _export(game_catalog, ["character/Sinclair_knight2"], tmp_path / "o", kind="story")
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("poses/angry.png") for p in paths) and any("/parts/" in p and p.endswith("face_angry.png") for p in paths)
+
+
+def test_backgrounds_list_battle_maps_with_their_composite_and_story_backgrounds(game_catalog, tmp_path):
+    """Battle maps: BattleMapPreset_<map> prefabs, previewed by the game's own flattened composite
+    (_defaultMapSprite), with the stages that use each; story backgrounds by episode. Export: the composite and the
+    map's layer sprites."""
+    from limbex import catalog, kinds, unity
+    catalog.rebuild_entities(game_catalog, GAME)
+    listed = game_catalog.query("background", {})
+    battle = [x for x in listed if x["key"].startswith("battle/")]
+    story = [x for x in listed if x["key"].startswith("story/")]
+    assert len(battle) >= 330 and len(story) >= 600
+    e = kinds.load(game_catalog, "background", "battle/Cp6_TCorpBackstreet")
+    assert e.data["stages"] > 0 and "story" in e.data["modes"]
+    b, pid = kinds.get("background").thumb_source(game_catalog, e)
+    assert next(o for o in unity.load(b).objects if o.path_id == pid).peek_name() == "battle_t_backstreet"
+    _, man = _export(game_catalog, ["battle/Cp6_TCorpBackstreet"], tmp_path, kind="background")
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any(p.endswith("battle_t_backstreet.png") and "/layers/" not in p for p in paths) and any("/layers/" in p for p in paths)

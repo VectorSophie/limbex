@@ -8,6 +8,8 @@
 - Story characters: one entry per standing art the story's model codes use, named in EN/KR/JP (codes searchable);
   an Expression picker shows each `face_*` assembled on the body from the layers' own positions and sort order; export
   writes every assembled pose and the parts.
+- Backgrounds tab: 335 battle maps (previewed by the game's own flattened composite, with the stages and modes that
+  use each; export the composite and the map's layer sprites) and the story backgrounds by episode.
 
 ## 0.4.0 — 2026-12-20
 
