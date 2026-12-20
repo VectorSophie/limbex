@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import characters, identities, kinds, unity
 
-VERSION = 47  # bump when preview output changes: old cached previews are then ignored
+VERSION = 48  # bump when preview output changes: old cached previews are then ignored
 RANK = ("Default", "Move", "S1", "S2", "S3", "Guard", "Evade", "Parrying", "Damaged", "Dead")
 
 
@@ -476,7 +476,13 @@ def anim(cat, kind, key, app_dir, run=_direct):
     from . import curated
     raw = _anim(cat, kind, key, app_dir, run)
     e = kinds.load(cat, kind, key)
-    lab = curated.annotate(raw.get("clips", []), curated.load(kind, key), (e.data.get("motions") if e else None))
+    motions = dict(e.data.get("motions") or {}) if e else None
+    if e and "motion_skills" in e.data:  # enemies: a skill slot in the prefab that none of its units' skills plays
+        for c in raw.get("clips", []):
+            a = c.get("action") or ""
+            if a[:1] == "S" and a[1:].isdigit() and a not in motions:
+                motions[a] = {"en": f"{a} (no skill uses it)", "kr": f"{a} (사용하는 스킬 없음)", "jp": f"{a} (使用スキルなし)"}
+    lab = curated.annotate(raw.get("clips", []), curated.load(kind, key), motions)
     return dict(raw, clips=lab["clips"], params=lab["params"], stale=lab["stale"])
 
 

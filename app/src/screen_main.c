@@ -839,6 +839,8 @@ void screen_main(void) {
                 text(F_HEAD, rk, art.x + 5, art.y + 4, 14, rank >= 3 ? C_ORANGE : C_CREAM);
             }
             char su[48]; upper(su, facet_label(facet_name(0), first_val(cd->o, facet_name(0))), 48);
+            int nvals = cJSON_GetArraySize(cJSON_GetObjectItem(cJSON_GetObjectItem(cd->o, "facets"), facet_name(0)));
+            if (nvals > 1) { size_t l = strlen(su); snprintf(su + l, sizeof su - l, " +%d", nvals - 1); }  // more modes than the first
             Font sf = head_or_body(su);
             text(sf, su, art.x + 6, art.y + art.height - 18, sf.texture.id == F_HEAD.texture.id ? 11 : 13, C_CREAM);
             const char *t = card_name(cd); char l1[160] = "", l2[160] = ""; float tw = cr.width - 16;

@@ -32,6 +32,16 @@ def build(kind, units, loc, cat, dirs, refs=None):
     for r in (cat.select(type="GameObject", name_glob="*Appearance") if cat is not None else []):
         if r[4].endswith(".prefab") and (r[3] in by_app or any(f"/{d}/" in r[4] for d in dirs)) and "/Fools_" not in r[4]:
             prefabs.setdefault(r[3], r[4])
+    lower = {k.lower(): k for k in prefabs}
+    for app in [a for a in by_app if a not in prefabs and a.lower() in lower]:  # a unit naming its prefab in another case
+        for u in by_app[app]:
+            u["appearance"] = lower[app.lower()]  # later passes (encounters, grouping) see the prefab's own name
+        by_app.setdefault(lower[app.lower()], []).extend(by_app.pop(app))
+    for app in list(by_app):  # prefabs whose names don't end in "Appearance" (Choi's "...Appearance2p", "400003_QueenOfHatred")
+        if app not in prefabs and cat is not None and not (refs and app in refs):
+            r = next((r for r in cat.select(type="GameObject", name_glob=app) if r[3] == app and r[4].endswith(".prefab")), None)
+            if r:
+                prefabs[app] = r[4]
     for app in refs or {}:
         prefabs.setdefault(app, None)
     out = []

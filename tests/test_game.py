@@ -985,3 +985,51 @@ def test_assembled_animation_exports_always_carry_the_part_map(game_catalog, tmp
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("parts.json") for p in paths)
     assert any("/animations/Default/Intact/" in p for p in paths) and any("/animations/Default/All_destroyed/" in p for p in paths)
+
+
+def test_enemy_actions_carry_the_skill_names_the_game_gives_them(game_catalog, tmp_path):
+    """Motion slots aren't skill numbers: Brazen Bull's third skill (804103 'Charge In') plays motion S5, and two
+    skills ('Heated Cries', 'Heated Screams') share S4. The names come from the game's skill localization."""
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    m = kinds.load(game_catalog, "enemy", "8041_BrassBullAppearance").data["motions"]
+    assert m["S1"]["en"] == "Ram" and m["S5"]["en"] == "Charge In" and m["S5"]["kr"] == "돌진"
+    assert m["S4"]["en"] == "Heated Cries / Heated Screams"
+    kromer = kinds.load(game_catalog, "enemy", "8029_CromerAppearance").data
+    assert "Default" not in kromer["motions"] and kromer["pose_skills"]["Default"]  # skills done in the idle pose
+    r = preview.anim(game_catalog, "enemy", "8041_BrassBullAppearance", tmp_path)
+    s5 = next(c for c in r["clips"] if c.get("action") == "S5")
+    assert s5["label"]["en"] == "Charge In" and s5.get("label_source") == "game"
+
+
+def test_prefabs_units_name_exactly_are_catalogued_whatever_their_suffix(game_catalog):
+    """Not every prefab ends in 'Appearance': Choi's second phase is '1450_Distorted_ChoiAppearance2p' (linked by the
+    game's phaseIDList) and the Queen of Hatred support unit is '400003_QueenOfHatred'. A name a unit's data gives
+    exactly is enough; a misspelled one ('DistortedMayors' for the 'DistortedMeyers' prefab) is not guessed."""
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    assert kinds.load(game_catalog, "enemy", "400003_QueenOfHatred") is not None
+    choi = kinds.load(game_catalog, "enemy", "1450_Distorted_ChoiAppearance")
+    assert any(m["appearance"] == "1450_Distorted_ChoiAppearance2p" and m["relation"] == "phase" for m in choi.data.get("members", []))
+    assert kinds.load(game_catalog, "enemy", "1297_DistortedMayorsAppearance") is None
+
+
+def test_skill_slots_no_skill_plays_say_so(game_catalog, tmp_path):
+    """Headless Ichthys's prefab has an S2 timeline, but none of its units' skills plays S2: the label says so instead
+    of a bare slot number."""
+    from limbex import catalog, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    r = preview.anim(game_catalog, "enemy", "1411_WaterFishAppearance", tmp_path)
+    s2 = next(c for c in r["clips"] if c.get("action") == "S2")
+    assert s2["label"]["en"] == "S2 (no skill uses it)" and s2["label"]["kr"].startswith("S2")
+    assert next(c for c in r["clips"] if c.get("action") == "S1")["label"]["en"] == "Blood Cannon"
+
+
+def test_unit_appearances_that_differ_only_in_case_attach_to_their_prefab(game_catalog):
+    """Units 8375B... name '8375B_Barber_Vamp_RoseAppearance'; the prefab is '8375B_barber_vamp_RoseAppearance'. Case
+    alone is no reason to lose them; a different spelling ('Iron' vs 'Iron2') still doesn't match."""
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    rose = kinds.load(game_catalog, "enemy", "8375B_barber_vamp_RoseAppearance")
+    assert rose is not None and rose.data["units"]
+    assert kinds.load(game_catalog, "enemy", "8374_Septempeccata_Iron2Appearance").data["units"] == []

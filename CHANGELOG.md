@@ -8,6 +8,11 @@ Since rc1:
   (paired, filed, rig files, `.skel`, `spine.check`), and the converted skeletons load in MegaDot.
 - Assembled animation exports always carry the part map (`parts.json`); a test holds it.
 - `docs/animation-pipeline.md` explains the three motion representations and lists every unsupported case.
+- Enemy actions carry the names of the skills that play them (S5 "Charge In"); skill slots no unit plays say so;
+  skills performed in the idle pose don't rename it.
+- Prefabs a unit names exactly are catalogued whatever their suffix (Choi's second phase, the Queen of Hatred).
+- Card captions show "+N" when an enemy appears in more modes than the first.
+- Peculiar data details documented (`docs/game-data-notes.md`).
 
 In rc1:
 

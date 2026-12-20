@@ -71,6 +71,66 @@ text; the department-store RPG mode is `RPGSystem`.
 - **A reference that resolves to nothing:** one unit's `appearance` is `8105_AhabAppearancece`; the only prefab is
   `8105_AhabAppearance`.
 
+### Peculiar details (measured 2026-12-20)
+
+**Motion slots aren't skill numbers.** A skill's `skillMotion` names the slot it plays (S1, S5, Default…), and
+limbex labels enemy actions with the names of the skills that play them (Skills_Abnormality localization), as for
+identities:
+
+- Of 2,032 enemy skills, 616 play a slot of another number. Brazen Bull's third skill, "Charge In", plays S5, and
+  its fourth plays S3.
+- 421 slots are played by two or more skills, so the label joins them ("Heated Cries / Heated Screams"). Usually
+  these are different units wearing the same prefab, or a boss's phases.
+- 112 skills are performed in the resting pose (`skillMotion: Default`), with no attack animation of their own.
+  They're kept in `data.pose_skills` and don't rename the idle action.
+- Some prefabs keep skill timelines that none of their units play: Headless Ichthys S2, Don Quixote S11, Ahab S4
+  and S6–S9. The game never shows a name for them, and limbex labels them "S4 (no skill uses it)".
+- Non-skill slots (Default, Move, Damaged, Guard, Evade, Dead, Parrying) have no skill names in game either.
+
+**One name, several prefabs.** 25 enemy names are worn by more than one prefab, each with its own units and modes:
+Bongy ×4 (normal, seasoning, soy, elite), Headless Ichthys ×3, Sancho ×2, the three Gondolas. Headless Ichthys's
+`8031` prefab fights in Luxcavation (Thread), the Mirror Dungeon and Railway Line 1; `8537` in the Mirror Dungeon
+and Railway; `1411` only in the Mirror Dungeon's "Bloodtinged Ichthyic Odor" pack.
+
+**Modes say where it fights now, not where it debuted.** The static data has no "first appearance" field. Stage
+tables describe the current game, rotated-out Mirror Dungeon packs and Railway lines survive only as unlisted
+stages, and unit-id ranges aren't a documented chronology. So limbex doesn't claim a debut. The card caption shows
+the first mode alphabetically with "+N" for the others; the section grouping places a card in every mode.
+
+**Question marks do three jobs.** Of 29 enemy names ending in "?":
+
+- **11 are variants of an existing name**, numbered by question marks: "분노 죄종", "분노 죄종?", "분노 죄종??"
+  (Peccatulum Irae, Irae?, Irae??). namu.wiki calls the Peccatula "1–3형". That ordering is likely but not stated
+  anywhere, so the survey rows aren't matched to the "?" names.
+- **Characters not yet revealed** where they fight: "Heathcliff?", "Kkomi and Vergilius?", "Mad Researcher of the
+  Ring?".
+- **Literal questions** in the name itself: "Become Strong? Genuinely?".
+
+"???" is a fully hidden name, and is worn by three prefabs.
+
+**Errors in the game's own data:**
+
+- `8105_AhabAppearancece`: Ahab's phase chain (units 81052, 81902, 85792) names a prefab with a doubled suffix,
+  which doesn't exist.
+- `1297_DistortedMayorsAppearance`: units 1297 and 1303 name it, but the prefab is `1297_DistortedMeyersAppearance`.
+  limbex doesn't guess at misspellings.
+- `1450_Distorted_ChoiAppearance2p` puts the phase after "Appearance"; it exists, and the phase chain links it.
+- `400003_QueenOfHatred` (a support unit) has no "Appearance" in its prefab name. limbex catalogues any prefab a
+  unit names exactly.
+- `8375B_Barber_Vamp_RoseAppearance`: the prefab is `8375B_barber_vamp_RoseAppearance`. A difference only in letter
+  case is matched; a different spelling (`8374_Septempeccata_Iron` vs the `…Iron2` prefab) isn't.
+- 13 unit appearances name no prefab in this install: the Abyssal Cult mobs, the Village Chief, five Sea Monster
+  mobs, Saint's Hand (성도의 손, which is why its namu claim attached to nothing), plus the misspellings above. One,
+  the Last Knight's, sits outside any addressable container.
+
+**Mirror Dungeon packs named after Railway lines.** Twelve theme packs are called "Line 1", "Line 1 : MADNESS",
+"Line 6 - Recollection" and so on, mirroring the Railway. An encounter's mode tells them apart from Railway lines of
+the same name.
+
+**Mixed representations in one boss.** Jeanne's third phase mixes Spine motions (`isSpineAnim` 1) with frame
+objects; sprite sizes vary inside one prefab (25, 50 and 100 pixels per unit); prefabs reuse another copy's part
+ids (`1411_WaterFish` draws the parts of `8031`).
+
 ### What limbex does
 
 Since 0.4 (in development) there is one Enemies catalogue: every appearance prefab the regular, focused and support

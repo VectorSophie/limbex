@@ -10,10 +10,10 @@ from . import _unit
 from ._unit import CONTENTS, export_sprites  # noqa: F401
 
 KIND = "enemy"
-STATIC = ("enemy", "abnormality-unit", "assistant", "abnormality-part", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
+STATIC = ("enemy", "abnormality-unit", "assistant", "abnormality-part", "skill", "schema-craft", "schema-craft-enemy-set", "part", "dungeonMap",
           "mirrordungeon-theme-floor", "railway-dungeon", "boss-raid", *_unit.MODE_TABLES)
 LOC_TABLES = ("Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName", "UnlockCode", "MirrorDungeonTheme",
-              "Personalities")
+              "Personalities", "Skills")
 NAME = {"en": "Enemies", "kr": "적", "jp": "敵"}
 FACETS = ("mode", "class", "function", "role", "tier", "format", "association", "risk", "sin", "trait")
 MODES = {"story": ("Story", "스토리", "ストーリー"), "mirror_dungeon": ("Mirror Dungeon", "거울 던전", "鏡ダンジョン"),
@@ -72,8 +72,52 @@ def entities(static, loc, cat=None):
         e.data["functions_curated"] = sorted({c["role"] for c in cs if c["role"] in FUNCTIONS} - fn)
         e.data["tiers"] = sorted({c["role"] for c in cs if c["role"] in TIERS})
         e.data["community"] = cs
+    _motion_names(out, units, static, loc)
     _group(out, units, enc, static, cat)
     return out
+
+
+POSE_SLOTS = ("Default", "Move", "Damaged", "Guard", "Evade", "Dead")
+
+
+def _motion_names(out, units, static, loc):
+    """motion slot (S1, S5...) -> the names of the skills that play it, from the units' skill patterns and the game's
+    skill localization (Skills_Abnormality...). Slots aren't skill numbers: Brazen Bull's third skill plays S5; two
+    skills can share one slot (S4: 'Heated Cries / Heated Screams'). data.motion_skills keeps the skill ids."""
+    motion = {}
+    for sk in static.get("skill", []):
+        m = next((d.get("skillMotion") for d in sk.get("skillData") or [] if d.get("skillMotion")), None)
+        if m:
+            motion[sk["id"]] = m
+    by_app = {}
+    for u in units:
+        ids = [c["skillID"] for p in u.get("patternList") or [] for sl in p.get("slotList") or []
+               for pp in sl.get("skillParentList") or [] for c in pp.get("skillChildList") or []]
+        ids += u.get("defenseSkillIDList") or []
+        by_app.setdefault(u.get("appearance"), []).extend(ids)
+    for e in out:
+        slots = {}
+        for i in dict.fromkeys(by_app.get(e.key, [])):
+            if i in motion:
+                slots.setdefault(motion[i], []).append(i)
+        names = {}
+        for m, ids in slots.items():
+            per = {}
+            for lang in ("en", "kr", "jp"):
+                got = []
+                for i in ids:
+                    lv = (loc.get(lang, {}).get("Skills", {}).get(i) or {}).get("levelList") or []
+                    n = lv[0].get("name", "").strip('"') if lv else ""
+                    if n and n not in got:
+                        got.append(n)
+                if got:
+                    per[lang] = " / ".join(got[:3]) + (" / …" if len(got) > 3 else "")
+            if per:
+                names[m] = per
+        # skills performed in a non-skill pose (skillMotion Default: no attack animation of their own) don't rename it
+        e.data["motions"] = {m: n for m, n in names.items() if m not in POSE_SLOTS}
+        e.data["pose_skills"] = {m: n for m, n in names.items() if m in POSE_SLOTS}
+        e.data["motion_skills"] = slots
 
 
 UNIFY_FORM_CLIPS = True  # preview: a phase's clips become actions shared across phases (preview._anim)
@@ -140,6 +184,11 @@ def _group(out, units, enc, static, cat=None):
                 d["modes"] = d["modes"] or ["unused"]
                 d["classes"] = [c for c in d["classes"] if c != "unknown"] or ["unknown"]  # a known phase settles it
                 d["community"] += me.data["community"]
+                for m, n in me.data.get("motions", {}).items():  # a later phase's skills on the same slot: both names
+                    if m not in d["motions"]:
+                        d["motions"][m] = n
+                    elif n != d["motions"][m]:
+                        d["motions"][m] = {k: " / ".join(dict.fromkeys((d["motions"][m].get(k, ""), v))).strip(" /") for k, v in n.items()}
                 d["parts"].update(me.data["parts"])
                 for k in ("associations", "traits"):
                     d[k] = {**me.data.get(k, {}), **d.get(k, {})}
