@@ -1165,3 +1165,30 @@ def test_encounters_list_stages_with_waves_units_and_maps(game_catalog, tmp_path
     _, man = _export(game_catalog, ["story/battle-story/10602"], tmp_path, kind="encounter")
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("encounter.json") for p in paths) and any(p.endswith("battle_t_backstreet.png") for p in paths)
+
+
+def test_rpg_swarm_mobs_animate_on_their_data_timing(game_catalog, tmp_path):
+    """RPG swarm mobs: visualKey / visualFrameCount / visualFps (and dead / attack) over their sheet slices
+    (<visualKey>_<n>): idle 5 frames at 7.317 fps, attack 6 at 12 for the Le Rouge spa staff."""
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    e = kinds.load(game_catalog, "npc", "swarm/swarm_5f_c2_larouge_spa")
+    assert e is not None and e.names["en"]
+    r = preview.anim(game_catalog, "npc", "swarm/swarm_5f_c2_larouge_spa", tmp_path)
+    idle = next(c for c in r["clips"] if c["action"] == "Idle")
+    atk = next(c for c in r["clips"] if c["action"] == "Attack")
+    assert len(idle["frames"]) == 5 and abs(idle["frames"][1]["t"] - 1 / 7.317) < 1e-3 and len(atk["frames"]) == 6
+    assert all(f["file"] for f in idle["frames"])
+
+
+def test_story_spine_and_extra_art(game_catalog, tmp_path):
+    """Story CG Spine prefabs export their skeletons through the Spine pipeline, complete by spine.check; the extra
+    art folders (Mirror Dungeon events, Sephirah, credits, tutorial screenshots, Schemacraft) are Resources."""
+    from limbex import catalog, spine
+    catalog.rebuild_entities(game_catalog, GAME)
+    sp = [x["key"] for x in game_catalog.query("story", {}) if x["key"].startswith("spine/")]
+    assert 2 <= len(sp) < 23  # only prefabs that reach a Spine atlas; most "StorySpine" prefabs are effect objects
+    _, man = _export(game_catalog, sp[:2], tmp_path, kind="story")
+    assert any(f["path"].endswith(".atlas") for it in man["items"] for f in it["files"]) and spine.check(tmp_path) == []
+    cats = {x["key"].split("/")[0] for x in game_catalog.query("resource", {})}
+    assert {"md_event", "sephirah", "credits", "tutorial", "schemacraft"} <= cats

@@ -17,6 +17,9 @@
 - Encounters tab: 7,230 stages by mode and where (Canto, theme pack, line, raid, floor), named by stage node or units;
   waves with map and units (count, level, place), each unit opening its Enemies entry; previewed by the battle map;
   export the map and the stage data as JSON.
+- Extras: all 45 RPG swarm mobs animate on their data timing (frame count and fps per state over their sheet slices);
+  10 story Spine scenes export through the shared Spine pipeline; Resources adds Mirror Dungeon event art, Sephirah,
+  Schemacraft, credits and tutorial screens.
 
 ## 0.4.0 — 2026-12-20
 

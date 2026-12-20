@@ -1,5 +1,6 @@
 """NPCs (and RPG-mode characters): one entity per prefab under RPGSystem/NPC and RPGSystem/Characters, named from its
 folder (101005_Newbie_A -> Newbie A). Sprites, animations and particle data like an enemy's (see _unit)."""
+import os
 import re
 
 from . import Entity, Facet
@@ -64,10 +65,64 @@ def entities(static, loc, cat=None):
         out.append(Entity(KIND, r[3], names, (m[2], names["en"]), {"container": r[4], "chapter": m[2], "role": m[1], "units": [],
                                                                     **({"also": also} if also else {})}))
     seen = set()
-    return [e for e in out if not (e.key in seen or seen.add(e.key))]
+    out = [e for e in out if not (e.key in seen or seen.add(e.key))]
+    return out + _swarm(static or {}, keys, cat)
+
+
+SWARM_STATES = (("Idle", "visual"), ("Attack", "attackVisual"), ("Dead", "deadVisual"))
+
+
+def _swarm(static, keys, cat):
+    """RPG swarm mobs: frame animations timed entirely by data (visualKey / visualFrameCount / visualFps, and the
+    attack / dead variants) over their sheet slices <visualKey>_<n> in RPGSystem/Swarm."""
+    if cat is None:
+        return []
+    slices = {}
+    for b, pid, t, n, c in cat.select(type="Sprite", container_glob="*/RPGSystem/Swarm/*"):
+        slices.setdefault(n, (b, pid))
+    out, seen = [], set()
+    for x in static.get("RPGSystem", []):
+        if not x.get("mobKey") or not x.get("visualKey") or x["mobKey"] in seen:  # the table repeats some records
+            continue
+        seen.add(x["mobKey"])
+        states = []
+        for action, f in SWARM_STATES:
+            key, n, fps = x.get(f + "Key"), int(x.get(f + "FrameCount") or 0), float(x.get(f + "Fps") or 0)
+            frames = [slices.get(f"{key}_{i}") for i in range(n)] if key else []
+            if frames and all(frames) and fps > 0:
+                states.append({"action": action, "key": key, "fps": fps, "frames": frames})
+        if states:
+            names = keys.get(x["mobKey"]) or {"en": x["mobKey"].replace("_", " ")}
+            out.append(Entity(KIND, f"swarm/{x['mobKey']}", names, ("swarm", names.get("en", "")),
+                              {"container": "", "chapter": "swarm", "role": "swarm", "units": [], "swarm": states}))
+    return out
+
+
+def pose_clips(db, e, d):
+    """Preview clips for a swarm mob: each state's slices at its fps (data-timed); other NPCs: None (their prefab)."""
+    if "swarm" not in e.data:
+        return None
+    from .. import unity
+    os.makedirs(d, exist_ok=True)
+    out = []
+    for st in e.data["swarm"]:
+        frames = []
+        for i, (b, pid) in enumerate(st["frames"]):
+            sp = next(o for o in unity.load(b).objects if o.path_id == pid).read()
+            f = os.path.join(d, f"{st['key']}_{i}.png")
+            if not os.path.exists(f):
+                sp.image.save(f)
+            w, h = sp.image.size
+            frames.append({"file": f, "px": round(sp.m_Pivot.x * w, 1), "py": round((1 - sp.m_Pivot.y) * h, 1), "w": w, "h": h,
+                           "t": round(i / st["fps"], 4)})
+        out.append({"name": st["key"], "action": st["action"], "group": "idle/move" if st["action"] == "Idle" else "skills",
+                    "ppu": 100, "frames": frames})
+    return out
 
 
 def facets(e):
+    if e.data["chapter"] == "swarm":
+        return [Facet("chapter", "swarm", {"en": "Swarm mobs", "kr": "군집 몹", "jp": "群れモブ"})]
     return [Facet("chapter", e.data["chapter"], {"en": e.data["chapter"]})]
 
 
@@ -77,8 +132,19 @@ def folder(e, options):
 
 def plan(db, e, options):
     from ..export import ascii_name
+    if "swarm" in e.data:  # its sheet slices, per state
+        from . import Job
+        items = {}
+        for st in e.data["swarm"]:
+            for b, pid in st["frames"]:
+                items.setdefault(b, []).append(pid)
+        return [Job(b, b, os.path.getsize(b) if os.path.exists(b) else 0, "limbex.kinds.story:export_items",
+                    {"bundle": b, "pids": pids, "folder": f"Swarm/{ascii_name(e.key[6:])}", "out": None, "want": None, "png": "fast"},
+                    db.dep_bytes(b)) for b, pids in items.items()]
     return _unit.plan(db, e, f"{e.data['chapter']}/{ascii_name(e.key)}", KIND)
 
 
 def thumb_source(db, e, variant="ut1"):
+    if "swarm" in e.data:
+        return tuple(e.data["swarm"][0]["frames"][0])
     return anim_source(db, e)  # the prefab's largest sprite

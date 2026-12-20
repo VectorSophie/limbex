@@ -30,6 +30,11 @@ CATEGORIES = {  # key: (container glob, labels)
     "loading": ("*/Sprite/LoadCgThumbnail/*", ("Loading art", "로딩 아트", "ロード画像")),
     "chapter": ("*/Sprite/Chapter/*", ("Chapter art", "챕터 아트", "チャプター画像")),
     "stagenode": ("*/Sprite/StageNodeCG/*", ("Stage art", "스테이지 아트", "ステージ画像")),
+    "md_event": ("*/Sprites/MirrorDungeon/Events/*", ("Mirror Dungeon events", "거울 던전 이벤트", "鏡ダンジョンイベント")),
+    "sephirah": ("*/Sprite/Sepira/*", ("Sephirah", "세피라", "セフィラ")),
+    "schemacraft": ("*/Limtochess/*", ("Schemacraft", "Schemacraft", "Schemacraft")),
+    "credits": ("*/Sprite/Credits/*", ("Credits", "크레딧", "クレジット")),
+    "tutorial": ("*/Sprite/UI/TutorialUI/*", ("Tutorial screens", "튜토리얼 화면", "チュートリアル画面")),
 }
 LANGS = ("en", "kr", "jp")
 

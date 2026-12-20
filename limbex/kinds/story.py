@@ -14,8 +14,10 @@ STATIC = ()
 LOC_TABLES = ()
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
 FACETS = ("type", "episode")
-CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),)
+CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),
+            ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
 TYPES = {"Character": ("character", {"en": "Characters", "kr": "캐릭터", "jp": "キャラクター"}),
+         "Spine": ("spine", {"en": "Story Spine", "kr": "스토리 스파인", "jp": "ストーリーSpine"}),
          "CG": ("cg", {"en": "CG", "kr": "CG", "jp": "CG"}), "StandingModel": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"}),
          "StandingSprite": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"})}
 WHERE = re.compile(r"/Story/(CG|StandingModel|StandingSprite)/([^/]+)/")
@@ -76,7 +78,31 @@ def entities(static, loc, cat=None):
         name = g["folder"].removesuffix(".psb").replace("_", " ")
         out.append(Entity(KIND, k, {"en": ("CG " if g["type"] == "cg" else "") + name},
                           (g["type"] != "cg", int(ep[1]) if ep else 99, g["folder"]), dict(g, episode=int(ep[1]) if ep else None)))
-    return out + (_characters(cat) if cat is not None else [])
+    return out + (_characters(cat) + _spines(cat) if cat is not None else [])
+
+
+def _reaches_atlas(bundle, path_id):
+    from .. import identities
+    try:
+        root = next((o for o in unity.load(bundle).objects if o.path_id == path_id), None)
+        return root is not None and any(o.type.name == "TextAsset" and (o.peek_name() or "").endswith(".atlas")
+                                        for o in identities._reachable(root).values())
+    except Exception:
+        return False
+
+
+def _spines(cat):
+    """Story Spine scenes: prefabs under Story/ whose name says Spine (Cp5_StorySpine, Story_7_2 under Story/Spine)."""
+    out, seen = [], set()
+    for r in cat.select(type="GameObject", container_glob="*/Story/*"):
+        if r[4].endswith(".prefab") and ("Spine" in r[3] or "/Story/Spine/" in r[4]) and r[3] == os.path.basename(r[4])[:-7] \
+                and r[3] not in seen:
+            seen.add(r[3])
+            if not _reaches_atlas(r[0], r[1]):  # most "StorySpine" prefabs are effect objects without a skeleton
+                continue
+            out.append(Entity(KIND, f"spine/{r[3]}", {"en": r[3].replace("_", " ")}, (True, 200, r[3]),
+                              {"type": "spine", "folder": r[3], "episode": None, "container": r[4]}))
+    return out
 
 
 def facets(e):
@@ -178,6 +204,11 @@ def _rows(db, e):
 
 
 def plan(db, e, options):
+    if e.data["type"] == "spine":  # the Spine pipeline shared with enemies and identities (_unit.export_spine)
+        r = next((r for r in db.select(type="GameObject", name_glob=e.data["folder"]) if r[4] == e.data["container"]), None)
+        return [Job(r[0], r[0], os.path.getsize(r[0]) if os.path.exists(r[0]) else 0, "limbex.kinds._unit:export_spine",
+                    {"bundle": r[0], "path_id": r[1], "folder": f"Spine/{e.data['folder']}", "out": None, "want": None, "png": "fast"},
+                    db.dep_bytes(r[0]))] if r else []
     if e.data["type"] == "character" and e.data["art"] == "model":
         b, pid = _art_root(db, e) or (None, None)
         return [Job(b, b, os.path.getsize(b) if os.path.exists(b) else 0, "limbex.kinds.story:export_character",
@@ -226,7 +257,17 @@ def export_character(bundle, path_id, folder, out, want=None, png="fast"):
     return {"files": files, "counts": {"images": len(files)}}
 
 
+def finish(db, e, base, options, converter, records=None):
+    """Story Spine: the identity post-pass (pages from other bundles, rigs, .skel conversion, spine.check)."""
+    if e.data.get("type") != "spine" or not records:
+        return []
+    from . import identity
+    return identity.finish(db, e, base, options, converter, records=records)
+
+
 def thumb_source(db, e, variant="ut1"):
+    if e.data["type"] == "spine":
+        return None
     if e.data["type"] == "character":
         rows = [r for r in _rows(db, e) if r[3] == "default"] or _rows(db, e)
         return (rows[0][0], rows[0][1]) if rows else None
