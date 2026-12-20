@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — in development
+
+- Audio: story-voice banks (`1D101A`…) and the Canto 10 RPG bank are categorised (they were under Other).
+- NPCs: real EN/KR/JP names for 155 of 191, joined through the RPG system's prefab keys (the folder number isn't
+  the key); dev placeholders fall back to the folder name; other NPCs sharing a prefab are searchable aliases.
+
 ## 0.4.0 — 2026-12-20
 
 Enemies, bosses and Abnormalities join identities and E.G.O as the supported scope. 0.4.0rc1 was published

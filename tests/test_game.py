@@ -1033,3 +1033,16 @@ def test_unit_appearances_that_differ_only_in_case_attach_to_their_prefab(game_c
     rose = kinds.load(game_catalog, "enemy", "8375B_barber_vamp_RoseAppearance")
     assert rose is not None and rose.data["units"]
     assert kinds.load(game_catalog, "enemy", "8374_Septempeccata_Iron2Appearance").data["units"] == []
+
+
+def test_npcs_take_their_names_from_the_rpg_localization_through_the_prefab_key(game_catalog):
+    """RPG NPC names join prefab -> RPGSystem.prefabKey -> npcKey -> rpg-loc-npc displayName (the folder number isn't
+    the key: BenchKid's folder id is the Warden's); placeholders and unnamed UI markers keep their folder name."""
+    from limbex import catalog, kinds
+    catalog.rebuild_entities(game_catalog, GAME)
+    mutt = kinds.load(game_catalog, "npc", "Enemy_NeedleLeatherMutt")
+    assert mutt.names["en"] == "Pincushion Glove" and mutt.names.get("kr") and mutt.names.get("jp")
+    assert kinds.load(game_catalog, "npc", "NPC_BenchKid_A").names["en"] != "The Warden"
+    assert set(kinds.load(game_catalog, "npc", "NPC_Overhead_QuestKill").names) == {"en"}  # a UI marker: folder name only
+    named = [e for e in game_catalog.query("npc", {}) if e["names"].get("kr")]
+    assert len(named) >= 140
