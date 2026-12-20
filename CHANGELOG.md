@@ -10,6 +10,8 @@
   writes every assembled pose and the parts.
 - Backgrounds tab: 335 battle maps (previewed by the game's own flattened composite, with the stages and modes that
   use each; export the composite and the map's layer sprites) and the story backgrounds by episode.
+- Resources tab: 8,284 UI sprites by category, named from localization: status effects (1,698 of 1,767), skill icons,
+  E.G.O gifts, panic types, profile banners and tickets, extraction banners, announcers; loading, chapter and stage art.
 
 ## 0.4.0 — 2026-12-20
 

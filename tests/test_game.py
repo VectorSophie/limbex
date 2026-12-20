@@ -1087,3 +1087,28 @@ def test_backgrounds_list_battle_maps_with_their_composite_and_story_backgrounds
     _, man = _export(game_catalog, ["battle/Cp6_TCorpBackstreet"], tmp_path, kind="background")
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("battle_t_backstreet.png") and "/layers/" not in p for p in paths) and any("/layers/" in p for p in paths)
+
+
+def test_resources_name_ui_sprites_from_the_games_tables(game_catalog, tmp_path):
+    """Resources: UI sprites by category, named from localization (status effects through buff ids / iconIds, skill
+    icons and E.G.O gifts by id, panic types, profile banners and tickets, gacha banners, announcers), plus loading,
+    chapter and stage-node art. Unnamed ones keep their sprite name."""
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    rows = game_catalog.query("resource", {})
+    by = {}
+    for x in rows:
+        by.setdefault(x["key"].split("/", 1)[0], []).append(x)
+    assert {"status", "skill", "gift", "panic", "banner", "ticket", "gacha", "announcer", "loading", "chapter", "stagenode"} <= set(by)
+
+    def named(cat):
+        xs = by[cat]
+        return sum(1 for x in xs if x["names"].get("kr")) / len(xs)
+    assert named("status") > 0.9 and named("gift") > 0.95 and named("panic") > 0.95 and named("gacha") > 0.95
+    # 61 of 70: case-only slips match (angela / Angela); 9 images no announcer entry names (Saude vs episaude...)
+    assert len(by["announcer"]) >= 50 and named("announcer") > 0.85
+    assert not any("<" in v for x in rows for v in x["names"].values())  # rich-text tags stripped ("<size=90%>")
+    gift = next(x for x in by["gift"] if x["key"] == "gift/1001")
+    assert gift["names"]["en"] and not gift["names"]["en"].isdigit()
+    _, man = _export(game_catalog, ["gift/1001", "gacha/1"], tmp_path, kind="resource")
+    assert all(any(f["path"].endswith(".png") for f in it["files"]) for it in man["items"])

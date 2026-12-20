@@ -187,6 +187,7 @@ static void header(int W, float PAD) {
         const char *val = jstr(v, "value");
         char u[64]; upper(u, jlabel(cJSON_GetObjectItem(v, "labels")), 64);
         Font f = head_or_body(u); float sz = f.texture.id == F_HEAD.texture.id ? 14 : 15;
+        if (sx + twidth(f, u, sz) > right) break;  // no room left before Settings: the facet row below lists them all
         int on = -1; for (int k = 0; k < A.nfilter; k++) if (!strcmp(A.filter[k], val)) on = k;
         if (toggle_text(f, u, sx, 24, sz, on >= 0)) {
             if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) {
