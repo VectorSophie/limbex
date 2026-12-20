@@ -5,17 +5,30 @@ import re
 import sys
 import warnings
 
-import UnityPy
 
 warnings.filterwarnings("ignore", module="UnityPy")
+
+
+def __getattr__(name):
+    """`unity.UnityPy` imports UnityPy on first use: it costs ~0.5 s, and the backend's first replies (status, kinds)
+    and every module that merely imports this one shouldn't pay it."""
+    if name == "UnityPy":
+        import UnityPy
+        globals()["UnityPy"] = UnityPy
+        return UnityPy
+    raise AttributeError(name)
+
+
+def _upy():
+    return __getattr__("UnityPy") if "UnityPy" not in globals() else globals()["UnityPy"]
 CAB_MAP = {}  # "cab-<hash>" -> bundle path; filled by use_cab_map() in every process
 
 
 def set_unity_version(game_data_dir):
     """Cache bundles have their Unity version stripped; read it from the game's globalgamemanagers."""
-    env = UnityPy.load(os.path.join(str(game_data_dir), "globalgamemanagers"))
+    env = _upy().load(os.path.join(str(game_data_dir), "globalgamemanagers"))
     version = next(f.unity_version for f in env.files.values())
-    UnityPy.config.FALLBACK_UNITY_VERSION = version
+    _upy().config.FALLBACK_UNITY_VERSION = version
     return version
 
 
@@ -28,11 +41,11 @@ def use_cab_map(cab_map, unity_version, png="fast"):
     global PNG_LEVEL
     PNG_LEVEL = PNG_LEVELS[png]
     CAB_MAP.clear(); CAB_MAP.update(cab_map)
-    UnityPy.config.FALLBACK_UNITY_VERSION = unity_version
+    _upy().config.FALLBACK_UNITY_VERSION = unity_version
 
 
 def load(path):
-    return UnityPy.load(str(path))
+    return _upy().load(str(path))
 
 
 def release_memory():

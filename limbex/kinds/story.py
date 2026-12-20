@@ -167,14 +167,16 @@ def pose_clips(db, e, d):
         r = next((r for r in db.select(type="Sprite", name_glob=e.data["folder"]) if r[4] == e.data["container"]), None)
         if not r:
             return []
-        sp = next(o for o in unity.load(r[0]).objects if o.path_id == r[1]).read()
-        f = os.path.join(d, "default.png"); sp.image.save(f)
+        from ..preview import _obj
+        im = _obj(r[0], r[1]).read().image  # decoded once
+        f = os.path.join(d, "default.png"); im.save(f)
         return [{"name": "default", "action": "Pose", "group": "idle/move", "ppu": 100,
-                 "frames": [{"file": f, "px": sp.image.width / 2, "py": sp.image.height / 2, "w": sp.image.width, "h": sp.image.height, "t": 0.0}]}]
+                 "frames": [{"file": f, "px": im.width / 2, "py": im.height / 2, "w": im.width, "h": im.height, "t": 0.0}]}]
     b, pid = _art_root(db, e) or (None, None)
     if b is None:
         return []
-    layers = _layers(next(o for o in unity.load(b).objects if o.path_id == pid))
+    from ..preview import _obj
+    layers = _layers(_obj(b, pid))
     exprs = expressions(layers)
     out = []
     for x in exprs:

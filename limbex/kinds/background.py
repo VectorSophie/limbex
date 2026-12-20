@@ -108,7 +108,8 @@ def thumb_source(db, e, variant="ut1"):
     b = _root(db, e)
     if not b:
         return None
-    s = composite(next(o for o in unity.load(b[0]).objects if o.path_id == b[1]))
+    from ..preview import _obj  # the preview worker's open bundle: the thumbnail renders from the same one
+    s = composite(_obj(b[0], b[1]))
     return (unity.CAB_MAP.get(s.assets_file.name.lower(), b[0]), s.path_id) if s is not None else None
 
 

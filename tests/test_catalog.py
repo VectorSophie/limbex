@@ -236,3 +236,59 @@ def test_scheduled_scan_cancel_keeps_what_finished(tmp_path, monkeypatch):
 def test_scan_estimate_comes_from_the_header(tmp_path):
     f = tmp_path / "plain.assets"; f.write_bytes(b"\0" * 2_000_000)
     assert catalog.scan_mb(str(f)) >= 2 * 2  # not a bundle: the full loader, sized by the file
+
+
+def test_entities_rebuild_only_when_their_inputs_change(tmp_path, monkeypatch):
+    """A warm launch reuses the catalog's entities: rebuilt only when a bundle, a game file or limbex's own code changed."""
+    from limbex import kinds
+    calls = []
+
+    class K:
+        KIND, STATIC, LOC_TABLES = "k", (), ()
+
+        def entities(static, loc, cat=None):
+            calls.append(1)
+            return [Entity("k", "a", {"en": "A"}, ("a",), {})]
+
+        def facets(e):
+            return []
+    monkeypatch.setattr(kinds, "REGISTRY", {"k": K})
+    game = tmp_path / "game"; game.mkdir(); (game / "f.json").write_text("1")
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 1
+    assert not catalog.rebuild_entities(cat, str(game)) and len(calls) == 1  # nothing changed
+    (game / "f.json").write_text("22")
+    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 2      # a game file changed
+    with cat.lock, cat.db:
+        cat.db.execute("INSERT INTO bundle VALUES ('b', 1, 1, '1:1')")
+    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 3      # a bundle changed
+    monkeypatch.setattr(catalog, "_code_sig", lambda: "other")
+    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 4      # limbex updated
+
+
+def test_cards_are_lean_rows_for_the_grid(tmp_path):
+    """The grid's rows: key, names, rank and facet values only (no entity data), sorted, filtered and searched."""
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    ents = [Entity("identity", "10813", {"en": "Jeong's Office Rep", "kr": "정사무소 대표"}, (8, 10813), {"rank": 3, "big": "x" * 1000}),
+            Entity("identity", "10701", {"en": "LCB Sinner", "kr": "LCB 수감자"}, (7, 10701), {})]
+    facets = {"10813": [Facet("sinner", "8", {"en": "Ishmael"}), Facet("season", "1", {"en": "S1"})],
+              "10701": [Facet("sinner", "7", {"en": "Heathcliff"})]}
+    cat.put_entities("identity", [(e, facets[e.key]) for e in ents])
+    assert cat.cards("identity", {}) == [{"key": "10701", "names": {"en": "LCB Sinner", "kr": "LCB 수감자"}, "rank": None, "facets": {"sinner": ["7"]}},
+                                         {"key": "10813", "names": {"en": "Jeong's Office Rep", "kr": "정사무소 대표"}, "rank": 3,
+                                          "facets": {"sinner": ["8"], "season": ["1"]}}]
+    assert [r["key"] for r in cat.cards("identity", {"sinner": ["8"]})] == ["10813"]
+    assert [r["key"] for r in cat.cards("identity", {}, search="수감")] == ["10701"]
+
+
+def test_entities_are_replaced_in_one_transaction_readers_never_wait(tmp_path):
+    """A rebuild (in a child process) commits every kind at once; the window's connection keeps reading the previous
+    catalog meanwhile (WAL), never a half-written one."""
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    assert cat.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    cat.put_all({"a": [(Entity("a", "1", {"en": "x"}, ("1",), {}), [])], "b": [(Entity("b", "1", {"en": "y"}, ("1",), {}), [])]})
+    other = catalog.Catalog(tmp_path / "c.sqlite")
+    with other.db:  # a writer mid-transaction...
+        other.db.execute("DELETE FROM entity")
+        assert [r["key"] for r in cat.cards("a", {})] == ["1"]  # ...doesn't block or leak into this reader
+    assert cat.counts()["entities"] == {}

@@ -11,7 +11,7 @@ FetchContent_Declare(cjson GIT_REPOSITORY https://github.com/DaveGamble/cJSON.gi
 FetchContent_MakeAvailable(raylib cjson)
 
 set(SRC src/main.c src/app.c src/ipc.c src/fsutf8.c src/ui.c src/screen_main.c src/screen_first.c src/popup_export.c
-        src/popup_settings.c src/popup_consent.c src/overlay_diag.c src/lines.c ${cjson_SOURCE_DIR}/cJSON.c)
+        src/popup_settings.c src/popup_consent.c src/overlay_diag.c src/lines.c src/bench.c ${cjson_SOURCE_DIR}/cJSON.c)
 if(WIN32)
   list(APPEND SRC src/proc_win.c src/dialog_win.c limbex.manifest)  # MSVC embeds .manifest sources
 else()

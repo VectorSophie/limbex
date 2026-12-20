@@ -104,15 +104,18 @@ def pose_clips(db, e, d):
         return None
     from .. import unity
     os.makedirs(d, exist_ok=True)
-    out = []
+    out, objs = [], {}
     for st in e.data["swarm"]:
         frames = []
         for i, (b, pid) in enumerate(st["frames"]):
-            sp = next(o for o in unity.load(b).objects if o.path_id == pid).read()
+            if b not in objs:  # each sheet bundle parsed once, not once per frame
+                objs[b] = {o.path_id: o for o in unity.load(b).objects}
+            sp = objs[b][pid].read()
             f = os.path.join(d, f"{st['key']}_{i}.png")
+            im = sp.image  # decodes the sheet and crops: once
             if not os.path.exists(f):
-                sp.image.save(f)
-            w, h = sp.image.size
+                im.save(f)
+            w, h = im.size
             frames.append({"file": f, "px": round(sp.m_Pivot.x * w, 1), "py": round((1 - sp.m_Pivot.y) * h, 1), "w": w, "h": h,
                            "t": round(i / st["fps"], 4)})
         out.append({"name": st["key"], "action": st["action"], "group": "idle/move" if st["action"] == "Idle" else "skills",

@@ -6,6 +6,7 @@ timelines it plays, one per coin) and each timeline's GroupTracks (top-level gro
 between at run time: Index Yi Sang's normal / Phase2 sets, Ahab's Normal / Upgrade...). Names only label what the
 data already shows; curated labels (limbex/curated) annotate, they never decide what exists.
 """
+import bisect
 import re
 
 from . import identities, timeline
@@ -148,9 +149,23 @@ def _index(clips):
     return {"by_id": {c["id"]: c for c in clips if "id" in c}, "by_name": {c["name"]: c for c in clips}}
 
 
+def _at(fr, local, cache):
+    """The frame max(t <= local) picks (the first of equal times), else None; binary search over the clip's times,
+    linear if they aren't sorted. Views sample thousands of steps. cache: {id(frames): (frames, times)} for one call."""
+    hit = cache.get(id(fr))
+    if hit is None or hit[0] is not fr:
+        ts = [f["t"] for f in fr]
+        hit = cache[id(fr)] = (fr, ts if all(a <= b for a, b in zip(ts, ts[1:])) else None)
+    ts = hit[1]
+    if ts is None:
+        return max((f for f in fr if f["t"] <= local), key=lambda f: f["t"], default=None)
+    i = bisect.bisect_right(ts, local)
+    return fr[bisect.bisect_left(ts, ts[i - 1])] if i else None
+
+
 def _sample(segs, at, body):
     """Body frames and the used clips' own layers at FPS over [0, at). segs: (start, duration, clip_in, scale, clip)."""
-    frames, last = [], None
+    frames, last, cache = [], None, {}
     layer_tracks = {}  # (clip, layer index) -> frames
     n = int(at * FPS) + 1
     for step in range(n):
@@ -161,9 +176,9 @@ def _sample(segs, at, body):
             name = clip["name"]
             local = clip_in + (T - start) * ts
             fr = clip["frames"]
-            last = max((f for f in fr if f["t"] <= local), key=lambda f: f["t"], default=fr[0] if fr else last)
+            last = _at(fr, local, cache) or (fr[0] if fr else last)
             for i, ly in enumerate(clip.get("layers") or []):
-                g = max((f for f in ly["frames"] if f["t"] <= local), key=lambda f: f["t"], default=None)
+                g = _at(ly["frames"], local, cache)
                 layer_tracks.setdefault((name, i), {"front": ly.get("front"), "frames": [None] * n,  # name: part maps
                                                     **({"name": ly["name"]} if ly.get("name") else {})})["frames"][step] = g
         if last:  # between segments the body holds its last pose

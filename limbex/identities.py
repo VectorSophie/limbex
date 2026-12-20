@@ -89,9 +89,10 @@ def _refs(tree):
 LEAVES = {"Sprite", "SpriteAtlas", "Texture2D", "Material", "Shader", "Mesh", "Font", "AudioClip"}
 
 
-def _reachable(root):
+def _reachable(root, trees=None):
     """Everything the identity's prefab points at, across bundles. Stops at sprites/sheets/textures so a shared
-    sheet doesn't pull in another identity's sprites."""
+    sheet doesn't pull in another identity's sprites. trees: {key: typetree} to keep the parsed trees (an
+    AnimationClip's is large; a caller reading it again would parse it twice)."""
     seen, st = {}, [root]
     while st:
         o = st.pop()
@@ -100,7 +101,10 @@ def _reachable(root):
         seen[_key(o)] = o
         if o.type.name not in LEAVES:
             try:
-                st.extend(_target(o, f, p) for f, p in _refs(o.read_typetree()))
+                tt = o.read_typetree()
+                if trees is not None and o.type.name == "AnimationClip":
+                    trees[_key(o)] = tt
+                st.extend(_target(o, f, p) for f, p in _refs(tt))
             except Exception:
                 pass
     return seen

@@ -1,5 +1,6 @@
 // App shell: backend handshake, first launch, jobs, selection, thumbnails. Screens draw from A.
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,10 +75,21 @@ void refresh_deps(void) { call("deps.status", NULL, on_deps, NULL); }
 static void on_cache(cJSON *res, cJSON *err, void *ud) { (void)ud; if (!err) replace(&A.cache, res); }
 
 // ── catalog
+static bool rescan_after_query;  // a warm launch: show the catalog first, then check for game updates
+void start_rescan(void);
+static int query_seq, query_done;
+bool query_pending(void) { return query_done != query_seq; }  // replies can arrive out of order (a slow category, then a fast search): only the newest counts
+static unsigned khash(const char *s) { unsigned h = 2166136261u; while (*s) h = (h ^ (unsigned char)*s++) * 16777619u; return h; }
 static void on_query(cJSON *res, cJSON *err, void *ud) {
-    (void)ud;
+    int seq = (int)(intptr_t)ud;
+    if (seq != query_seq) return;
+    query_done = seq;
     if (err) { err_push("query", err); return; }
+    double t0 = now_s();
     Card *old = A.cards; int nold = A.ncards;
+    int cap = 1; while (cap < nold * 2) cap <<= 1;  // old cards by key: keep the thumbnails we already have
+    int *idx = malloc(cap * sizeof *idx); for (int i = 0; i < cap; i++) idx[i] = -1;
+    for (int i = 0; i < nold; i++) { unsigned h = khash(old[i].key) & (cap - 1); while (idx[h] >= 0) h = (h + 1) & (cap - 1); idx[h] = i; }
     cJSON *q = cJSON_Duplicate(res, 1);
     int n = cJSON_GetArraySize(q);
     A.cards = calloc(n + 1, sizeof *A.cards); A.ncards = 0;
@@ -85,15 +97,20 @@ static void on_query(cJSON *res, cJSON *err, void *ud) {
         Card *c = &A.cards[A.ncards++];
         c->o = o; c->key = jstr(o, "key");
         jlabel(cJSON_GetObjectItem(o, "names"));
-        for (int i = 0; i < nold; i++)  // keep thumbnails we already have
-            if (!strcmp(old[i].key, c->key)) {
-                for (int v = 0; v < 2; v++) { c->thumb[v] = old[i].thumb[v]; c->thumb_state[v] = old[i].thumb_state[v]; old[i].thumb[v] = NULL; }
-                break;
-            }
+        if (nold) for (unsigned h = khash(c->key) & (cap - 1); idx[h] >= 0; h = (h + 1) & (cap - 1)) {
+            Card *p = &old[idx[h]];
+            if (strcmp(p->key, c->key)) continue;
+            for (int v = 0; v < 2; v++) { c->thumb[v] = p->thumb[v]; c->thumb_state[v] = p->thumb_state[v]; p->thumb[v] = NULL; }
+            break;
+        }
     }
+    free(idx);
     for (int i = 0; i < nold; i++) for (int v = 0; v < 2; v++) free((void *)old[i].thumb[v]);
     free(old);
     cJSON_Delete(A.query); A.query = q;
+    bench_query_seq++; bench_rec("query_apply", (now_s() - t0) * 1000);
+    if (rescan_after_query && !*A.job) start_rescan();  // after the window is usable: it only checks for game updates
+    rescan_after_query = false;
 }
 void refresh_query(void) {
     cJSON *k = kind_obj();
@@ -106,7 +123,7 @@ void refresh_query(void) {
         for (int i = 0; i < A.nfilter; i++) cJSON_AddItemToArray(arr, cJSON_CreateString(A.filter[i]));
     }
     if (*A.search) cJSON_AddStringToObject(p, "search", A.search);
-    call("catalog.query", p, on_query, NULL);
+    call("catalog.query", p, on_query, (void *)(intptr_t)++query_seq);
 }
 static void on_kinds(cJSON *res, cJSON *err, void *ud) {
     (void)ud;
@@ -150,10 +167,10 @@ void set_card_art(const char *key, int v) {
 }
 void want_thumb(Card *c) {
     int v = card_art(c->key);
-    if (c->thumb_state[v] || thumbs_in_flight >= 6) return;
+    if (c->thumb_state[v] || thumbs_in_flight >= 12) return;  // the backend serves the newest first
     c->thumb_state[v] = 1; thumbs_in_flight++;
     cJSON *p = cJSON_CreateObject();
-    cJSON_AddStringToObject(p, "kind", jstr(c->o, "kind"));
+    cJSON_AddStringToObject(p, "kind", jstr(kind_obj(), "kind"));
     cJSON_AddStringToObject(p, "key", c->key);
     if (v) cJSON_AddStringToObject(p, "variant", "ut3");
     ThumbReq *r = malloc(sizeof *r); snprintf(r->key, sizeof r->key, "%s", c->key); r->v = v;
@@ -163,21 +180,43 @@ void want_thumb(Card *c) {
 // ── inspector
 static void on_detail(cJSON *res, cJSON *err, void *ud) {
     char *key = ud;
-    if (!err && !strcmp(key, A.inspect)) { replace(&A.detail, res); jlabel(cJSON_GetObjectItem(res, "names")); }
+    if (!err && !strcmp(key, A.inspect)) { replace(&A.detail, res); jlabel(cJSON_GetObjectItem(res, "names")); bench_detail_seq++; }
     free(key);
 }
 static void on_anim(cJSON *res, cJSON *err, void *ud) {
     char *key = ud;
+    if (err && !strcmp(jstr(err, "code"), "superseded")) { free(key); return; }  // a newer request for it is on its way
     if (!strcmp(key, A.inspect)) {
-        if (err) { err_push("animation", err); replace(&A.anim, NULL); }
+        if (err) { err_push("animation", err); replace(&A.anim, NULL); A.anim = cJSON_CreateObject(); }  // no clips, not "loading" forever
         else replace(&A.anim, res);
+        bench_anim_seq++;
     }
     free(key);
+}
+// ── tabs keep their state: filters, grouping, search, scroll and the inspected entry come back with the tab
+typedef struct { char filter[64][32]; int nfilter, group; char search[96]; float scroll; char inspect[32]; bool used; } TabState;
+static TabState tabs[24];
+void switch_kind(int k) {
+    if (k == A.kind || k < 0 || k >= 24) return;
+    if (A.kind >= 0 && A.kind < 24) {
+        TabState *t = &tabs[A.kind];
+        memcpy(t->filter, A.filter, sizeof t->filter); t->nfilter = A.nfilter; t->group = A.group;
+        snprintf(t->search, sizeof t->search, "%s", A.search); t->scroll = main_scroll_get();
+        snprintf(t->inspect, sizeof t->inspect, "%s", A.inspect); t->used = true;
+    }
+    A.kind = k;
+    TabState *t = &tabs[k];
+    memcpy(A.filter, t->filter, sizeof A.filter); A.nfilter = t->used ? t->nfilter : 0; A.group = t->used ? t->group : 0;
+    snprintf(A.search, sizeof A.search, "%s", t->used ? t->search : "");
+    main_scroll_set(t->used ? t->scroll : 0);
+    A.inspect[0] = 0; replace(&A.detail, NULL); replace(&A.anim, NULL); lines_fetch();  // nothing from the old tab
+    refresh_query();
+    if (t->used && t->inspect[0]) inspect_key(t->inspect);
 }
 void open_entity(const char *kind, const char *key) {  // jump to another tab's entry (an encounter's unit -> Enemies)
     for (int k = 0; k < cJSON_GetArraySize(A.kinds); k++)
         if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, k), "kind"), kind)) {
-            if (A.kind != k) { A.kind = k; A.group = 0; A.nfilter = 0; refresh_query(); }
+            switch_kind(k);
             inspect_key(key);
             return;
         }
@@ -203,7 +242,7 @@ void set_selected(Card *c, bool on) {
     if (!on) return;
     if (A.nsel == A.capsel) A.sel = realloc(A.sel, (A.capsel = A.capsel ? A.capsel * 2 : 64) * sizeof *A.sel);
     Sel *s = &A.sel[A.nsel++];
-    snprintf(s->kind, sizeof s->kind, "%s", jstr(c->o, "kind"));
+    snprintf(s->kind, sizeof s->kind, "%s", jstr(kind_obj(), "kind"));
     snprintf(s->key, sizeof s->key, "%s", c->key);
     const char *f0 = jstr(cJSON_GetArrayItem(cJSON_GetObjectItem(kind_obj(), "facets"), 0), "facet");
     cJSON *v = cJSON_GetArrayItem(cJSON_GetObjectItem(cJSON_GetObjectItem(c->o, "facets"), f0), 0);
@@ -284,8 +323,9 @@ static void on_done(cJSON *ev, void *ud) {
         return;
     }
     if (!strcmp(kind, "rescan")) {
+        bool was_main = A.screen == SCR_MAIN && A.kinds;
         A.screen = SCR_MAIN;
-        load_catalog();
+        if (!was_main || cJSON_IsTrue(cJSON_GetObjectItem(res, "rebuilt"))) load_catalog();  // nothing changed: keep what's shown
         int changed = (int)jnum(res, "changed", 0);
         if (changed) snprintf(A.note, sizeof A.note, T("Game data updated: %d files re-read.", "게임 데이터 갱신: 파일 %d개를 다시 읽었습니다.", "ゲームデータ更新: %d ファイルを再読込。"), changed);
     } else if (!strcmp(kind, "export")) {
@@ -308,9 +348,8 @@ static void on_status(cJSON *res, cJSON *err, void *ud) {
     (void)ud;
     if (err) { err_push("status", err); return; }
     replace(&A.status, res);
-    if (cJSON_IsTrue(cJSON_GetObjectItem(res, "indexed"))) { A.screen = SCR_MAIN; load_catalog(); }
-    else A.screen = SCR_FIRST;
-    if (!*A.job) start_rescan();  // incremental: seconds when nothing changed, and it picks up game updates
+    if (cJSON_IsTrue(cJSON_GetObjectItem(res, "indexed"))) { A.screen = SCR_MAIN; load_catalog(); rescan_after_query = true; }
+    else { A.screen = SCR_FIRST; if (!*A.job) start_rescan(); }
 }
 static void on_env(cJSON *res, cJSON *err, void *ud) {
     (void)ud;
@@ -336,7 +375,7 @@ static void apply_demo(void) {
     demo_applied = true; demo_t = now_s();
     const char *dk = getenv("LIMBEX_DEMO_KIND");  // screenshots of another tab (e.g. ego)
     for (int i = 0; dk && i < cJSON_GetArraySize(A.kinds); i++)
-        if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, i), "kind"), dk) && A.kind != i) { A.kind = i; A.group = 0; refresh_query(); demo_applied = false; return; }
+        if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, i), "kind"), dk) && A.kind != i) { switch_kind(i); demo_applied = false; return; }
     if (!strcmp(A.demo, "kr")) {
         lang = 1; A.group = 2; A.nfilter = 2;
         snprintf(A.filter[0], 32, "7"); snprintf(A.filter[1], 32, "8");
@@ -370,6 +409,7 @@ int app_run(void) {
 #else  // real pixels; ui_frame scales the UI to the monitor (raylib's HiDPI breaks moving between monitors)
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
 #endif
+    bench_init();
     InitWindow(1440, 900, "limbex");
     lines_init();
     float s0 = getenv("LIMBEX_UI_SCALE") ? (float)atof(getenv("LIMBEX_UI_SCALE")) : GetWindowScaleDPI().x;  // same apparent size
@@ -411,6 +451,7 @@ int app_run(void) {
         EndMode2D();
         maybe_shoot();
         EndDrawing();
+        bench_frame();
     }
     ipc_shutdown(3.0);
     lines_close();

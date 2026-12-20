@@ -9,7 +9,7 @@
 #include <string.h>
 
 static cJSON *lines;           // lines.list result for lines_key
-static char lines_key[48];
+static char lines_key[48], lines_kind[24];
 static bool lines_loading;
 static Music music; static bool music_on;
 static int playing = -1, pending = -1;
@@ -27,7 +27,7 @@ static void on_lines(cJSON *res, cJSON *err, void *ud) {
     char *key = ud;
     if (!strcmp(key, A.inspect)) {
         if (lines) cJSON_Delete(lines);
-        lines = err ? NULL : cJSON_Duplicate(cJSON_GetObjectItem(res, "lines"), 1);
+        lines = err ? cJSON_CreateArray() : cJSON_Duplicate(cJSON_GetObjectItem(res, "lines"), 1);  // failed: asked once, not every frame
         if (err) err_push("lines", err);
         lines_loading = false;
     }
@@ -38,6 +38,7 @@ void lines_fetch(void) {  // on inspecting another entry: drop the old list and 
     stop(); scroll = 0;
     if (lines) { cJSON_Delete(lines); lines = NULL; }
     snprintf(lines_key, sizeof lines_key, "%s", A.inspect);
+    snprintf(lines_kind, sizeof lines_kind, "%s", jstr(kind_obj(), "kind"));  // the entry's tab, even after switching tabs
     lines_loading = false;
 }
 
@@ -45,7 +46,7 @@ static void request(void) {
     if (lines_loading || lines || !*A.inspect) return;
     lines_loading = true;
     cJSON *p = cJSON_CreateObject();
-    cJSON_AddStringToObject(p, "kind", jstr(kind_obj(), "kind")); cJSON_AddStringToObject(p, "key", A.inspect);
+    cJSON_AddStringToObject(p, "kind", lines_kind); cJSON_AddStringToObject(p, "key", A.inspect);
     call("lines.list", p, on_lines, strdup(A.inspect));
 }
 

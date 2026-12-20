@@ -171,7 +171,7 @@ static void header(int W, float PAD) {
         for (int k = 0; k < cJSON_GetArraySize(A.kinds); k++) {
             char u[64]; upper(u, jlabel(cJSON_GetObjectItem(cJSON_GetArrayItem(A.kinds, k), "name")), 64);
             Font f = head_or_body(u);
-            if (toggle_text(f, u, sx, 24, 14, A.kind == k)) { A.kind = k; A.group = 0; A.nfilter = 0; scroll_y = 0; refresh_query(); }
+            if (toggle_text(f, u, sx, 24, 14, A.kind == k)) switch_kind(k);
             sx += twidth(f, u, 14) + 18;
         }
         sx += 16;
@@ -478,7 +478,14 @@ static void inspector(Rectangle R) {
         }
         return;
     }
-    if (!A.anim) { text(F_BODY, T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"), x, y + 6, 13, C_DIM); return; }
+    if (!A.anim) {  // the elapsed time shows a long first build is progressing (selecting another entity moves on)
+        static char was[32]; static double t0; char l[96];
+        if (strcmp(was, A.inspect)) { snprintf(was, sizeof was, "%s", A.inspect); t0 = now_s(); }
+        int sec = (int)(now_s() - t0);
+        if (sec < 1) snprintf(l, sizeof l, "%s", T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"));
+        else snprintf(l, sizeof l, T("loading animation… %d s", "애니메이션 불러오는 중… %d초", "アニメーション読込中… %d 秒"), sec);
+        ui_need(l); text(F_BODY, l, x, y + 6, 13, C_DIM); return;
+    }
     int nclips = cJSON_GetArraySize(clips);
     if (!nclips) { text(F_BODY, T("no battle animation", "전투 애니메이션 없음", "戦闘アニメーションなし"), x, y + 6, 13, C_DIM); return; }
     bool present[6] = {0};
@@ -816,6 +823,9 @@ static void export_bar(int W, int H, float PAD, float BOT) {
     if (button(btn, T("EXPORT", "내보내기", "書き出し"), A.nsel > 0 && !bg, true)) start_export();
 }
 
+float main_scroll_get(void) { return scroll_y; }
+void main_scroll_set(float y) { scroll_y = y; }
+void main_scroll_by(float dy) { scroll_y += dy; if (scroll_y < 0) scroll_y = 0; }
 void screen_main(void) {
     int W = ui_w(), H = ui_h();
     const float TOP = 92, RIGHTW = 420, BOT = 64, PAD = 14;
@@ -842,7 +852,7 @@ void screen_main(void) {
             yy += h;
         }
     }
-    if (scroll_y > total - grid.height) scroll_y = total - grid.height;
+    if (!query_pending() && scroll_y > total - grid.height) scroll_y = total - grid.height;  // a restored tab's cards may still be on their way
     if (scroll_y < 0) scroll_y = 0;
     ui_scissor(grid.x, grid.y, grid.width, grid.height);
     float yy = grid.y - scroll_y;

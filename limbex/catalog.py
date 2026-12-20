@@ -8,8 +8,6 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import index, unity
-from .backend.lifetime import worker_init
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS bundle(path TEXT PRIMARY KEY, size INT, mtime INT, sig TEXT);
@@ -22,6 +20,7 @@ CREATE INDEX IF NOT EXISTS dep_bundle ON dep(bundle);
 CREATE TABLE IF NOT EXISTS entity(kind TEXT, key TEXT, names TEXT, sort TEXT, data TEXT, search TEXT, PRIMARY KEY(kind, key));
 CREATE TABLE IF NOT EXISTS facet(kind TEXT, key TEXT, facet TEXT, value TEXT, labels TEXT, source TEXT);
 CREATE INDEX IF NOT EXISTS facet_kf ON facet(kind, facet, value);
+CREATE INDEX IF NOT EXISTS facet_key ON facet(kind, key);
 CREATE TABLE IF NOT EXISTS link(kind TEXT, key TEXT, bundle TEXT, path_id INT, role TEXT);
 CREATE TABLE IF NOT EXISTS preview(kind TEXT, key TEXT, what TEXT, file TEXT, bundles TEXT, sig TEXT, PRIMARY KEY(kind, key, what));
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
@@ -59,12 +58,14 @@ class Catalog:
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.lock = threading.RLock()
         with self.lock:
+            self.db.execute("PRAGMA journal_mode=WAL")  # readers keep the last committed catalog while a rebuild writes
             self.db.executescript(SCHEMA)
 
     # ── physical assets
     def plan_scan(self, cache_dir, game_dir=None):
         """-> {path: (size, mtime_ns)} of bundles to (re)scan. Bundles gone from disk are dropped now; nothing else
         is deleted until its rescan stores new rows, so an interrupted scan leaves every bundle with rows."""
+        from . import index
         files = bundle_files(cache_dir, game_dir)
         stat = {}
         for f in files:
@@ -115,6 +116,8 @@ class Catalog:
 
     def scan(self, cache_dir, game_dir=None, procs=1, progress=None, unity_version=None):
         """Plan, scan, store in this process or a plain pool (CLI/tests; the app schedules scans as budgeted jobs)."""
+        from . import index, unity
+        from .backend.lifetime import worker_init
         todo = self.plan_scan(cache_dir, game_dir)
         done = failed = 0
 
@@ -184,7 +187,16 @@ class Catalog:
     # ── entities
     def put_entities(self, kind, items):
         """items: [(Entity, [Facet])] — replaces every entity of this kind."""
+        self.put_all({kind: items})
+
+    def put_all(self, by_kind):
+        """{kind: [(Entity, [Facet])]}: replaces those kinds in one transaction (never a half-rebuilt catalog)."""
         with self.lock, self.db:
+            for kind, items in by_kind.items():
+                self._put(kind, items)
+
+    def _put(self, kind, items):
+        if True:
             self.db.execute("DELETE FROM entity WHERE kind=?", (kind,))
             self.db.execute("DELETE FROM facet WHERE kind=?", (kind,))
             for e, fs in items:
@@ -196,6 +208,27 @@ class Catalog:
 
     def _row(self, r):
         return {"kind": r[0], "key": r[1], "names": json.loads(r[2]), "sort": json.loads(r[3]), "data": json.loads(r[4])}
+
+    def _where(self, kind, filters, search):
+        q, a = " WHERE kind=?", [kind]
+        for facet, values in (filters or {}).items():
+            if values:
+                q += f" AND key IN (SELECT key FROM facet WHERE kind=? AND facet=? AND value IN ({','.join('?' * len(values))}))"
+                a += [kind, facet, *values]
+        if search:  # substring over the lowercased names and labels: Hangul and kana need no tokenizer at this size
+            q += " AND instr(search, ?) > 0"; a.append(search.lower())
+        return q, a
+
+    def cards(self, kind, filters, search=""):
+        """The grid's rows: key, names, rank and facet values; never the entity data (the inspector asks per entity)."""
+        w, a = self._where(kind, filters, search)
+        with self.lock:
+            rows = list(self.db.execute(f"SELECT key, names, sort, json_extract(data, '$.rank') FROM entity{w}", a))
+            fac = {}
+            for k, f, v in self.db.execute("SELECT key, facet, value FROM facet WHERE kind=? ORDER BY rowid", (kind,)):
+                fac.setdefault(k, {}).setdefault(f, []).append(v)
+        rows.sort(key=lambda r: json.loads(r[2]))
+        return [{"key": k, "names": json.loads(n), "rank": rank, "facets": fac.get(k, {})} for k, n, _, rank in rows]
 
     def query(self, kind, filters, search=""):
         q, a = "SELECT kind, key, names, sort, data FROM entity WHERE kind=?", [kind]
@@ -214,13 +247,22 @@ class Catalog:
             rows = self.db.execute("SELECT key, facet, value, labels, source FROM facet WHERE kind=?", (kind,)).fetchall()
         return [{"key": k, "facet": f, "value": v, "labels": json.loads(l), "source": s} for k, f, v, l, s in rows if keys is None or k in keys]
 
+    def facet_values(self, kind):
+        """[{facet, value, labels, source, count}]: the filter bar's values, counted in SQL (one parse per value)."""
+        with self.lock:
+            rows = self.db.execute("SELECT facet, value, min(labels), min(source), count(*) FROM facet WHERE kind=? "
+                                   "GROUP BY facet, value ORDER BY min(rowid)", (kind,)).fetchall()
+        return [{"facet": f, "value": v, "labels": json.loads(l), "source": s, "count": n} for f, v, l, s, n in rows]
+
     def entity(self, kind, key):
         with self.lock:
             r = self.db.execute("SELECT kind, key, names, sort, data FROM entity WHERE kind=? AND key=?", (kind, key)).fetchone()
         if not r:
             return None
         e = self._row(r)
-        e["facets"] = [{k: v for k, v in f.items() if k != "key"} for f in self.facets(kind, {key})]
+        with self.lock:
+            fs = self.db.execute("SELECT facet, value, labels, source FROM facet WHERE kind=? AND key=? ORDER BY rowid", (kind, key)).fetchall()
+        e["facets"] = [{"facet": f, "value": v, "labels": json.loads(l), "source": s} for f, v, l, s in fs]
         return e
 
     # ── previews
@@ -265,6 +307,7 @@ def load_loc(game_dir, tables, langs=("en", "kr", "jp")):
 
 def load_static(cat, folders):
     """{folder: [entries]} from the game's static-data TextAssets (JSON with a "list")."""
+    from . import unity  # lazily: importing UnityPy costs ~0.5 s the window's first reply shouldn't wait for
     out = {}
     for folder in folders:
         want = {}
@@ -283,10 +326,73 @@ def load_static(cat, folders):
     return out
 
 
-def rebuild_entities(cat, game_dir):
+def _code_sig():
+    """limbex's own code and curated tables: a new version rebuilds the entities it derives."""
+    import hashlib
+    h, root = hashlib.sha1(), Path(__file__).parent
+    for f in sorted([*root.rglob("*.py"), *root.rglob("*.json")]):
+        h.update(f"{f.relative_to(root)}:{f.stat().st_size}:{f.stat().st_mtime_ns}".encode())
+    return h.hexdigest()
+
+
+def entity_inputs(cat, game_dir):
+    """Everything entities are built from: the bundles (their scan signatures), every file of the install
+    (static data, localization, sound banks) and limbex's code. Cheap: one stat walk (~9k files) and one query."""
+    import hashlib
+    h = hashlib.sha1(_code_sig().encode())
+    with cat.lock:
+        for p, sig in cat.db.execute("SELECT path, sig FROM bundle ORDER BY path"):
+            h.update(f"{p}:{sig}\n".encode())
+    for dp, dn, fn in sorted(os.walk(game_dir)):
+        dn.sort()
+        for f in sorted(fn):
+            try:
+                st = os.stat(os.path.join(dp, f))
+            except OSError:
+                continue
+            h.update(f"{dp}/{f}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
+def entities_current(cat, game_dir, sig=None):
+    return cat.meta("entity_inputs") == (sig or entity_inputs(cat, game_dir)) and bool(cat.counts()["entities"])
+
+
+def rebuild_entities(cat, game_dir, force=False):
+    """-> True if rebuilt. Skipped when nothing the entities derive from changed (a warm launch)."""
     from . import kinds
     cat.meta("game", game_dir)  # kinds that read the install (audio banks) need it on the very first build
+    sig = entity_inputs(cat, game_dir)
+    if not force and entities_current(cat, game_dir, sig):
+        return False
+    memo, built = {}, {}  # static tables several kinds read (stage tables, skills) load once per rebuild
     for kind, mod in kinds.REGISTRY.items():
-        static = load_static(cat, mod.STATIC)
+        for t in mod.STATIC:
+            if t not in memo:
+                memo.update(load_static(cat, (t,)))
         loc = load_loc(game_dir, mod.LOC_TABLES)
-        cat.put_entities(kind, [(e, mod.facets(e)) for e in mod.entities(static, loc, cat=cat)])
+        built[kind] = [(e, mod.facets(e)) for e in mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=_Building(cat, built))]
+    cat.put_all(built)
+    cat.meta("entity_inputs", sig)
+    return True
+
+
+class _Building:
+    """The catalog as a kind sees it mid-rebuild: kinds built earlier this run answer queries from memory
+    (Encounters links units to the Enemies entries built just before it), the rest from the database."""
+    def __init__(self, cat, built):
+        self._cat, self._built = cat, built
+
+    def __getattr__(self, name):
+        return getattr(self._cat, name)
+
+    def query(self, kind, filters, search=""):
+        if kind not in self._built or filters or search:
+            return self._cat.query(kind, filters, search)
+        return sorted(({"kind": kind, "key": e.key, "names": e.names, "sort": list(e.sort), "data": e.data} for e, _ in self._built[kind]),
+                      key=lambda r: r["sort"])
+
+
+def rebuild_in_child(path, game_dir, force=False):
+    """Worker entry: rebuild with the child's own connection (the backend keeps serving queries meanwhile)."""
+    return rebuild_entities(Catalog(path), game_dir, force)

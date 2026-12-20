@@ -219,7 +219,8 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
         return {"clips": [], "bundles": [bundle], "partners": []}
     d = Path(dst_dir); d.mkdir(parents=True, exist_ok=True)
     clips, bundles = [], {bundle}
-    reached = identities._reachable(root)
+    parsed = {}  # AnimationClip typetrees the reference walk already parsed
+    reached = identities._reachable(root, parsed)
     c, partners = characters.Characters(chars or {}), {}
     for s, names in identities._clip_use(reached).values():
         role, who = identities.explain(identities._sheet(s)[1], names, False, c, me, sinners, nn)[:2]
@@ -236,9 +237,17 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
     def sprite_png(o, p):
         return sprite_file(identities._target(o, p["m_FileID"], p["m_PathID"]))
 
-    def sprite_file(s):
+    done = {}
+
+    def sprite_file(s):  # each distinct sprite read and measured once (clips share most of their sprites)
         if s is None:
             return None
+        k = identities._key(s)
+        if k not in done:
+            done[k] = _sprite_file(s)
+        return dict(done[k]) if done[k] else None
+
+    def _sprite_file(s):
         bundles.add(unity.CAB_MAP.get(s.assets_file.name.lower(), bundle))
         sd = s.read()
         f = d / f"{s.path_id & 0xffffffffffff:x}.png"
@@ -260,7 +269,7 @@ def make_anim(bundle, path_id, dst_dir, chars=None, me=(), sinners=None, nn=None
         if o.type.name != "AnimationClip":
             continue
         try:
-            floats, fr = clip_tracks(o.read_typetree())
+            floats, fr = clip_tracks(parsed.get(identities._key(o)) or o.read_typetree())
         except Exception:
             continue
         layers = {}
@@ -435,13 +444,14 @@ def skill_timelines(reached, body):
             at += t["duration"]
         if not segs:
             continue
-        frames, last = [], None
+        frames, last, cache = [], None, {}
+        from .animset import _at
         for step in range(int(at * SKILL_FPS) + 1):
             T = step / SKILL_FPS
             seg = max((sg for sg in segs if sg[0] <= T < sg[0] + sg[1]), key=lambda sg: sg[0], default=None)
             if seg:
                 local = seg[2] + (T - seg[0]) * seg[3]
-                last = max((f for f in seg[4] if f["t"] <= local), key=lambda f: f["t"], default=seg[4][0] if seg[4] else last)
+                last = _at(seg[4], local, cache) or (seg[4][0] if seg[4] else last)
             if last:  # between segments the body holds its last pose
                 frames.append(dict(last, t=round(T, 4)))
         out.append({"name": name, "timeline": True, "frames": frames, "effects": sorted(effects, key=lambda e: e["t"])})
@@ -459,12 +469,31 @@ def thumb(cat, kind, key, app_dir, size=256, run=_direct, variant="ut1"):
     hit = cat.preview_get(kind, key, tag)
     if hit:
         return hit
+    return run(build_thumb, cat.path, kind, key, str(app_dir), size, variant)
+
+
+_WCAT = {}
+
+
+def _worker_cat(path):
+    """A preview worker's own connection to the catalog (WAL: reads never wait for the backend's writes)."""
+    from .catalog import Catalog
+    if path not in _WCAT:
+        _WCAT[path] = Catalog(path)
+    return _WCAT[path]
+
+
+def build_thumb(cat_path, kind, key, app_dir, size=256, variant="ut1"):
+    """Worker: find the card art (some kinds open a bundle for that: map composites) and render it. Everything that
+    parses a bundle runs here, never in the backend process, whose threads answer the window."""
+    cat = _worker_cat(cat_path)
+    tag = f"thumb@{VERSION}" + ("" if variant == "ut1" else f":{variant}")
     e = kinds.load(cat, kind, key)
     src = e and kinds.get(kind).thumb_source(cat, e, variant)
     if not src:
         return None
     dst = str(Path(app_dir) / "previews" / kind / key / ("thumb.png" if variant == "ut1" else f"thumb_{variant}.png"))
-    f = run(make_thumb, src[0], src[1], dst, size)
+    f = make_thumb(src[0], src[1], dst, size)
     if f:
         cat.preview_put(kind, key, tag, f, [src[0]])
     return f
@@ -509,6 +538,15 @@ def _anim(cat, kind, key, app_dir, run=_direct):
     hit = cat.preview_get(kind, key, f"anim@{VERSION}")
     if hit:
         return json.loads(Path(hit).read_text(encoding="utf-8"))
+    return run(build_anim, cat.path, kind, key, str(app_dir))
+
+
+def build_anim(cat_path, kind, key, app_dir):
+    """Worker: the whole preview build (every source, assembled stills) in one preview worker."""
+    return _build_anim(_worker_cat(cat_path), kind, key, app_dir)
+
+
+def _build_anim(cat, kind, key, app_dir, run=_direct):
     e = kinds.load(cat, kind, key)
     mod = kinds.get(kind)
     d = Path(app_dir) / "previews" / kind / key / "anim"

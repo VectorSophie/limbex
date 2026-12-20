@@ -6,6 +6,8 @@
 #include "fsutf8.h"
 #include "proc.h"
 #include "ui.h"
+extern double bench_tex_ms;  // bench.c
+static void tex_evict(void); static void tex_pump(void); static unsigned frame_no;  // texture cache, below
 
 int lang;
 Font F_HEAD, F_BODY;
@@ -19,7 +21,7 @@ static const int ui_margin[UI_N] = {26, 22, 20, 22, 30, 0, 8, 0, 0, 0, 16};  // 
 static char head_path[1024], kr_path[1024], jp_path[1024];
 static int *cps, ncps, capcps; static bool cps_dirty; static double last_bake;
 static unsigned char seen_cp[0x110000 / 8];  // which codepoints are already queued for baking
-static int layer_now, layer_top, loads;
+static int layer_now, layer_top;
 
 const char *lang_key(void) { return lang == 1 ? "kr" : lang == 2 ? "jp" : "en"; }
 
@@ -104,7 +106,9 @@ void ui_frame(void) {
     }
     if (cps_dirty && now_s() - last_bake > 0.4) rebake();
     F_BODY = lang == 2 ? f_jp : f_kr;
-    loads = 0;
+    frame_no++;
+    tex_evict();
+    tex_pump();
     layer_top = 0;
 }
 
@@ -197,24 +201,89 @@ void diamond(float x, float y, float s, bool on) {
     }
 }
 
-// ── texture cache (open addressing; a few disk loads per frame so scrolling never stalls)
-typedef struct { char *key; Texture2D tex; bool ok; } Slot;
+// ── texture cache. The window thread only uploads: a decode thread reads and decodes the PNGs (a 2000x1200 map took
+// ~90 ms of one frame), the most recently drawn first, a few at a time so scrolling past never builds a backlog.
+// Bounded by GPU bytes; past the budget the least recently drawn textures go (they reload if seen again).
+typedef struct { char *key; Texture2D tex; char state; unsigned used; size_t bytes; } Slot;  // state: T_*
+enum { T_WANT = 1, T_DECODING, T_OK, T_FAIL };
 #define SLOTS 16384
-static Slot slots[SLOTS]; static int nslots;
+#define TEX_BUDGET ((size_t)384 << 20)  // ~1,000 card thumbnails, or a few long animations at full size
+#define UPLOAD_MS 6.0
+#define DECODING_MAX 3
+static Slot slots[SLOTS]; static int nslots, decoding; static size_t tex_bytes;
+typedef struct { char *key; Image im; } Done;
+static void *qlock; static char *req[DECODING_MAX * 2]; static int nreq; static Done done[DECODING_MAX * 2]; static int ndone;
 static unsigned hash(const char *s) { unsigned h = 2166136261u; while (*s) h = (h ^ (unsigned char)*s++) * 16777619u; return h; }
+static int by_use(const void *a, const void *b) { return (int)(((const Slot *)a)->used - ((const Slot *)b)->used); }
+static Slot *find(const char *p) {
+    for (unsigned h = hash(p) & (SLOTS - 1); slots[h].key; h = (h + 1) & (SLOTS - 1)) if (!strcmp(slots[h].key, p)) return &slots[h];
+    return NULL;
+}
+static const char *ext_of(const char *p) { const char *d = strrchr(p, '.'); return d ? d : ".png"; }
+static void decoder(void *arg) {
+    (void)arg;
+    for (;;) {
+        char *k = NULL;
+        mutex_lock(qlock); if (nreq) k = req[--nreq]; mutex_unlock(qlock);
+        if (!k) { sleep_ms(2); continue; }
+        Image im = {0}; int n; unsigned char *b = fs_read_all(k, &n);
+        if (b) { im = LoadImageFromMemory(ext_of(k), b, n); free(b); }
+        mutex_lock(qlock); done[ndone++] = (Done){k, im}; mutex_unlock(qlock);
+    }
+}
+static void tex_evict(void) {  // at frame start, so no pointer handed out this frame moves
+    if (tex_bytes <= TEX_BUDGET && nslots < SLOTS / 2) return;
+    static Slot keep[SLOTS]; int n = 0;
+    for (int i = 0; i < SLOTS; i++) if (slots[i].key) keep[n++] = slots[i];
+    qsort(keep, n, sizeof *keep, by_use);
+    int i = 0;
+    while (i < n && (tex_bytes > TEX_BUDGET * 3 / 4 || n - i > SLOTS / 4) && frame_no - keep[i].used > 2) {
+        if (keep[i].state == T_OK) UnloadTexture(keep[i].tex);  // a decode in flight finds no slot and is dropped
+        tex_bytes -= keep[i].bytes; free(keep[i].key); i++;
+    }
+    memset(slots, 0, sizeof slots); nslots = 0;
+    for (; i < n; i++) { unsigned h = hash(keep[i].key) & (SLOTS - 1); while (slots[h].key) h = (h + 1) & (SLOTS - 1); slots[h] = keep[i]; nslots++; }
+}
+static void tex_pump(void) {  // once per frame: upload what's decoded (within budget), then ask for more
+    if (!qlock) { qlock = mutex_new(); thread_start(decoder, NULL); }
+    double t0 = now_s();
+    for (;;) {
+        Done d = {0};
+        mutex_lock(qlock); if (ndone && (now_s() - t0) * 1000 < UPLOAD_MS) d = done[--ndone]; mutex_unlock(qlock);
+        if (!d.key) break;
+        decoding--;
+        Slot *sl = find(d.key);
+        if (sl && sl->state == T_DECODING && d.im.data) {
+            sl->tex = LoadTextureFromImage(d.im);
+            if (sl->tex.id) {
+                GenTextureMipmaps(&sl->tex); SetTextureFilter(sl->tex, TEXTURE_FILTER_TRILINEAR);
+                sl->bytes = (size_t)sl->tex.width * sl->tex.height * 4 * 4 / 3; tex_bytes += sl->bytes; sl->state = T_OK;
+            } else sl->state = T_FAIL;
+        } else if (sl && sl->state == T_DECODING) sl->state = T_FAIL;
+        if (d.im.data) UnloadImage(d.im);
+        free(d.key);
+    }
+    bench_tex_ms += (now_s() - t0) * 1000;
+    while (decoding < DECODING_MAX) {  // the most recently drawn wanted texture next; ones scrolled away wait
+        Slot *best = NULL;
+        for (int i = 0; i < SLOTS; i++)
+            if (slots[i].key && slots[i].state == T_WANT && frame_no - slots[i].used <= 2 && (!best || slots[i].used > best->used)) best = &slots[i];
+        if (!best) break;
+        best->state = T_DECODING; decoding++;
+        mutex_lock(qlock); req[nreq++] = strdup(best->key); mutex_unlock(qlock);
+    }
+}
 Texture2D *tex_file(const char *p) {
     if (!p || !*p) return NULL;
-    unsigned h = hash(p) & (SLOTS - 1);
-    while (slots[h].key) {
-        if (!strcmp(slots[h].key, p)) return slots[h].ok ? &slots[h].tex : NULL;
-        h = (h + 1) & (SLOTS - 1);
+    Slot *sl = find(p);
+    if (sl) {
+        sl->used = frame_no;
+        return sl->state == T_OK ? &sl->tex : NULL;
     }
-    if (loads >= 12 || nslots > SLOTS * 3 / 4) return NULL;  // shortcut: never evicts; ~12k images is far above a session's use
-    loads++; nslots++;
-    slots[h].key = strdup(p);
-    slots[h].tex = LoadTextureUtf8(p);
-    if ((slots[h].ok = slots[h].tex.id != 0)) { GenTextureMipmaps(&slots[h].tex); SetTextureFilter(slots[h].tex, TEXTURE_FILTER_TRILINEAR); }
-    return slots[h].ok ? &slots[h].tex : NULL;
+    if (nslots > SLOTS * 3 / 4) return NULL;
+    unsigned h = hash(p) & (SLOTS - 1); while (slots[h].key) h = (h + 1) & (SLOTS - 1);
+    slots[h] = (Slot){.key = strdup(p), .state = T_WANT, .used = frame_no}; nslots++;
+    return NULL;
 }
 
 // ── input

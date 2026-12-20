@@ -34,7 +34,9 @@ BUILTIN_PRESETS = [{"name": "Slay the Spire 2", "builtin": True,
 BACKEND_MB = 800    # this process: catalog, static game data, skin work (measured 745 MB held)
 FRONTEND_MB = 250   # the raylib window: fonts, game UI textures, previews on screen
 PREVIEW_WORKERS, PREVIEW_MB = 2, 900  # measured 660-1083 MB per worker holding bundles
+TRACE = bool(os.environ.get("LIMBEX_TRACE"))
 PREVIEW_IDLE_S = 90  # unused this long: preview workers exit and give their memory back
+ENTITIES_MB = 4300   # the entity rebuild child: static tables, every kind's entities, bundles it opens (measured 4.2 GB peak RSS)
 SCAN_PROCS = 8       # more scan processes mostly add start-up cost (32 s at 8 vs 62 s at 4 for the whole cache)
 
 
@@ -45,9 +47,11 @@ class Server:
         self.app_dir.mkdir(parents=True, exist_ok=True)
         self.wlock = threading.Lock()
         self.pool = ThreadPoolExecutor(16, thread_name_prefix="req")  # previews wait on their pool
-        # grid thumbnails get their own lane, no wider than the preview pool: a cold grid can't hold every request
-        # thread (the clicked card's detail and animation waited behind cards already scrolled away)
-        self.thumbs = ThreadPoolExecutor(PREVIEW_WORKERS, thread_name_prefix="thumb")
+        # grid thumbnails get their own request threads: a cold grid can't hold every request thread (the clicked
+        # card's detail waited behind cards already scrolled away); which preview runs first is PreviewQueue's call
+        self.thumbs = ThreadPoolExecutor(8, thread_name_prefix="thumb")
+        from .prio import PreviewQueue
+        self.pq = PreviewQueue(PREVIEW_WORKERS, self._exec_preview)
         self.jobs = JobManager(self.emit)
         self.cfg_path = self.app_dir / "config.json"
         self.config = dict(DEFAULT_CONFIG)
@@ -139,7 +143,11 @@ class Server:
             self._previews = None
         self.budget.give("previews")
 
-    def run_preview(self, fn, *a):
+    def run_preview(self, fn, *a, lane="thumb"):
+        """Run in a preview worker, by priority (prio.PreviewQueue): lane "select" for the inspected entity."""
+        return self.pq.run(fn, *a, lane=lane)
+
+    def _exec_preview(self, fn, *a):
         from concurrent.futures.process import BrokenProcessPool
         for attempt in (0, 1):  # a crashed worker breaks the pool: start a fresh one once
             try:
@@ -187,9 +195,11 @@ class Server:
         fn = self.methods.get(req.get("method"))
         if not fn:
             return self.emit({"id": rid, "error": {"code": "unknown_method", "message": f"Unknown method {req.get('method')!r}."}})
-        (self.thumbs if req.get("method") == "preview.thumb" else self.pool).submit(self._call, rid, fn, req.get("params") or {})
+        (self.thumbs if req.get("method") == "preview.thumb" else self.pool).submit(self._call, rid, fn, req.get("params") or {},
+                                                                                     req.get("method"), time.perf_counter())
 
-    def _call(self, rid, fn, params):
+    def _call(self, rid, fn, params, name=None, t_in=None):
+        t0 = time.perf_counter()
         try:
             self.emit({"id": rid, "result": fn(self, **params)})
         except Failure as f:
@@ -199,6 +209,12 @@ class Server:
         except Exception as e:
             logging.exception("request failed")
             self.emit({"id": rid, "error": {"code": "internal", "message": f"Something went wrong: {e}"}})
+        finally:
+            if TRACE and t_in is not None:  # LIMBEX_TRACE=1: per request, time queued for a thread and time running
+                t1 = time.perf_counter()
+                with self.wlock, open(self.app_dir / "trace.jsonl", "a", encoding="utf-8") as f:
+                    f.write(json.dumps({"t": round(t1, 3), "method": name, "key": params.get("key") or params.get("kind"),
+                                        "queued_ms": round((t0 - t_in) * 1000, 1), "run_ms": round((t1 - t0) * 1000, 1)}) + "\n")
 
     def run(self, stdin):
         self.emit({"event": "hello", "protocol": PROTOCOL, "engine": ENGINE, "pid": os.getpid()})
@@ -330,16 +346,39 @@ def _rescan(job, s):
         job.log(f"{r['failed']} bundle(s) couldn't be read this time; they'll be retried on the next rescan (details: F1)", "warn")
     unity.use_cab_map(s.catalog.cab_map(), v)
     job.progress("entities", 0, 1)
-    catalog.rebuild_entities(s.catalog, e["game"])
+    rebuilt = not catalog.entities_current(s.catalog, e["game"])
+    if rebuilt:  # in a child process: this one keeps answering the window from the previous catalog (WAL)
+        from concurrent.futures import ProcessPoolExecutor
+        from multiprocessing import get_context
+        s.budget.force("entities", ENTITIES_MB)
+        ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"), initializer=worker_init, initargs=(unity.use_cab_map, (s.catalog.cab_map(), v)))
+        job.pools.append(ex)
+        try:
+            ex.submit(catalog.rebuild_in_child, s.catalog.path, e["game"]).result()
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+            s.budget.give("entities")
+        job.check()
     s.catalog.meta("game", e["game"])
     from .. import skin
     if skin.status(s.app_dir / "skin")["missing"]:
         job.progress("skin", 0, 1)
         skin.extract(s.catalog, s.app_dir / "skin", lambda d, t: job.progress("skin", d, t))
-    with s.plock:  # the asset map may have changed: start a fresh preview pool next time
-        s.drop_previews()
+    if r["changed"]:
+        with s.plock:  # the asset map changed: start a fresh preview pool next time
+            s.drop_previews()
     s.state["ready"] = True
-    return dict(r, entities=s.catalog.counts()["entities"])
+    if rebuilt:
+        s._subs_cache = s._clips_cache = None
+    threading.Thread(target=_warm_lines, args=(s,), daemon=True).start()  # while the user looks at the grid
+    return dict(r, rebuilt=rebuilt, entities=s.catalog.counts()["entities"])
+
+
+def _warm_lines(s):
+    try:
+        _subs(s); _clip_index(s)
+    except Exception:
+        logging.exception("warming subtitles")
 
 
 @method("env.rescan")
@@ -364,9 +403,8 @@ def catalog_kinds(s):
         if not counts.get(k):
             continue
         vals = {}
-        for f in s.catalog.facets(k):
-            v = vals.setdefault(f["facet"], {}).setdefault(f["value"], {"value": f["value"], "labels": f["labels"], "source": f["source"], "count": 0})
-            v["count"] += 1
+        for f in s.catalog.facet_values(k):
+            vals.setdefault(f["facet"], {})[f["value"]] = {"value": f["value"], "labels": f["labels"], "source": f["source"], "count": f["count"]}
         out.append({"kind": k, "name": mod.NAME, "count": counts[k],
                     "facets": [{"facet": f, "values": list(vals.get(f, {}).values())} for f in mod.FACETS],
                     "contents": [{"name": n, "label": l, "default": d} for n, l, d in mod.CONTENTS],
@@ -377,12 +415,7 @@ def catalog_kinds(s):
 
 @method("catalog.query")
 def catalog_query(s, kind, filters=None, search=""):
-    rows = s.catalog.query(kind, filters or {}, search)
-    fac = {}
-    for f in s.catalog.facets(kind, {r["key"] for r in rows}):
-        fac.setdefault(f["key"], {}).setdefault(f["facet"], []).append(f["value"])
-    return [{"kind": r["kind"], "key": r["key"], "names": r["names"], "rank": r["data"].get("rank"),
-             "facets": fac.get(r["key"], {})} for r in rows]
+    return s.catalog.cards(kind, filters or {}, search)
 
 
 @method("entity.detail")
@@ -422,22 +455,31 @@ def preview_thumb(s, kind, key, variant="ut1"):
 def preview_anim(s, kind, key):
     from .. import preview
     _need_ready(s)
-    return preview.anim(s.catalog, kind, key, s.app_dir, run=s.run_preview)
+    from .prio import Superseded
+    try:
+        return preview.anim(s.catalog, kind, key, s.app_dir, run=lambda fn, *a: s.run_preview(fn, *a, lane="select"))
+    except Superseded:
+        raise Failure("superseded", "Another entity was selected before this preview started.")
+
+
+_LINES_LOCK = threading.Lock()  # built once: the Audio tab's first requests arrive together
 
 
 def _subs(s):
     from .. import lines, paths
-    if getattr(s, "_subs_cache", None) is None:
-        s._subs_cache = lines.subtitles(paths.localize_dir(s.catalog.meta("game")))
+    with _LINES_LOCK:
+        if getattr(s, "_subs_cache", None) is None:
+            s._subs_cache = lines.subtitles(paths.localize_dir(s.catalog.meta("game")))
     return s._subs_cache
 
 
 def _clip_index(s):
     """{clip name: (assets bank, subsong index)} over every bank (voice.clip_index, cached in the app folder)."""
     from .. import paths, voice
-    if getattr(s, "_clips_cache", None) is None:
-        idx = voice.clip_index(paths.bank_dirs(s.catalog.meta("game")), s.app_dir, _workers(s))
-        s._clips_cache = {c: (b, i) for b, names in idx.items() for i, c in enumerate(names, 1)}
+    with _LINES_LOCK:
+        if getattr(s, "_clips_cache", None) is None:
+            idx = voice.clip_index(paths.bank_dirs(s.catalog.meta("game")), s.app_dir, _workers(s))
+            s._clips_cache = {c: (b, i) for b, names in idx.items() for i, c in enumerate(names, 1)}
     return s._clips_cache
 
 
