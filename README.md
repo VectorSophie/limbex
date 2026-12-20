@@ -9,7 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows, Linux">
-  <img src="https://img.shields.io/badge/version-0.4.0%20pre--release-8b0000" alt="version 0.4.0, pre-release">
+  <img src="https://img.shields.io/badge/version-0.4.0-8b0000" alt="version 0.4.0">
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 ![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
-> **Status: 0.4.0, pre-release.** Identities, E.G.O and enemies are the supported scope: all 211 identities,
+> **Status: 0.4.0.** Identities, E.G.O and enemies are the supported scope: all 211 identities,
 > 118 E.G.O and 576 enemy entries index, preview and export, checked by an 86-test regression suite run against a
 > real install and a full enemy export audit. NPCs, Story and Audio are experimental tabs. Linux is the development platform;
 > on Windows 11 the build, test suite, package and smoke tests run automatically, and the release package passed

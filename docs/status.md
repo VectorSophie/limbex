@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-20, version 0.4.0 (pre-release). 0.3.0 and 0.4.0rc1 remain published. Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-20, version 0.4.0. The 0.3.0 and 0.4.0rc1 pre-releases remain published. Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 
