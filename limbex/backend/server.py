@@ -184,6 +184,8 @@ class Server:
                 self._catalog.counts()
             except sqlite3.DatabaseError as e:  # damaged: it's a cache, rebuilt from the game; the bad copy stays aside
                 logging.error("catalog damaged (%s): set aside, starting a fresh one", e)
+                if self._catalog is not None:
+                    self._catalog.db.close()  # Windows can't move an open file
                 self._catalog = None
                 stamp = time.strftime("%Y%m%d-%H%M%S")
                 for suf in ("", "-wal", "-shm"):

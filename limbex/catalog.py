@@ -62,6 +62,13 @@ class Catalog:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.lock = threading.RLock()
+        try:
+            self._init_schema()
+        except sqlite3.DatabaseError:
+            self.db.close()  # Windows can't move a file that's still open (the caller sets a damaged catalog aside)
+            raise
+
+    def _init_schema(self):
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL")  # readers keep the last committed catalog while a rebuild writes
             self.db.executescript(SCHEMA)
