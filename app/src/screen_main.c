@@ -31,6 +31,7 @@ static const char *facet_title(const char *f) {
     if (!strcmp(f, "role")) return T("ROLE", "역할", "役割");
     if (!strcmp(f, "function")) return T("FUNCTION", "기능", "機能");
     if (!strcmp(f, "context")) return T("WHERE", "장소", "場所");
+    if (!strcmp(f, "event")) return T("EVENT", "이벤트", "イベント");
     if (!strcmp(f, "tier")) return T("COMMUNITY TIER", "커뮤니티 등급", "コミュニティ分類");
     return f;
 }
@@ -450,7 +451,7 @@ static void inspector(Rectangle R) {
         cJSON_ArrayForEach(f, cJSON_GetObjectItem(d, "facets")) {
             bool assoc = !strcmp(jstr(f, "facet"), "association") || !strcmp(jstr(f, "facet"), "risk") || !strcmp(jstr(f, "facet"), "sin")
                       || !strcmp(jstr(f, "facet"), "abnormality") || !strcmp(jstr(f, "facet"), "class") || !strcmp(jstr(f, "facet"), "mode") || !strcmp(jstr(f, "facet"), "role")
-                      || !strcmp(jstr(f, "facet"), "function") || !strcmp(jstr(f, "facet"), "tier");
+                      || !strcmp(jstr(f, "facet"), "function") || !strcmp(jstr(f, "facet"), "tier") || !strcmp(jstr(f, "facet"), "event");
             if (!assoc && strcmp(jstr(f, "facet"), "trait")) continue;
             const char *l = jlabel(cJSON_GetObjectItem(f, "labels")); float tw = twidth(F_BODY, l, 13);
             if (cx + tw > x + w) { cx = x; cy += 18; }

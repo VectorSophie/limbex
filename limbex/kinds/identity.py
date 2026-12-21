@@ -12,7 +12,7 @@ LINES = True  # its voice lines with subtitles (lines.list)
 STATIC = ("personality", "season-info", "vending-machine", "skill")
 LOC_TABLES = ("Personalities", "UnitKeyword", "AssociationName", "SeasonTitle", "Characters", "Skills")
 NAME = {"en": "Identities", "kr": "인격", "jp": "人格"}
-FACETS = ("sinner", "season", "association", "trait")
+FACETS = ("sinner", "season", "association", "trait", "event")
 SKIP_KEYWORDS = {"SMALL", "BASE_APPEARANCE"}
 CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "jp": "戦闘スプライト"}, True),  # sprite-frame battle animations
             ("skill_icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),

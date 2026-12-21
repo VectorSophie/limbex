@@ -15,7 +15,7 @@ LOC_TABLES = ("Bufs", "BattleKeywords", "Skills", "EGOgift", "PanicInfo", "UserB
               "UserTicket-EGOBg", "GachaTitle", "Announcer")
 LINES = True  # announcers: their voice lines with subtitles (lines.list)
 NAME = {"en": "Resources", "kr": "리소스", "jp": "リソース"}
-FACETS = ("category",)
+FACETS = ("category", "event")
 CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),)
 CATEGORIES = {  # key: (container glob, labels)
     "status": ("*/Buf/*", ("Status effects", "상태 효과", "状態効果")),

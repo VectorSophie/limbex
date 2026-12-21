@@ -175,13 +175,43 @@ plus an older Addressables catalog left in LocalLow (`catalog_S1.json`, build s2
   Backgrounds, Resources, Audio and Encounters; the four collab E.G.O are in E.G.O.
 - **Removed prefabs survive as dependencies.** `1288_LastKnight_Appearance` and the distorted Mayors have no key of
   their own any more; they sit inside the cutscene prefabs `ProduceObject_1288` / `ProduceObject_Mayors` as child
-  objects, not prefabs. The Mayors object is named `1297_DistortedMeyersAppearance` while the units name
+  objects, not prefabs. limbex lists the 123 in-battle cutscene prefabs as Story cutscenes and names, on them, the units
+  whose appearance survives only there (three in this install, all from the collaboration); the stages those units
+  fight in point at the cutscene, never at an Enemies rig. The Mayors object is named `1297_DistortedMeyersAppearance` while the units name
   `…Mayors…`, so even a name lookup misses it.
 - **Dangling references are left in place.** 19 of the 23 collab units name an `appearance` that matches no object,
   stage nodes still name their removed illustrations, story speakers have no model code (Mon3tr) or no art. The
   game never follows them because nothing reachable uses them.
 - **The cache keeps one version per bundle,** so the only history on disk is an old catalog file someone's install
   happened to leave behind; without it, class "referenced but removed" can't be told from "never shipped".
+
+## Releases in file names
+
+- **A release names its files.** Static data ships as `static-data/<table>/<table>-<code>.json`: `enemy-pilgrimage`,
+  `battle-story/storybattle-pilgrimage-normal`, `buff-enemy-a1c5p1`. A code shared by files of three or more tables is
+  a release (an event, a Walpurgis Night `walpu6` / `wp4`, a Canto part `a1c7p2`, a Mirror Dungeon season `mirror6`, a
+  Railway line `refraction3`); numbers and one-table suffixes (`mirrordungeon-battle5-0`) only split a table. limbex's
+  Event facet is built from this (61 releases on 2026-12-21), named by the chapters of the stages each release adds.
+- **Not every table can tell you.** The `part` table (chapters and subchapters) sits whole in its newest file
+  (`part-a1c9p3`), so a subchapter's release comes from its stages, not from its part row.
+- **Nothing marks a release ended.** Its switch rows disappear (event, main-event, gacha) and its data stays; a
+  release that "isn't in the schedule" is indistinguishable from one the schedule simply doesn't list.
+- **An older Addressables catalog shows more churn than removals.** Comparing this install with a May 2026 catalog
+  left in LocalLow, keys vanish for current content too (story-theater images under `SubChapter106/`): files get
+  renamed and repacked, so a missing key alone isn't evidence of removed content. `tools/event_report.py` lists them
+  as "removed or renamed".
+
+## Story dialogue
+
+- **Dialogue outlives its story's other assets.** 999 stories have text in `Localize/<lang>/StoryData`. The story
+  theater places 667 (chapter, subchapter, order, node, Before / After), identity stories 188; 14 are reachable only
+  through a stage's `story` field (the collaboration's PC01A…, after its theater entries went); 130 nothing names
+  (in-battle interludes `…I`, Canto X RPG scenes, six collaboration `PC…B`). limbex places those by their id family
+  (`PC02B` with `PC01A`), marked inferred, or lists them unplaced.
+- **A line's speaker is a model code** (often a Korean name, `아미야`), named through ScenarioModelCodes; story
+  characters (the standing art) carry the same codes, which is how a speaker without art shows.
+- **Voices hang off a separate script:** `Story/Effect/<story>.json` names a clip per line; a story without it has no
+  voice in the install, whatever its text says.
 
 ## Story and NPCs
 

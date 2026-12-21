@@ -14,7 +14,7 @@ def test_ego_entities_and_facets():
     f = {x.facet: x for x in ego.facets(a)}
     assert f["sinner"].value == "1" and f["risk"].value == "ZAYIN" and f["season"].value == "1"  # base: launch season
     assert {x.facet: x.value for x in ego.facets(b)}["season"] == "8000"                          # collaboration
-    assert ego.FACETS == ("sinner", "season", "risk", "abnormality")
+    assert ego.FACETS == ("sinner", "season", "risk", "abnormality", "event")
 
 
 def test_ego_card_art_awaken_and_corrosion():

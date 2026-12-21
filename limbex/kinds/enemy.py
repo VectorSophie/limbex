@@ -15,7 +15,7 @@ STATIC = ("enemy", "abnormality-unit", "assistant", "abnormality-part", "skill",
 LOC_TABLES = ("StageChapterText", "Enemies", "Assist", "AbnormalityGuides", "UnitKeyword", "AssociationName", "UnlockCode", "MirrorDungeonTheme",
               "Personalities", "Skills")
 NAME = {"en": "Enemies", "kr": "적", "jp": "敵"}
-FACETS = ("mode", "class", "function", "role", "tier", "format", "association", "risk", "sin", "trait")
+FACETS = ("mode", "class", "function", "role", "tier", "format", "association", "risk", "sin", "trait", "event")
 MODES = {"story": ("Story", "스토리", "ストーリー"), "mirror_dungeon": ("Mirror Dungeon", "거울 던전", "鏡ダンジョン"),
          "railway": ("Refraction Railway", "거울 굴절철도", "鏡屈折鉄道"), "reflectrial": ("Reflectrial", "Reflectrial", "Reflectrial"),
          "schemacraft": ("Schemacraft", "Schemacraft", "Schemacraft"), "luxcavation": ("Luxcavation", "광산", "採光"),

@@ -58,7 +58,12 @@ limbex shows which folder is missing and a button to choose it.
 - **Encounters** lists every stage by mode and where it is (a Canto, a Mirror Dungeon theme pack, a Railway line, a
   Reflectrial raid, a Schemacraft floor). The inspector shows its waves: the battle map, then each unit with count,
   level and place; click a unit to open its Enemies entry.
-- **Story** has a Characters type: standing art with an **Expression** row (each expression assembled on the body).
+- **Story** has a Characters type (standing art with an **Expression** row), **Cutscenes** (in-battle cutscene prefabs)
+  and **Dialogue**: every story whose text survives, retired events included, with its lines in order and what else
+  survives said plainly (voiced or not, speakers without standing art). Click a line to read it in full; voiced lines
+  play.
+- The **Event** facet groups entries by the release that added them (an event, a Walpurgis Night, a Canto part, a
+  Mirror Dungeon season), across tabs.
 - **Backgrounds** holds the battle maps (as the game flattens them) and story backgrounds; **Resources** the
   interface art by category (status effects, skill icons, E.G.O gifts, banners, announcers…), named in your
   language.

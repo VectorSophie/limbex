@@ -15,7 +15,7 @@ STATIC = ("battle-story", "battle-ab", "battle-dungeon", "battle-mirrordungeon",
           "battle-exp-dungeon", "battle-thread-dungeon")
 LOC_TABLES = ()
 NAME = {"en": "Backgrounds", "kr": "배경", "jp": "背景"}
-FACETS = ("type", "mode", "episode")
+FACETS = ("type", "mode", "episode", "event")
 CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),
             ("layers", {"en": "Map layers", "kr": "맵 레이어", "jp": "マップレイヤー"}, True))
 TYPES = {"battle": {"en": "Battle maps", "kr": "전투 맵", "jp": "戦闘マップ"}, "story": {"en": "Story backgrounds", "kr": "스토리 배경", "jp": "ストーリー背景"}}

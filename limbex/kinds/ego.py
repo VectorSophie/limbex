@@ -9,7 +9,7 @@ KIND = "ego"
 STATIC = ("ego", "season-info", "skill")
 LOC_TABLES = ("Egos", "SeasonTitle", "Characters")
 NAME = {"en": "E.G.O", "kr": "E.G.O", "jp": "E.G.O"}
-FACETS = ("sinner", "season", "risk", "abnormality")
+FACETS = ("sinner", "season", "risk", "abnormality", "event")
 RISK = ("ZAYIN", "TETH", "HE", "WAW", "ALEPH")
 CONTENTS = (("art", {"en": "Art", "kr": "아트", "jp": "アート"}, True),
             ("icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),

@@ -2,6 +2,7 @@
 and cached previews tied to the bundles they came from (a game update invalidates only what it touched)."""
 import json
 import os
+import re
 import sqlite3
 import threading
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -343,14 +344,20 @@ def load_loc(game_dir, tables, langs=("en", "kr", "jp")):
     return out
 
 
+SOURCES = {}  # id(static row) -> the release code of the file it came from (events.code), for the event facet
+TOKENS = set()  # release codes of this install's static-data file names (events.release_tokens), set per rebuild
+
+
 def load_static(cat, folders):
-    """{folder: [entries]} from the game's static-data TextAssets (JSON with a "list")."""
-    from . import unity  # lazily: importing UnityPy costs ~0.5 s the window's first reply shouldn't wait for
+    """{folder: [entries]} from the game's static-data TextAssets (JSON with a "list"); each row's release code goes
+    to SOURCES."""
+    from . import events, unity  # lazily: importing UnityPy costs ~0.5 s the window's first reply shouldn't wait for
     out = {}
     for folder in folders:
-        want = {}
-        for b, pid, *_ in cat.select(type="TextAsset", container_glob=f"*/static-data/{folder}/*"):
+        want, codes = {}, {}
+        for b, pid, _, _, cont in cat.select(type="TextAsset", container_glob=f"*/static-data/{folder}/*"):
             want.setdefault(b, set()).add(pid)
+            codes[(b, pid)] = events.code(folder, os.path.basename(cont).rsplit(".", 1)[0], TOKENS)
         items = out.setdefault(folder, [])
         for b, pids in want.items():
             for o in unity.load(b).objects:
@@ -360,7 +367,12 @@ def load_static(cat, folders):
                         d = json.loads(s if isinstance(s, str) else s.decode("utf-8-sig"))
                     except ValueError:
                         continue
-                    items += d.get("list", []) if isinstance(d, dict) else []
+                    rows = d.get("list", []) if isinstance(d, dict) else []
+                    if codes.get((b, o.path_id)):
+                        for r in rows:
+                            if isinstance(r, dict):
+                                SOURCES[id(r)] = codes[(b, o.path_id)]
+                    items += rows
     return out
 
 
@@ -403,13 +415,25 @@ def rebuild_entities(cat, game_dir, force=False):
     sig = entity_inputs(cat, game_dir)
     if not force and entities_current(cat, game_dir, sig):
         return False
+    from . import events
+    SOURCES.clear(); TOKENS.clear()
+    static_files = []
+    for r in cat.select(type="TextAsset", container_glob="*/static-data/*"):
+        m = re.search(r"/static-data/([^/]+)/([^/]+)\.json$", r[4], re.I)
+        if m:
+            static_files.append((m[1], m[2]))
+    TOKENS.update(events.release_tokens(static_files))
     memo, built = {}, {}  # static tables several kinds read (stage tables, skills) load once per rebuild
+    for t in events.STATIC:
+        memo.update(load_static(cat, (t,)))
+    ev = events.Tagger(memo, SOURCES, load_loc(game_dir, events.LOC_TABLES))
     for kind, mod in kinds.REGISTRY.items():
         for t in mod.STATIC:
             if t not in memo:
                 memo.update(load_static(cat, (t,)))
         loc = load_loc(game_dir, mod.LOC_TABLES)
-        built[kind] = [(e, mod.facets(e)) for e in mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=_Building(cat, built))]
+        ents = mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=_Building(cat, built))
+        built[kind] = [(e, mod.facets(e) + ev.facets(kind, e)) for e in ents]
     cat.put_all(built, only=True)
     cat.meta("entity_inputs", sig)
     return True

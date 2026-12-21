@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 — in development
+
+- **Story dialogue from the text itself:** every story with surviving dialogue is a Story entry (999), placed by the
+  story theater, identity stories, a stage's story reference or its id family (inferred, marked), else unplaced;
+  retired events included (the Arknights collaboration's 19 stories). The inspector says whether a voice and the
+  speakers' standing art survive; export writes text and JSON per language and subtitles for voiced stories.
+- **Cutscenes:** the 123 in-battle cutscene prefabs as Story entries; units whose battle prefab is gone but whose
+  appearance survives inside one (the Last Knight; the distorted Mayors, stored as "Meyers", matched by id) are named
+  on it and linked from their stages as cutscene art, not as a combat rig.
+- **Event facet** across Enemies, E.G.O, Identities, Story, Audio, Backgrounds, Resources and Encounters, from the
+  release codes in the game's static-data file names, named by their stages' chapters (61 releases). It groups; it
+  never calls an event retired. `tools/event_report.py` lists per release what survives and what is missing or
+  dangling (`docs/event-report.md`), with an older Addressables catalog as optional supplementary evidence.
+- A damaged catalog is set aside and rebuilt instead of hanging the window.
+
 ## 0.5.0 — 2026-12-21
 
 ### Responsiveness

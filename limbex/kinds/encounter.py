@@ -16,7 +16,7 @@ STATIC = ("enemy", "abnormality-unit", "assistant", "schema-craft", "schema-craf
           "battle-mirrordungeon", "battle-railway-dungeon", "battle-bossraid", "battle-exp-dungeon", "battle-thread-dungeon")
 LOC_TABLES = ("StageChapterText", "UnlockCode", "MirrorDungeonTheme", "StageNode", "Enemies", "Assist")
 NAME = {"en": "Encounters", "kr": "전투", "jp": "戦闘"}
-FACETS = ("mode", "context", "role")
+FACETS = ("mode", "context", "role", "event")
 CONTENTS = (("images", {"en": "Battle map", "kr": "전투 맵", "jp": "戦闘マップ"}, True),
             ("data", {"en": "Stage data (JSON)", "kr": "스테이지 데이터 (JSON)", "jp": "ステージデータ (JSON)"}, True),
             ("units", {"en": "Enemies (complete)", "kr": "적 (전체)", "jp": "敵 (すべて)"}, False))

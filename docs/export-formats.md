@@ -75,7 +75,15 @@ Story/Characters/<file name>/
   poses/<expression>.png           each expression assembled on the body (the game's own layer positions and order)
   parts/<layer>.png                every layer: the body, each face_* patch (the pivot marker is left out)
 Story/Spine/<scene>/               a story Spine scene: skeleton, atlas, pages (and .skel when converting)
+Story/Cutscenes/<prefab>/          an in-battle cutscene's sprites and animations (the prefab pipeline's layout)
+Story/Dialogue/<episode>/
+  <story>.txt  .kr.txt  .jp.txt    the lines in order, places as headings, "Speaker: line"
+  <story>.json                     the same with every language, speakers, places, voice clips, and where it was placed
+  <story>.srt  .kr.srt  .jp.srt    voiced stories only: the voiced lines, timed back to back over their clips
 ```
+
+The subtitles follow the voice clips in order (what plays if the clips are played one after another); the game times
+a scene by its script, which limbex doesn't simulate. A story without a voice gets text and JSON only.
 
 ## Backgrounds
 

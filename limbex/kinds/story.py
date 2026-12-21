@@ -14,7 +14,7 @@ STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality",
 DIALOGUE_STAGES = ("battle-story", "battle-ab", "battle-dungeon")
 LOC_TABLES = ("StageChapterText", "UnlockCode", "StageNode")
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
-FACETS = ("type", "episode")
+FACETS = ("type", "episode", "event")
 LINES = True  # dialogue: every line, with its voice where one survives
 CONTENTS = (("dialogue", {"en": "Dialogue (text, JSON, subtitles)", "kr": "대사 (텍스트, JSON, 자막)", "jp": "セリフ (テキスト, JSON, 字幕)"}, True),
             ("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),

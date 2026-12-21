@@ -1,5 +1,5 @@
 """Extract a Limbus Company sinner's art, animations and voice from your own game install."""
-__version__ = "0.5.0"
+__version__ = "0.5.1.dev0"
 
 
 def _fmod_stub():

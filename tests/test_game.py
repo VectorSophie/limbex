@@ -1248,3 +1248,19 @@ def test_cutscene_only_appearances_are_found_and_cross_referenced_not_passed_off
                        for x in enc for w in x["data"]["waves"] for u in w["units"] if u["id"] == 1288)
     _, man = _export(game_catalog, ["cutscene/ProduceObject_1288"], tmp_path / "x", kind="story")
     assert any(f["path"].endswith(".png") for it in man["items"] for f in it["files"])
+
+
+def test_event_facet_groups_a_release_across_categories_from_its_data_files(game_catalog):
+    """The Event facet: rows keep the release code of the static-data file they came from (enemy-pilgrimage.json);
+    the collaboration's stages, enemies, dialogue, maps and announcer all group under "Pilgrimage of Compassion",
+    named from its own subchapters. Nothing is called retired."""
+    from limbex import catalog
+    catalog.rebuild_entities(game_catalog, GAME)
+    def tagged(kind, code="pilgrimage"):
+        return [x["key"] for x in game_catalog.query(kind, {"event": [code]})]
+    assert any(k.endswith("/912001") for k in tagged("encounter"))
+    assert "dialogue/PC01A" in tagged("story") and "cutscene/ProduceObject_1288" in tagged("story")  # no Enemies: no battle prefab left
+    assert any("Cp8.5-2" in k for k in tagged("background")) and any("Amiya" in k for k in tagged("resource"))
+    labels = {f["value"]: f["labels"]["en"] for f in game_catalog.facet_values("encounter") if f["facet"] == "event"}
+    assert labels["pilgrimage"] == "Pilgrimage of Compassion" and len(labels) > 10
+    assert not any("retired" in l.lower() for l in labels.values())
