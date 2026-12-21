@@ -207,6 +207,8 @@ class Server:
         except TypeError as e:
             self.emit({"id": rid, "error": {"code": "bad_request", "message": str(e)}})
         except Exception as e:
+            if self.state.get("shutdown"):  # requests still queued when the window closed: nobody is waiting for them
+                return
             logging.exception("request failed")
             self.emit({"id": rid, "error": {"code": "internal", "message": f"Something went wrong: {e}"}})
         finally:
@@ -222,6 +224,7 @@ class Server:
             if self.state.get("shutdown"):
                 break
             self.handle(line)
+        self.state["shutdown"] = True  # stdin closed (the window went): queued requests end quietly
         self.jobs.shutdown()
         if self._previews:
             for p in list((getattr(self._previews, "_processes", None) or {}).values()):
