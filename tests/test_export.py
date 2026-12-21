@@ -257,3 +257,23 @@ def test_selections_expand_to_what_they_reference_each_written_once(fake, tmp_pa
     keys = [(i["kind"], i["key"]) for i in json.loads((tmp_path / "out" / "limbex-manifest.json").read_text(encoding="utf-8"))["items"]]
     assert sorted(keys) == [("fake", "b"), ("fake", "c"), ("parent", "p1"), ("parent", "p2")] and r["written"] == 4
     assert export.plan(cat, sel, export.Options())["items"] == 4
+
+
+def test_progress_reporting_never_fails_an_export(fake, tmp_path, monkeypatch):
+    """Windows refuses to replace a file another process has open: the export child's progress file, read by the
+    backend at that moment, made every export fail with an access-denied 'couldn't write' error (0.5.1rc1)."""
+    import os as _os
+    cat, _ = fake
+    real = _os.replace
+
+    def deny(a, b):
+        if str(b).endswith(".json") and "progress" in str(b):
+            raise PermissionError(13, "Access is denied")
+        return real(a, b)
+    monkeypatch.setattr(_os, "replace", deny)
+    from limbex.backend import scheduler
+    real_sched = scheduler.Scheduler
+    monkeypatch.setattr(scheduler, "Scheduler", lambda *a, **k: real_sched(1, 8000, {}, executor=lambda n: ThreadPoolExecutor(n)))
+    r = export.run_in_child(cat.path, SEL, {}, str(tmp_path / "out"), 8000, 1, None, "j8", str(tmp_path / "progress.json"),
+                            str(tmp_path / "cancel"), "2022.3.0f1")
+    assert r["written"] == 3 and not r["failed"]

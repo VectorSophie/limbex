@@ -282,9 +282,12 @@ def run_in_child(cat_path, selection, options, out_dir, budget_mb, workers, conv
         if stage != "export" or _t.time() - last[0] > 0.2 or done == total:
             last[0] = _t.time()
             tmp = progress_file + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                _json.dump({"stage": stage, "done": done, "total": total, "note": note}, f)
-            os.replace(tmp, progress_file)
+            try:  # best effort: on Windows the backend reading the file at that moment makes the replace fail
+                with open(tmp, "w", encoding="utf-8") as f:
+                    _json.dump({"stage": stage, "done": done, "total": total, "note": note}, f)
+                os.replace(tmp, progress_file)
+            except OSError:
+                pass
     sched = Scheduler(workers, budget_mb, {}, initializer=worker_init, initargs=(unity.use_cab_map, (cat.cab_map(), unity_version)))
     sched.waiting = lambda need, have: progress("memory", 0, 0, "" if need is None else
                                                 f"Waiting for memory: the next step needs about {need / 1000:.1f} GB and {have / 1000:.1f} GB is available.")
