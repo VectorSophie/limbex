@@ -36,7 +36,7 @@ FRONTEND_MB = 250   # the raylib window: fonts, game UI textures, previews on sc
 PREVIEW_WORKERS, PREVIEW_MB = 2, 900  # measured 660-1083 MB per worker holding bundles
 TRACE = bool(os.environ.get("LIMBEX_TRACE"))
 PREVIEW_IDLE_S = 90  # unused this long: preview workers exit and give their memory back
-ENTITIES_MB = 4300   # the entity rebuild child: static tables, every kind's entities, bundles it opens (measured 4.2 GB peak RSS)
+ENTITIES_MB = 4700   # the entity rebuild child: static tables, every kind's entities, dialogue, bundles it opens (measured 4.6 GB peak RSS, 0.5.1)
 SCAN_PROCS = 8       # more scan processes mostly add start-up cost (32 s at 8 vs 62 s at 4 for the whole cache)
 
 
