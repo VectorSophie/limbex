@@ -453,6 +453,26 @@ static void inspector(Rectangle R) {
         }
         y = boss_lines(data, x, cy + 22, w) + 6;
         if (!strcmp(jstr(kind_obj(), "kind"), "encounter")) { encounter_lines(data, x, y, w, R.y + R.height - 40); return; }
+        if (!strcmp(jstr(data, "type"), "dialogue")) {  // text first: what survives besides it is said, not implied by blanks
+            char l[320]; const char *ep = jstr(data, "episode_name"), *basis = jstr(data, "basis");
+            snprintf(l, sizeof l, "%s%s", *ep ? ep : T("No episode in the data", "데이터에 에피소드 없음", "データにエピソードなし"),
+                     !strcmp(basis, "family") ? T(" (placed by its id, inferred)", " (ID로 추정 배치)", " (IDから推定)") :
+                     !strcmp(basis, "stage") ? T(" (from its stage)", " (스테이지 기준)", " (ステージから)") : "");
+            ui_need(l); text(F_BODY, l, x, y, 13, C_TEXT); y += 18;
+            int nl = (int)jnum(data, "lines", 0); char langs[32] = ""; cJSON *g;
+            cJSON_ArrayForEach(g, cJSON_GetObjectItem(data, "langs")) { strcat(langs, " "); strncat(langs, g->valuestring, 3); }
+            snprintf(l, sizeof l, T("%d lines ·%s · %s", "대사 %d줄 ·%s · %s", "セリフ %d行 ·%s · %s"), nl, langs,
+                     cJSON_IsTrue(cJSON_GetObjectItem(data, "voiced")) ? T("voiced", "음성 있음", "ボイスあり") : T("no voice in this install", "이 설치본에 음성 없음", "このインストールにボイスなし"));
+            ui_need(l); text(F_BODY, l, x, y, 13, C_DIM); y += 18;
+            cJSON *miss = cJSON_GetObjectItem(data, "missing_art");
+            if (cJSON_GetArraySize(miss)) {
+                int n = snprintf(l, sizeof l, "%s", T("No standing art: ", "스탠딩 없음: ", "立ち絵なし: "));
+                cJSON_ArrayForEach(g, miss) if (n < (int)sizeof l - 40) n += snprintf(l + n, sizeof l - n, "%s%s", g == miss->child ? "" : ", ", g->valuestring);
+                ui_need(l); text_clip(F_BODY, l, x, y, 13, w, C_DIM); y += 18;
+            }
+            lines_view(x, y + 6, w, R.y + R.height - y - 24);
+            return;
+        }
     } else y += 98;
 
     bool has_lines = cJSON_IsTrue(cJSON_GetObjectItem(kind_obj(), "lines"));

@@ -12,7 +12,7 @@ static cJSON *lines;           // lines.list result for lines_key
 static char lines_key[KEYLEN], lines_kind[24];
 static bool lines_loading;
 static Music music; static bool music_on;
-static int playing = -1, pending = -1;
+static int playing = -1, pending = -1, shown = -1;  // shown: a clicked line read in full (dialogue without a voice)
 static float scroll;
 
 void lines_init(void) { InitAudioDevice(); }
@@ -35,7 +35,7 @@ static void on_lines(cJSON *res, cJSON *err, void *ud) {
 }
 
 void lines_fetch(void) {  // on inspecting another entry: drop the old list and any playing clip
-    stop(); scroll = 0;
+    stop(); scroll = 0; shown = -1;
     if (lines) { cJSON_Delete(lines); lines = NULL; }
     snprintf(lines_key, sizeof lines_key, "%s", A.inspect);
     snprintf(lines_kind, sizeof lines_kind, "%s", jstr(kind_obj(), "kind"));  // the entry's tab, even after switching tabs
@@ -90,15 +90,17 @@ static float wrap(const char *s, float x, float y, float w, float size, Color c,
 void lines_view(float x, float y, float w, float h) {
     float y0 = y;
     request();
-    if (!IsAudioDeviceReady()) {
+    if (!lines) { text(F_BODY, T("loading lines…", "대사 불러오는 중…", "セリフ読込中…"), x, y + 6, 13, C_DIM); return; }
+    int n = cJSON_GetArraySize(lines);
+    bool any_voice = false; cJSON *it; cJSON_ArrayForEach(it, lines) if (*jstr(it, "bank")) { any_voice = true; break; }
+    if (any_voice && !IsAudioDeviceReady()) {  // text-only dialogue has nothing to play anyway
         const char *t = T("No audio device: lines can't play here.", "오디오 장치가 없어 재생할 수 없습니다.", "オーディオデバイスがないため再生できません。");
         ui_need(t); text(F_BODY, t, x, y, 13, C_DIM); y += 20;
     }
-    if (!lines) { text(F_BODY, T("loading lines…", "대사 불러오는 중…", "セリフ読込中…"), x, y + 6, 13, C_DIM); return; }
-    int n = cJSON_GetArraySize(lines);
     if (!n) { text(F_BODY, T("no lines", "대사 없음", "セリフなし"), x, y + 6, 13, C_DIM); return; }
-    if (playing >= 0) {  // the playing line's subtitle, in full
-        cJSON *o = cJSON_GetArrayItem(lines, playing);
+    int full = playing >= 0 ? playing : shown;
+    if (full >= 0 && full < n) {  // the playing (or clicked) line, in full
+        cJSON *o = cJSON_GetArrayItem(lines, full);
         cJSON *sp = cJSON_GetObjectItem(o, "speaker");
         if (cJSON_IsObject(sp)) { const char *who = jlabel(sp); ui_need(who); text(F_BODY, who, x, y, 13, C_ORANGE); y += 18; }
         const char *t = text_of(o);
@@ -115,11 +117,13 @@ void lines_view(float x, float y, float w, float h) {
         float ry = y + i * rowh - scroll;
         if (ry > bottom) break;
         cJSON *o = cJSON_GetArrayItem(lines, i);
-        bool on = i == playing, wait = i == pending;
+        bool on = i == playing, wait = i == pending, voiced = *jstr(o, "bank");
         Rectangle pb = {x, ry + 4, 18, 18};
-        if (on) { DrawRectangle(pb.x + 4, pb.y + 3, 4, 12, C_ORANGE); DrawRectangle(pb.x + 11, pb.y + 3, 4, 12, C_ORANGE); }
+        if (!voiced) { if (i == shown) DrawRectangle(pb.x + 4, pb.y + 4, 3, 14, C_ORANGE); }  // text only: no play button
+        else if (on) { DrawRectangle(pb.x + 4, pb.y + 3, 4, 12, C_ORANGE); DrawRectangle(pb.x + 11, pb.y + 3, 4, 12, C_ORANGE); }
         else DrawTriangle((Vector2){pb.x + 4, pb.y + 2}, (Vector2){pb.x + 4, pb.y + 16}, (Vector2){pb.x + 16, pb.y + 9}, hit(pb) ? C_ORANGE : (wait ? C_DIM : C_CREAM));
-        if (IsAudioDeviceReady() && hit((Rectangle){x, ry, w, rowh - 2}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (hit((Rectangle){x, ry, w, rowh - 2}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) shown = i;  // read it in full above
+        if (voiced && IsAudioDeviceReady() && hit((Rectangle){x, ry, w, rowh - 2}) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             if (on) stop();
             else {
                 pending = i;

@@ -10,13 +10,17 @@ from . import ContentGroup, Entity, Facet, Job
 from .. import unity
 
 KIND = "story"
-STATIC = ()
-LOC_TABLES = ()
+STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part")  # dialogue placement (+ stage refs below)
+DIALOGUE_STAGES = ("battle-story", "battle-ab", "battle-dungeon")
+LOC_TABLES = ("StageChapterText", "UnlockCode", "StageNode")
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
 FACETS = ("type", "episode")
-CONTENTS = (("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),
+LINES = True  # dialogue: every line, with its voice where one survives
+CONTENTS = (("dialogue", {"en": "Dialogue (text, JSON, subtitles)", "kr": "대사 (텍스트, JSON, 자막)", "jp": "セリフ (テキスト, JSON, 字幕)"}, True),
+            ("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),
             ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
-TYPES = {"Character": ("character", {"en": "Characters", "kr": "캐릭터", "jp": "キャラクター"}),
+TYPES = {"Dialogue": ("dialogue", {"en": "Dialogue", "kr": "대사", "jp": "セリフ"}),
+         "Character": ("character", {"en": "Characters", "kr": "캐릭터", "jp": "キャラクター"}),
          "Spine": ("spine", {"en": "Story Spine", "kr": "스토리 스파인", "jp": "ストーリーSpine"}),
          "CG": ("cg", {"en": "CG", "kr": "CG", "jp": "CG"}), "StandingModel": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"}),
          "StandingSprite": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"})}
@@ -80,7 +84,48 @@ def entities(static, loc, cat=None):
         name = g["folder"].removesuffix(".psb").replace("_", " ")
         out.append(Entity(KIND, k, {"en": ("CG " if g["type"] == "cg" else "") + name},
                           (g["type"] != "cg", int(ep[1]) if ep else 99, g["folder"]), dict(g, episode=int(ep[1]) if ep else None)))
-    return out + (_characters(cat) + _spines(cat) if cat is not None else [])
+    chars = _characters(cat) if cat is not None else []
+    return out + chars + (_spines(cat) if cat is not None else []) + _dialogues(static, loc, cat, chars)
+
+
+def _dialogues(static, loc, cat, chars):
+    """One Dialogue entry per story whose text survives (limbex/dialogue.py places it), with what else survives said
+    separately: voiced (a Story/Effect script names its clips) and speakers whose standing art is missing."""
+    from .. import dialogue, encounters, lines, paths
+    game = cat.meta("game") if cat is not None else None
+    if not game:
+        return []
+    locdir = paths.localize_dir(game)
+    ids = sorted({re.sub(r"^[A-Z]{2}_|\.json$", "", os.path.basename(f)) for lang in ("en", "kr", "jp")
+                  for f in (locdir / lang / "StoryData").glob(f"{lang.upper()}_*.json")})
+    stage_sub = {n.get("stageId"): sc["id"] for p in static.get("part", []) for sc in p.get("subchapterList") or []
+                 for n in sc.get("stageNodeList") or []}
+    if cat is not None:
+        from ..catalog import load_static
+        static = dict(static, **load_static(cat, DIALOGUE_STAGES))
+    idn = {int(e["key"]): e["names"] for e in (cat.query("identity", {}) if cat is not None else []) if e["key"].isdigit()}
+    placed = dialogue.place(ids, static, encounters.chapters(static, loc), stage_sub, idn)
+    voiced = {os.path.basename(r[4])[:-5] for r in (cat.select(type="TextAsset", container_glob="*/Story/Effect/*") if cat is not None else [])}
+    with_art = {code for c in chars for code in c.data.get("codes") or []}
+    who = lines.speakers(locdir)
+    out = []
+    for d in placed:
+        text = lines.story_text(locdir, d["story"])
+        if not text:
+            continue
+        models = sorted({t["model"] for t in text.values() if t.get("model")})
+        missing = [(who.get(m) or {}).get("en") or m for m in models if m not in with_art]
+        title = {}
+        for lang in ("en", "kr", "jp"):
+            t = (loc.get(lang, {}).get("StageNode", {}).get(d["node"]) or {}).get("title") if d["node"] else None
+            if t:
+                title[lang] = " ".join(t.split()) + (f" ({d['detail']})" if d.get("detail") else "")
+        names = title or {"en": d["story"]}
+        out.append(Entity(KIND, f"dialogue/{d['story']}", names, (True, 300, d["order"]),
+                          dict(d, type="dialogue", folder=d["story"], episode_name=d["episode"], episode=None,
+                               lines=len(text), langs=sorted({l for t in text.values() for l in t["text"]}),
+                               voiced=d["story"] in voiced, speakers=len(models), missing_art=missing)))
+    return out
 
 
 def _reaches_atlas(bundle, path_id):
@@ -109,6 +154,10 @@ def _spines(cat):
 
 def facets(e):
     lab = next(l for t, l in TYPES.values() if t == e.data["type"])
+    if e.data["type"] == "dialogue":
+        n = e.data.get("episode_name")
+        return [Facet("type", "dialogue", lab), Facet("episode", f"d:{n}" if n else "d:unplaced",
+                                                    {"en": n} if n else {"en": "Unplaced", "kr": "미분류", "jp": "未分類"})]
     ep = e.data["episode"]
     return [Facet("type", e.data["type"], lab),
             Facet("episode", str(ep) if ep else "other", {"en": f"Chapter {ep}", "kr": f"{ep}장", "jp": f"{ep}章"} if ep else
@@ -210,6 +259,22 @@ def _rows(db, e):
 
 
 def plan(db, e, options):
+    if e.data["type"] == "dialogue":
+        from ..export import ascii_name
+        from .. import paths, voice
+        rows = db.select(type="TextAsset", container_glob=f"*/Story/Effect/{e.data['story']}.json") if e.data.get("voiced") else []
+        clips = None
+        if rows:
+            try:  # clip -> bank for the subtitles' timing; the app folder's index (built once, cached)
+                voice.clip_index(paths.bank_dirs(db.meta("game")), os.path.dirname(db.path), 0, log=lambda m: None)
+                clips = os.path.join(os.path.dirname(db.path), ".index", "clips.json")
+            except RuntimeError:  # no decoder: text and JSON still export, subtitles need the clips' lengths
+                clips = None
+        ep = ascii_name(e.data.get("episode_name") or "Unplaced")
+        return [Job(f"{e.key}#dialogue", rows[0][0] if rows else "", 0, "limbex.kinds.story:export_dialogue",
+                    {"story": e.data["story"], "info": {k: e.data.get(k) for k in ("episode_name", "group", "basis", "node", "detail", "voiced", "missing_art")},
+                     "localize": str(paths.localize_dir(db.meta("game"))), "effect": list(rows[0]) if rows else None, "clips": clips,
+                     "folder": f"Dialogue/{ep}", "out": None, "want": None})]
     if e.data["type"] == "spine":  # the Spine pipeline shared with enemies and identities (_unit.export_spine)
         r = next((r for r in db.select(type="GameObject", name_glob=e.data["folder"]) if r[4] == e.data["container"]), None)
         return [Job(r[0], r[0], os.path.getsize(r[0]) if os.path.exists(r[0]) else 0, "limbex.kinds._unit:export_spine",
@@ -272,7 +337,7 @@ def finish(db, e, base, options, converter, records=None):
 
 
 def thumb_source(db, e, variant="ut1"):
-    if e.data["type"] == "spine":
+    if e.data["type"] in ("spine", "dialogue"):  # dialogue has no art of its own
         return None
     if e.data["type"] == "character":
         rows = [r for r in _rows(db, e) if r[3] == "default"] or _rows(db, e)
@@ -284,3 +349,72 @@ def thumb_source(db, e, variant="ut1"):
 def anim_source(db, e):
     return None
 
+
+
+def _srt_time(t):
+    ms = int(round(t * 1000))
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def export_dialogue(story, info, localize, effect, clips, folder, out, want=None):
+    """Worker: <story>.txt / .json, and <story>.srt when voiced, per language (English unsuffixed, then .kr / .jp).
+    The subtitles cover the voiced lines only, timed back to back over their clips (what a player of the clips in
+    order hears): the game times a scene by its script, not by a track."""
+    import json as _json
+    from .. import lines, voice
+    if want is not None and "dialogue" not in want:
+        return {"files": [], "counts": {}}
+    text, who = lines.story_text(localize, story), lines.speakers(localize)
+    places = {}
+    for lang in ("en", "kr", "jp"):
+        for r in lines._rows(os.path.join(localize, lang, "StoryData", f"{lang.upper()}_{story}.json")):
+            if isinstance(r, dict) and isinstance(r.get("id"), int) and r.get("place"):
+                places.setdefault(r["id"], {})[lang] = r["place"]
+    clip_of, where = {}, {}
+    if effect:
+        rows = [tuple(effect)]  # the catalog row: story_effects reads the story id from its container path
+        clip_of = {line: c for (_, line), c in voice.story_effects(rows).items()}
+        if clips and os.path.exists(clips):
+            idx = _json.loads(open(clips, encoding="utf-8").read())["banks"]
+            where = {c: (b, i) for b, names in idx.items() for i, c in enumerate(names, 1)}
+    d = os.path.join(out, folder); os.makedirs(d, exist_ok=True)
+    files = []
+    rows = [{"id": i, "place": places.get(i), "speaker": who.get(t.get("model")) or ({"en": t["model"]} if t.get("model") else None),
+             "text": t["text"], **({"clip": clip_of[i]} if i in clip_of else {})} for i, t in sorted(text.items())]
+    f = os.path.join(d, f"{story}.json")
+    with open(f, "w", encoding="utf-8") as fh:
+        _json.dump({"story": story, **info, "lines": rows}, fh, ensure_ascii=False, indent=1)
+    files.append(f)
+    langs = [l for l in ("en", "kr", "jp") if any(l in r["text"] for r in rows)]
+    lengths = {}
+    if clip_of and where:
+        for b in sorted({where[c][0] for c in clip_of.values() if c in where}):
+            for c in lines.bank_listing(b):
+                lengths[(b, c["index"])] = c.get("duration") or 0
+    for lang in langs:
+        suf = "" if lang == "en" else f".{lang}"
+        f = os.path.join(d, f"{story}{suf}.txt")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(f"# {story}" + (f" - {info.get('episode_name')}" if info.get("episode_name") else "") + "\n")
+            last = None
+            for r in rows:
+                pl = (r["place"] or {}).get(lang) or (r["place"] or {}).get("en")
+                if pl and pl != last:
+                    fh.write(f"\n[{pl}]\n"); last = pl
+                sp = (r["speaker"] or {}).get(lang) or (r["speaker"] or {}).get("en")
+                fh.write((f"{sp}: " if sp else "") + (r["text"].get(lang) or r["text"].get("en") or "") + "\n")
+        files.append(f)
+        timed = [(r, where[r["clip"]]) for r in rows if r.get("clip") in where and lengths.get(where[r["clip"]])]
+        if timed:
+            f = os.path.join(d, f"{story}{suf}.srt")
+            t, n = 0.0, 0
+            with open(f, "w", encoding="utf-8") as fh:
+                for r, w in timed:
+                    dur = lengths[w]; n += 1
+                    sp = (r["speaker"] or {}).get(lang) or (r["speaker"] or {}).get("en")
+                    fh.write(f"{n}\n{_srt_time(t)} --> {_srt_time(t + dur)}\n" + (f"{sp}: " if sp else "") +
+                             (r["text"].get(lang) or r["text"].get("en") or "") + "\n\n")
+                    t += dur
+            files.append(f)
+    return {"files": [{"path": f, "bundle": effect[0] if effect else "", "path_id": 0, "role": "derived"} for f in files],
+            "counts": {"dialogue": 1}}

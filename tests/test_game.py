@@ -1200,3 +1200,29 @@ def test_story_spine_and_extra_art(game_catalog, tmp_path):
     assert any(f["path"].endswith(".atlas") for it in man["items"] for f in it["files"]) and spine.check(tmp_path) == []
     cats = {x["key"].split("/")[0] for x in game_catalog.query("resource", {})}
     assert {"md_event", "sephirah", "credits", "tutorial", "schemacraft"} <= cats
+
+
+def test_story_dialogue_is_listed_from_the_text_itself_with_voice_and_art_flagged_separately(game_catalog, tmp_path):
+    """Every story with dialogue is a Story entry, art or audio or not: the Arknights collaboration's (retired) stories
+    sit under "Pilgrimage of Compassion" with their speakers, no voice and missing speaker art said as such; a Canto's
+    voiced story plays its lines; export writes text, JSON and (voiced only) subtitles."""
+    import glob
+    from limbex import catalog, kinds
+    from limbex.backend import server as srv
+    catalog.rebuild_entities(game_catalog, GAME)
+    files = glob.glob(os.path.join(GAME, "LimbusCompany_Data/Assets/Resources_moved/Localize/en/StoryData/EN_*.json"))
+    dl = {x["key"][9:]: x for x in game_catalog.query("story", {}) if x["key"].startswith("dialogue/")}
+    assert len(dl) >= len(files) * 0.99
+    pc = dl["PC01A"]["data"]
+    assert pc["episode_name"] == "Pilgrimage of Compassion" and pc["lines"] > 20 and not pc["voiced"]
+    assert "Amiya" in " ".join(pc["missing_art"]) and dl["PC02B"]["data"]["basis"] == "family"
+    assert dl["S602B"]["data"]["voiced"] and dl["S602B"]["data"]["episode_name"]
+    s = _server(game_catalog, tmp_path / "srv")
+    got = srv.lines_list(s, "story", "dialogue/PC01A")["lines"]
+    assert got[0]["text"]["en"].startswith("All remaining enemies") and got[0]["speaker"]["en"] and not got[0].get("bank")
+    voiced = srv.lines_list(s, "story", "dialogue/S602B")["lines"]
+    assert any(x.get("bank") for x in voiced) and all(x["text"] for x in voiced)
+    _, man = _export(game_catalog, ["dialogue/PC01A", "dialogue/S602B"], tmp_path, kind="story")
+    paths = [f["path"] for it in man["items"] for f in it["files"]]
+    assert any(p.endswith("PC01A.txt") for p in paths) and any(p.endswith("PC01A.json") for p in paths)
+    assert any(p.endswith("S602B.srt") for p in paths) and not any(p.endswith("PC01A.srt") for p in paths)

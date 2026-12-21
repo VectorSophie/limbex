@@ -175,8 +175,20 @@ class Server:
     @property
     def catalog(self):
         if self._catalog is None:
+            import sqlite3
             from ..catalog import Catalog
-            self._catalog = Catalog(self.app_dir / "catalog.sqlite")
+            p = self.app_dir / "catalog.sqlite"
+            try:
+                self._catalog = Catalog(p)
+                self._catalog.counts()
+            except sqlite3.DatabaseError as e:  # damaged: it's a cache, rebuilt from the game; the bad copy stays aside
+                logging.error("catalog damaged (%s): set aside, starting a fresh one", e)
+                self._catalog = None
+                stamp = time.strftime("%Y%m%d-%H%M%S")
+                for suf in ("", "-wal", "-shm"):
+                    if (self.app_dir / f"catalog.sqlite{suf}").exists():
+                        os.replace(self.app_dir / f"catalog.sqlite{suf}", self.app_dir / f"catalog.sqlite.damaged-{stamp}{suf}")
+                self._catalog = Catalog(p)
         return self._catalog
 
     # ── input
@@ -517,6 +529,21 @@ def lines_list(s, kind, key):
             out.append(dict(c, bank=bank, text=st["text"] if st else lines.text_for(subs, c["name"]),
                             speaker=st["speaker"] if st else None, order=st["line"] if st else 10 ** 6 + c["index"]))
         out.sort(key=lambda x: x.pop("order"))
+        return {"lines": out}
+    if kind == "story" and e.data.get("type") == "dialogue":  # every line in order; a voice where the scene script names one
+        story = e.data["story"]
+        text, who = lines.story_text(loc, story), lines.speakers(loc)
+        clip_of = {}
+        if e.data.get("voiced"):
+            rows = s.catalog.select(type="TextAsset", container_glob=f"*/Story/Effect/{story}.json")
+            clip_of = {line: clip for (_, line), clip in voice.story_effects(rows).items()}
+        where = _clip_index(s) if clip_of else {}
+        for line, t in sorted(text.items()):
+            c = clip_of.get(line)
+            x = {"name": f"{line + 1}", "text": t["text"], "speaker": who.get(t.get("model")) or ({"en": t["model"]} if t.get("model") else None)}
+            if c and c in where:
+                x.update(name=f"{line + 1} · {c}", bank=where[c][0], index=where[c][1])
+            out.append(x)
         return {"lines": out}
     if kind == "identity":
         group = f"_{key}"

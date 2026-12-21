@@ -298,3 +298,14 @@ def test_windows_stdin_poll_is_quick_while_the_window_is_talking():
     from limbex.backend.__main__ import _poll_delay
     assert _poll_delay(0.0) <= 0.002 and _poll_delay(2.9) <= 0.002
     assert 0.002 < _poll_delay(10.0) <= 0.01
+
+
+def test_a_damaged_catalog_is_set_aside_and_rebuilt_not_a_hang(tmp_path):
+    """A malformed catalog (a stale write-ahead log beside a copied database, a disk error) used to fail every request:
+    the window sat on "Finding Limbus Company..." for good. It's a cache: keep the damaged file aside, start a fresh one."""
+    import io
+    from limbex.backend import server
+    (tmp_path / "catalog.sqlite").write_bytes(b"SQLite format 3\x00" + b"\xff" * 4000)
+    s = server.Server(io.StringIO(), tmp_path)
+    assert s.catalog.counts()["entities"] == {}
+    assert list(tmp_path.glob("catalog.sqlite.damaged-*"))
