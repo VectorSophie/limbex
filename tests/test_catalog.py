@@ -292,3 +292,23 @@ def test_entities_are_replaced_in_one_transaction_readers_never_wait(tmp_path):
         other.db.execute("DELETE FROM entity")
         assert [r["key"] for r in cat.cards("a", {})] == ["1"]  # ...doesn't block or leak into this reader
     assert cat.counts()["entities"] == {}
+
+
+def test_preview_cache_trims_least_recently_used_entries_to_its_limit(tmp_path, monkeypatch):
+    """Previews are bounded on disk: past the limit, whole entries (previews/<kind>/<key>/) go, least recently used
+    first; their rows go with them, so a later request rebuilds instead of pointing at a deleted file."""
+    import time as _t
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    now = [1000.0]
+    monkeypatch.setattr(_t, "time", lambda: now[0])
+    for i, key in enumerate(("a", "b", "story/battle-story/1")):
+        d = tmp_path / "previews" / "identity" / key; d.mkdir(parents=True)
+        f = d / "thumb.png"; f.write_bytes(b"x" * 1000)
+        now[0] = 1000.0 + i * 10
+        cat.preview_put("identity", key, "thumb@1", str(f), [])
+    now[0] = 2000.0 + 4000
+    assert cat.preview_get("identity", "a", "thumb@1")  # a used recently: b is now the oldest
+    freed = cat.trim_previews(tmp_path / "previews", limit_bytes=2000)
+    assert freed == 1000 and not (tmp_path / "previews" / "identity" / "b").exists()
+    assert (tmp_path / "previews" / "identity" / "story" / "battle-story" / "1" / "thumb.png").exists()  # a key with slashes is one entry
+    assert cat.preview_get("identity", "b", "thumb@1") is None and cat.preview_get("identity", "a", "thumb@1")

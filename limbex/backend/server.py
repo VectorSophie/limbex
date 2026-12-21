@@ -26,7 +26,7 @@ def method(name, debug=False):
 
 
 DEFAULT_CONFIG = {"lang": "en", "png": "fast", "workers": "auto", "memory_mb": "auto", "output_dir": None,
-                  "game_dir": None, "cache_dir": None, "export": {}}
+                  "game_dir": None, "cache_dir": None, "export": {}, "preview_cache_mb": 2048}
 BUILTIN_PRESETS = [{"name": "Slay the Spire 2", "builtin": True,
                     "options": {"formats": "both", "spine_version": "4.2.11", "layout": "sinner", "container": "folder"}}]
 
@@ -379,6 +379,12 @@ def _warm_lines(s):
         _subs(s); _clip_index(s)
     except Exception:
         logging.exception("warming subtitles")
+    try:  # the preview folder stays within its limit: least recently used entries go (they rebuild when seen again)
+        mb = int(s.config.get("preview_cache_mb") or 0)
+        if mb > 0:
+            s.catalog.trim_previews(s.app_dir / "previews", mb * 1024 * 1024)
+    except Exception:
+        logging.exception("trimming previews")
 
 
 @method("env.rescan")

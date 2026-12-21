@@ -22,10 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class Backend:
-    def __init__(self, py, app_dir):
+    def __init__(self, py, app_dir, packaged=False):
         self.t0 = time.perf_counter()
-        self.p = subprocess.Popen([py, "-m", "limbex.backend", "--app-dir", str(app_dir)], cwd=ROOT, stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, env=dict(os.environ, PYTHONPATH=str(ROOT)))
+        env = dict(os.environ) if packaged else dict(os.environ, PYTHONPATH=str(ROOT))  # packaged: the runtime's own limbex
+        self.p = subprocess.Popen([py, "-m", "limbex.backend", "--app-dir", str(app_dir)], cwd=app_dir if packaged else ROOT,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
         self.n, self.waiting, self.events, self.lock = 0, {}, [], threading.Lock()
         self.hello = threading.Event()
         threading.Thread(target=self._read, daemon=True).start()
@@ -90,6 +91,7 @@ def main():
     ap.add_argument("--runtime", default=sys.executable)
     ap.add_argument("--cold-previews", action="store_true")
     ap.add_argument("--rescan", action="store_true", help="also time a nothing-changed rescan and queries during it")
+    ap.add_argument("--packaged", action="store_true", help="--runtime is a package's python: use the limbex installed there")
     ap.add_argument("--out")
     a = ap.parse_args()
     src = Path(a.app_dir)
@@ -98,7 +100,7 @@ def main():
         if (src / f).exists():
             shutil.copy2(src / f, work / f)
     if (src / "skin").exists():
-        os.symlink(src / "skin", work / "skin")
+        shutil.copytree(src / "skin", work / "skin")  # (a symlink needs admin rights on Windows)
     if a.cold_previews:
         import sqlite3
         with sqlite3.connect(work / "catalog.sqlite") as db:
@@ -110,7 +112,7 @@ def main():
         if size is not None:
             R[name]["bytes"].append(size)
 
-    b = Backend(a.runtime, work)
+    b = Backend(a.runtime, work, a.packaged)
     rec("launch_to_hello", b.t_hello * 1000)
     try:
         for m in ("config.get", "env.detect", "catalog.status"):

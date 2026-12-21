@@ -60,6 +60,8 @@ class Catalog:
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL")  # readers keep the last committed catalog while a rebuild writes
             self.db.executescript(SCHEMA)
+            if "used" not in [r[1] for r in self.db.execute("PRAGMA table_info(preview)")]:  # catalogs before 0.5.1
+                self.db.execute("ALTER TABLE preview ADD COLUMN used REAL DEFAULT 0")
 
     # ── physical assets
     def plan_scan(self, cache_dir, game_dir=None):
@@ -270,16 +272,46 @@ class Catalog:
         return "|".join(self.bundle_sig(b) or "?" for b in bundles)
 
     def preview_put(self, kind, key, what, file, bundles):
+        import time
         with self.lock, self.db:
-            self.db.execute("INSERT OR REPLACE INTO preview VALUES (?,?,?,?,?,?)",
-                            (kind, key, what, file, json.dumps(list(bundles)), self._sig(bundles)))
+            self.db.execute("INSERT OR REPLACE INTO preview (kind, key, what, file, bundles, sig, used) VALUES (?,?,?,?,?,?,?)",
+                            (kind, key, what, file, json.dumps(list(bundles)), self._sig(bundles), time.time()))
 
     def preview_get(self, kind, key, what):
+        import time
         with self.lock:
-            r = self.db.execute("SELECT file, bundles, sig FROM preview WHERE kind=? AND key=? AND what=?", (kind, key, what)).fetchone()
+            r = self.db.execute("SELECT file, bundles, sig, used FROM preview WHERE kind=? AND key=? AND what=?", (kind, key, what)).fetchone()
         if not r or self._sig(json.loads(r[1])) != r[2] or not os.path.exists(r[0]):
             return None
+        if time.time() - (r[3] or 0) > 3600:  # last use, for trimming; at most one write an hour per preview
+            with self.lock, self.db:
+                self.db.execute("UPDATE preview SET used=? WHERE kind=? AND key=? AND what=?", (time.time(), kind, key, what))
         return r[0]
+
+    def trim_previews(self, root, limit_bytes):
+        """Bound the preview folder: whole entries (root/<kind>/<key>/, keys may hold slashes), least recently used
+        first, until it fits. -> bytes freed. Entries come from the preview rows; a folder no row knows isn't counted."""
+        import shutil
+        root = Path(root)
+        if not root.is_dir():
+            return 0
+        with self.lock:
+            rows = list(self.db.execute("SELECT kind, key, max(used) FROM preview GROUP BY kind, key"))
+        entries, total = [], 0
+        for kind, key, u in rows:
+            ed = root / kind / key
+            if ed.is_dir():
+                n = sum(f.stat().st_size for f in ed.rglob("*") if f.is_file())
+                entries.append((u or 0, n, kind, key, ed)); total += n
+        freed = 0
+        for u, n, kind, key, ed in sorted(entries):
+            if total - freed <= limit_bytes:
+                break
+            with self.lock, self.db:
+                self.db.execute("DELETE FROM preview WHERE kind=? AND key=?", (kind, key))
+            shutil.rmtree(ed, ignore_errors=True)
+            freed += n
+        return freed
 
     def meta(self, k, v=None):
         with self.lock, self.db:
