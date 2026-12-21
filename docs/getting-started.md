@@ -53,6 +53,15 @@ limbex shows which folder is missing and a button to choose it.
 - `/` focuses search. Names match in English, Korean and Japanese, and so do internal ids.
 - **CARD ART** switches every card between Uptie 1 and Uptie 3 art (identities) or awakening and corrosion art
   (E.G.O); the switch in the inspector overrides one card.
+- Each tab keeps its filters, search, scroll position and selected entry; going back to a tab shows it as you left
+  it.
+- **Encounters** lists every stage by mode and where it is (a Canto, a Mirror Dungeon theme pack, a Railway line, a
+  Reflectrial raid, a Schemacraft floor). The inspector shows its waves: the battle map, then each unit with count,
+  level and place; click a unit to open its Enemies entry.
+- **Story** has a Characters type: standing art with an **Expression** row (each expression assembled on the body).
+- **Backgrounds** holds the battle maps (as the game flattens them) and story backgrounds; **Resources** the
+  interface art by category (status effects, skill icons, E.G.O gifts, banners, announcers…), named in your
+  language.
 
 ## The inspector
 
@@ -65,6 +74,11 @@ limbex shows which folder is missing and a button to choose it.
 - Labels in parentheses tell you how sure limbex is: **(inferred)** for a label deduced from indirect evidence,
   **(unconfirmed)** for alternatives limbex found but can't name, **(muted)** for a branch the game stores muted
   (the game may unmute it in code, or it may be an unused take).
+- **LINES** (identities, announcers) and the **Audio** tab list playable clips with their subtitles in your language:
+  a story bank's lines in scene order with who speaks them, an identity's voice lines with their labels. Click a line
+  to play it; clips are decoded the first time.
+- A first preview of a large identity or E.G.O can take a few seconds (the game's files are unpacked); the loading
+  line counts the seconds, and selecting another entry moves on. Later visits are instant.
 - "Effects not drawn: sprites only" means the animation also switches on particle effects. limbex lists them
   (top left of the stage) and exports their raw data, but doesn't render them.
 

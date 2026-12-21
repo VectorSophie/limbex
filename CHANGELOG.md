@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — in development
+## 0.5.0 — 2026-12-21
 
 ### Responsiveness
 

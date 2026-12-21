@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-20, version 0.4.0. The 0.3.0 and 0.4.0rc1 pre-releases remain published. Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-21, version 0.5.0. The 0.3.0, 0.4.0rc1 and 0.4.0 releases remain published. Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 
@@ -40,17 +40,27 @@ entries): 94,520 frames, 0 failures. Yinglong's pin wrote none, since its clip i
 **Preview/export consistency:** an exported frame of Brazen Bull's S1 is pixel-identical to the inspector's, on
 Linux and on Windows from the release package (`tests/test_game.py`, `limbex-wincheck`).
 
-## Experimental categories
+## 0.5 categories
 
-These tabs work end to end, but haven't had the release scope's validation. Figures from a coverage audit of the
-full catalog plus 25 randomly sampled previews per category, 2026-12-19.
+Each tab works end to end and has game-backed tests; counts from the workstation's install (2026-12-21; the laptop's newer game build has a few more).
 
 | Category | Coverage | Works | Known gaps |
 |---|---|---|---|
-| Enemies | 575 entries (0.4 in development): appearance prefabs from the regular, focused and support tables, later phases merged into their boss, plus 96 Shadows referencing their identity | per-encounter roles from stage data, community tiers from namu.wiki, phase / form picker, companions, parts, complete-boss export with relationship manifests | 41 entries animate through frame-object motions the preview doesn't decode yet (exported as sprites); story stages don't name their boss; 85 entries Unknown |
-| NPCs | 191 story-mode prefabs | animations for most (22/25), sprite export | names are folder names, not localized |
-| Story | 76 CG and standing-art folders | images and export | standing models export as separate parts, not assembled poses |
-| Audio | 920 FMOD banks by category | WAV export named by clip | no clip list or playback in the window; bank names only |
+| Enemies | 576 entries (later phases merged into their boss; 96 Shadows referencing their identity) | per-encounter roles, community tiers, phase / form picker, companions, part states, frame-object motions, skill names | Spine enemies (the Red Buddha, Jeanne's third phase) export their skeletons but aren't previewed; story stages don't name their boss; 85 entries Unknown |
+| Encounters | 7,230 stages: Cantos, Intervallos, events, Walpurgis Nights, Mirror Dungeon (season 8 structure; older seasons as unlisted stages), Railway, Reflectrial, Schemacraft, Luxcavation | waves with maps and units, unit → Enemies navigation, map preview, stage data export, complete exports (maps and units once) | 27 stage nodes have no title in the data (named by their units); 21 Canto X battles have no stage data in this install |
+| NPCs | 191 prefabs (155 named in EN/KR/JP) and 45 RPG swarm mobs | animations; swarm mobs on their data timing | 36 prefabs have no localized name (folder names) |
+| Story | CG and standing-art folders, 382 story characters, 10 story Spine scenes | expressions assembled from the layers, exports of poses and parts | story Spine is exported, not previewed; Arknights collaboration characters have no art left in the install |
+| Backgrounds | 335 battle maps, story backgrounds | the game's flattened composite, layers export | — |
+| Resources | 9,613 sprites in 17 categories | names from localization (status effects 96 %, skills 93 %, gifts 99 %) | loading, chapter and stage art have no names in the data |
+| Audio | 920 banks by category | playback with EN/KR/JP subtitles: story banks in scene order with speakers, identity voice lines, announcers; verified on Windows by the maintainer (0.5.0rc2) | sound effects and music have no subtitles (none exist) |
+
+## Responsiveness (0.5)
+
+Measured before / after on the laptop's packaged builds and the workstation's window
+([performance.md](performance.md#interactive-latency-05x)): a warm launch answers its first catalog query in
+0.5–0.8 s (was 2.5 s, followed by a 99 s rebuild on every launch); details 2.6 ms; going back to a tab one frame.
+Remaining: uncached animation previews of large identities and E.G.O take 1.6–3.5 s on the laptop; the
+Encounters and Resources tabs take 130–170 ms on their first visit.
 
 ## Platforms
 
@@ -64,6 +74,8 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 - Particle systems, timeline movement (knockback) and cameras are exported as data, not rendered.
 - The command-line exporter covers identities only; other categories are in the window.
+- The window's frame-level responsiveness was measured on the workstation (software rendering); on the laptop the
+  backend and IPC were measured from the packages, and the window was judged interactively.
 - The Spine converter is Windows-only as a download; on Linux it must be built from the submodule or picked.
 - Branch meanings come from data structure; where the game's code decides (which group plays when), labels are
   curated and marked with their confidence. Unknown alternatives are shown under internal names, marked
@@ -73,5 +85,7 @@ full catalog plus 25 randomly sampled previews per category, 2026-12-19.
 
 ## Not done
 
-Tracked for the next releases (see the roadmap in the [README](../README.md#roadmap)): encounter-based browsing beyond the enemy facets; assembled story standing poses; audio clip
-inspection and subtitles; generic UI and background assets in the window.
+Before 1.0 (see the roadmap in the [README](../README.md#roadmap)): previewing Spine (enemies, story scenes);
+faster first previews of large identities and E.G.O; an "archived event" grouping, which the game's data doesn't
+support directly (retired events keep their data but nothing marks them ended; see
+[game-data-notes.md](game-data-notes.md#retired-content-the-arknights-collaboration)).

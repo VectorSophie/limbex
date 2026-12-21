@@ -11,8 +11,8 @@ top-level folder). Three layouts:
 | by category, then sinner | `Identities/Ishmael/10813_Hanafuda/poses/…` |
 | flat | `10813_Hanafuda/poses/…` |
 
-Non-identity categories go under their own top folder (`E.G.O/`, `Enemies/`, `NPCs/`, `Story/`,
-`Audio/`). Names are made folder-safe ASCII (`Ryōshū` → `Ryoshu`). When a file already exists, limbex keeps both
+Non-identity categories go under their own top folder (`E.G.O/`, `Enemies/`, `Encounters/`, `NPCs/`, `Story/`,
+`Backgrounds/`, `Resources/`, `Audio/`). Names are made folder-safe ASCII (`Ryōshū` → `Ryoshu`). When a file already exists, limbex keeps both
 (adds a suffix), replaces it, or skips it, as chosen in the options. Nothing appears in the output folder until
 the export finishes: work happens in `.limbex-partial-<job>` and is moved into place at the end.
 
@@ -64,9 +64,51 @@ Enemies/Don_Quixote_8390/
 A Shadow (Peccatulum Invidiae) is exported through its identity: the identity's battle sprites, SD Spine,
 animations and particles, under the identity's folder.
 
-## Story and Audio
+A swarm mob (RPG mode) exports its sheet slices, idle / attack / dead, under `NPCs/Swarm/<mob>/`.
 
-`Story/CG/<episode>/`, `Story/Standing/<folder>/` (standing art as its separate parts);
+## Story
+
+```
+Story/CG/<episode>/                CG illustrations
+Story/Standing/<folder>/           standing art as its separate parts
+Story/Characters/<file name>/
+  poses/<expression>.png           each expression assembled on the body (the game's own layer positions and order)
+  parts/<layer>.png                every layer: the body, each face_* patch (the pivot marker is left out)
+Story/Spine/<scene>/               a story Spine scene: skeleton, atlas, pages (and .skel when converting)
+```
+
+## Backgrounds
+
+```
+Backgrounds/Battle/<map>/
+  <composite>.png                  the map as the game flattens it (_defaultMapSprite, 2000×1200)
+  layers/                          its layer sprites, when "Map layers" is chosen
+Backgrounds/Story/<episode>/       story backgrounds
+```
+
+## Resources
+
+`Resources/<category>/<name>_<key>/`: the entry's sprites (a status effect's icon, a banner's parts, an announcer's
+portrait and frames…), named after the game's localized name where it has one.
+
+## Encounters
+
+```
+Encounters/<mode>/<where>/<name>_<stage>/encounter.json
+```
+
+`encounter.json` is the stage as limbex reads it: mode, where (Canto, theme pack, line, raid, floor), level, turn
+limit, story scenes, and every wave with its battle map, music and units (id, count, level, place, name, the Enemies
+entry). `exported_with` lists the entries exported with it:
+
+- **Battle map** (default): the map's Backgrounds entry.
+- **Enemies (complete)** (off by default): every unit's Enemies entry, with the content chosen for Enemies.
+
+Those are written once in their own folders (`Backgrounds/…`, `Enemies/…`) however many selected stages share them;
+the manifest lists their files under their own keys.
+
+## Audio
+
 `Audio/<category>/<bank>/<clip name>.wav`.
 
 ## Animations

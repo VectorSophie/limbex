@@ -54,12 +54,12 @@ and don't re-upload it.
 | Identities | 211, by sinner, season, association, trait | card art (Uptie 1/3), battle animations with forms and variants | sprites, portraits, icons, effects, SD and illustration Spine, animations, particle data | supported |
 | E.G.O | 118, by sinner, season, risk, Abnormality | card art (awakening/corrosion), skill views, corroded unit | art, icons, animations, particle data | supported |
 | Enemies | 576 entries (bosses with their phases, forms and companions; 96 Shadows referencing their identity), by where they appear, class, function, role per encounter, community tier, encounter format, association | portraits, animations with phase / form, part state and part isolation | sprites, animations, particle data, part maps, complete bosses with relationship manifests | supported in 0.4 (572 entries animate; Spine enemies export their skeletons, not previewed) |
-| Encounters (0.5, in development) | 7,230 stages by mode and where (Canto, theme pack, line, raid, floor) | waves, units (linked to Enemies), battle map | battle map, stage data (JSON) | in development |
-| NPCs (0.5) | 191 prefabs (155 named in EN/KR/JP) and 45 RPG swarm mobs | animations; swarm mobs on their data timing | sprites, animations | in development |
-| Story (0.5) | CG folders, standing art, story characters with expressions, 10 story Spine scenes | expressions assembled from the layers | images, assembled poses and parts, Spine | in development |
-| Backgrounds (0.5) | 335 battle maps, the story backgrounds | the game's flattened map composite | composite, map layers | in development |
-| Resources (0.5) | 9,613 UI sprites by category (status effects, skill icons, E.G.O gifts, banners, announcers, art) | named from localization | images | in development |
-| Audio (0.5) | 920 sound banks | playable clips with EN/KR/JP subtitles (story lines with speakers); identity and announcer lines too | named WAVs | in development |
+| Encounters | 7,230 stages by mode and where (Canto, theme pack, line, raid, floor) | waves, units (linked to Enemies), battle map | battle map, stage data (JSON), complete stages (maps and enemies once) | supported in 0.5 |
+| NPCs | 191 prefabs (155 named in EN/KR/JP) and 45 RPG swarm mobs | animations; swarm mobs on their data timing | sprites, animations | supported in 0.5 |
+| Story | CG folders, standing art, story characters with expressions, 10 story Spine scenes | expressions assembled from the layers | images, assembled poses and parts, Spine | supported in 0.5 |
+| Backgrounds | 335 battle maps, the story backgrounds | the game's flattened map composite | composite, map layers | supported in 0.5 |
+| Resources | 9,613 UI sprites by category (status effects, skill icons, E.G.O gifts, banners, announcers, art) | named from localization | images | supported in 0.5 |
+| Audio | 920 sound banks | playable clips with EN/KR/JP subtitles (story lines with speakers); identity and announcer lines too | named WAVs | supported in 0.5 |
 
 ## Getting started
 
@@ -350,9 +350,10 @@ category.
 
 - **0.3** — identities and E.G.O, supported; other categories experimental.
 - **0.4** — enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
-  *(this release)*
 - **0.5** — encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
-  NPCs, story standing poses, audio clip inspection and subtitles.
+  localized NPCs, assembled story characters, backgrounds and interface resources, audio playback with subtitles,
+  and an interactive-first architecture (warm launch in under a second, details in milliseconds). *(this release;
+  0.5.x continues with responsiveness and usability)*
 - **1.0** — full catalogue audit, stable formats, cross-platform verification.
 
 ## Licence
