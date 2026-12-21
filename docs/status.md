@@ -66,8 +66,8 @@ Encounters and Resources tabs take 130–170 ms on their first visit.
 
 | Platform | State |
 |---|---|
-| Linux x86-64 (development) | verified for 0.4.0: unit suite (222 passed), game-backed suite (86 passed; MegaDot tests run separately: Hanafuda pairing and Spine enemies passed), package smoke test, display checks from the package (skill names, phase labels, multi-mode captions); the frontend is built against glibc 2.28 (AlmaLinux 8 container). The full enemy audit was run on 0.4.0rc1 (see above) |
-| Windows 11 x64 | **automated, verified** for 0.4.0 on a 4-core / 16 GB laptop: MSVC build, unit suite (220 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths. The real-data check passed on 0.4.0rc1's package; on 0.4.0 it was stopped because the laptop was in use (under 1.5 GB free). The maintainer's interactive pass covered 0.4.0rc2 (phases, part states, frame animations, exports) |
+| Linux x86-64 (development) | verified for 0.5.0: unit suite (239 passed), game-backed suite (94 passed; MegaDot tests run separately), the scripted window run (every tab clicked, selections, search), package smoke test and display from the package; the frontend is built against glibc 2.28 (AlmaLinux 8 container) |
+| Windows 11 x64 | **verified** for 0.5.0 on a 4-core / 16 GB laptop: MSVC build, unit suite (237 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, backend latency from the packages. The maintainer's interactive pass covered 0.5.0rc2 (tabs, entries, audio playback and subtitles) after rc1's tab-switch crash was fixed |
 | macOS | unverified; source builds should work with explicit folders |
 
 ## Known limitations
