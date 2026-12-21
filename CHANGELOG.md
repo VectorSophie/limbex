@@ -23,6 +23,8 @@ See docs/performance.md#interactive-latency-05x for the measurements.
 - The preview folder is bounded (2 GB by default, `preview_cache_mb`): least recently used entries go first.
 - Encounters: "Enemies (complete)" exports every unit's Enemies entry with the stage; maps and units shared by several
   selected stages are written once, in their own category's folder (`encounter.json` lists them).
+- Fixed (0.5.0rc1): switching tabs crashed the window. The switch swapped the cards while the grid was still drawing
+  that frame; switches now apply at the start of the next frame. The scripted bench clicks tabs the same way.
 - A full rebuild drops categories an older limbex had (0.4's abnormality rows lingered).
 - Tools: `LIMBEX_BENCH` (scripted window run), `LIMBEX_TRACE` (per-request timing), `tools/bench_ui.py`. The game
   suite runs in 11 minutes instead of 43.

@@ -1,6 +1,6 @@
 [project]
 name = "limbex"
-version = "0.5.0rc1"
+version = "0.5.0rc2"
 description = "Browse and export Limbus Company art, animations and audio from your own game install"
 readme = "README.md"
 license = "MIT"  # limbex's own code; not game assets, not separately licensed tools (THIRD_PARTY_NOTICES.md)

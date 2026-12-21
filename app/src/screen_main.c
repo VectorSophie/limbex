@@ -171,7 +171,7 @@ static void header(int W, float PAD) {
         for (int k = 0; k < cJSON_GetArraySize(A.kinds); k++) {
             char u[64]; upper(u, jlabel(cJSON_GetObjectItem(cJSON_GetArrayItem(A.kinds, k), "name")), 64);
             Font f = head_or_body(u);
-            if (toggle_text(f, u, sx, 24, 14, A.kind == k)) switch_kind(k);
+            if (toggle_text(f, u, sx, 24, 14, A.kind == k) || bench_click_tab == k) { switch_kind(k); bench_click_tab = -1; }
             sx += twidth(f, u, 14) + 18;
         }
         sx += 16;

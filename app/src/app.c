@@ -205,7 +205,11 @@ static void drop_tab_cards(TabState *t) {
     free(t->cards); cJSON_Delete(t->query); t->cards = NULL; t->query = NULL; t->ncards = 0;
 }
 static void forget_tab_cards(void) { for (int k = 0; k < 24; k++) drop_tab_cards(&tabs[k]); }
-void switch_kind(int k) {
+// A switch asked for while a frame draws (a tab click, an encounter's unit) applies at the start of the next frame:
+// swapping the cards mid-frame left the grid drawing stale indexes into them (a crash on Windows, 0.5.0rc1).
+static int want_kind = -1; static char want_inspect[KEYLEN];
+void switch_kind(int k) { if (k != A.kind && k >= 0 && k < 24) want_kind = k; }
+static void do_switch(int k) {
     if (k == A.kind || k < 0 || k >= 24) return;
     if (A.kind >= 0 && A.kind < 24) {
         TabState *t = &tabs[A.kind];
@@ -225,15 +229,23 @@ void switch_kind(int k) {
     A.inspect[0] = 0; replace(&A.detail, NULL); replace(&A.anim, NULL); lines_fetch();  // nothing from the old tab
     if (t->query) {  // shown at once; the catalog hasn't changed since (a rebuild forgets every tab's cards)
         A.query = t->query; A.cards = t->cards; A.ncards = t->ncards; t->query = NULL; t->cards = NULL; t->ncards = 0;
+        for (int i = 0; i < A.ncards; i++) for (int v = 0; v < 2; v++)  // asked when the tab was left: the reply went nowhere
+            if (A.cards[i].thumb_state[v] == 1) A.cards[i].thumb_state[v] = 0;
         query_seq++; query_done = query_seq; bench_query_seq++;
     } else refresh_query();
     if (t->used && t->inspect[0]) inspect_key(t->inspect);
 }
+static void apply_switch(void) {  // frame start, before anything draws
+    if (want_kind < 0) return;
+    int k = want_kind; want_kind = -1;
+    do_switch(k);
+    if (*want_inspect) { inspect_key(want_inspect); want_inspect[0] = 0; }
+}
 void open_entity(const char *kind, const char *key) {  // jump to another tab's entry (an encounter's unit -> Enemies)
     for (int k = 0; k < cJSON_GetArraySize(A.kinds); k++)
         if (!strcmp(jstr(cJSON_GetArrayItem(A.kinds, k), "kind"), kind)) {
-            switch_kind(k);
-            inspect_key(key);
+            if (k == A.kind) { inspect_key(key); return; }
+            switch_kind(k); snprintf(want_inspect, sizeof want_inspect, "%s", key);  // after the switch, next frame
             return;
         }
 }
@@ -447,6 +459,7 @@ int app_run(void) {
     if (ipc_init() != 0) A.screen = SCR_CONNECT;
     while (!WindowShouldClose()) {
         ipc_poll();
+        apply_switch();
         lines_update();
         ui_frame();
         apply_demo();

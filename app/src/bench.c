@@ -7,6 +7,7 @@
 #include "proc.h"
 
 int bench_query_seq, bench_detail_seq, bench_anim_seq;
+int bench_click_tab = -1;  // the tab bar "clicks" this tab while it draws: the path a real click takes (rc1 crashed there)
 double bench_tex_ms;  // time spent loading textures this frame (ui.c)
 
 typedef struct { char name[40]; double *v; int n, cap; } Metric;
@@ -86,11 +87,11 @@ void bench_frame(void) {  // once per loop iteration, after drawing
             rec("select_preview_cached", el * 1000);
             if (++kind_i >= nk) { kind_i = 0; go(REVISIT); break; }
             seq0 = bench_query_seq; frame_tag = "frame_switch";
-            go(SWITCH); switch_kind(kind_i);
+            go(SWITCH); bench_click_tab = kind_i;
         }
         break;
     case REVISIT:  // every tab again: its cards were kept
-        if (step == 0) { seq0 = bench_query_seq; t_phase = t; step = 1; switch_kind(kind_i == A.kind ? (kind_i + 1) % nk : kind_i); }
+        if (step == 0) { seq0 = bench_query_seq; t_phase = t; step = 1; bench_click_tab = kind_i == A.kind ? (kind_i + 1) % nk : kind_i; }
         else if (bench_query_seq != seq0 || el > 30) {
             rec("tab_switch_revisit", el * 1000);
             if (++kind_i >= nk) go(SEARCH); else step = 0;
@@ -98,9 +99,12 @@ void bench_frame(void) {  // once per loop iteration, after drawing
         break;
     case SEARCH: {  // type a search term one letter at a time on the largest tab
         static const char *term = "the";
-        if (step == 0) {
+        if (step == 0) {  // to the largest tab first (applies next frame), then type
             int big = 0; for (int k = 0; k < nk; k++) if (jnum(cJSON_GetArrayItem(A.kinds, k), "count", 0) > jnum(cJSON_GetArrayItem(A.kinds, big), "count", 0)) big = k;
-            seq0 = bench_query_seq; step = 1; t_phase = t; switch_kind(big); A.search[0] = 0; refresh_query();
+            bench_click_tab = big; step = -1;
+        } else if (step == -1) {
+            if (bench_click_tab >= 0) break;
+            A.search[0] = 0; seq0 = bench_query_seq; step = 1; t_phase = t; refresh_query();
         } else if (bench_query_seq != seq0) {
             if (step > 1) rec("search_keystroke", el * 1000);
             if (step > (int)strlen(term)) { go(DONE); break; }
