@@ -86,6 +86,41 @@ talking; and story thumbnails scanning every asset row with a leading-wildcard G
 animation previews didn't move on the laptop: they are bounded by bundle decompression and the reference walk, and
 remain the slowest interaction (an elapsed-time note shows while one builds; selecting something else moves on).
 
+## Updates, first launch and heavy jobs (0.5.1)
+
+**Incremental updates** (`tools/bench_update.py`: shadow trees of symlinks over the real cache and install, one change
+per scenario, the catalog copy updated each time; workstation, 2026-12-21). A full rebuild takes 36 s.
+
+| Change | Bundles re-read | Categories rebuilt | Scan + rebuild |
+|---|---|---|---|
+| an identity's art bundle | 1 | none | 1.0 + 0.9 s |
+| a static-data bundle repacked (content unchanged) | 1 | Story (other assets in it) | 1.1 + 13.6 s |
+| a localization file (EN Enemies) | 0 | Enemies, Encounters | 0.1 + 13.2 s |
+| a story dialogue file | 0 | Story | 0.1 + 10.7 s |
+| a bundle removed (a battle map) | 0 | Backgrounds, Resources, Story | 0.2 + 12.6 s |
+| a bundle added (a copy of an enemy's) | 1 | Enemies, Encounters, Story | 1.6 + 16.9 s |
+| 50 random sprite bundles | 50 | 6 categories | 2.2 + 19.8 s |
+
+Unaffected previews stay valid in every scenario. About 7 s of each rebuild is the event-facet pass (it reads the
+stage tables); before 0.5.1 every change rebuilt everything (34–37 s).
+
+**First launch** (workstation, empty data folder, the window's scripted run): the first category usable at 52 s, the
+rest following to about 85 s; frames stayed at 16.7 ms (median, p95 and worst) throughout initialization. The bundle
+index is the shared prerequisite (about 35 s here).
+
+**During a large export** (every identity), window, workstation: frames median 16.7 / p95 16.7 / worst 64 ms (68 ms
+without the export); details 33 ms either way; tab switch median 100 ms (89); search 86 ms (69). Backend requests:
+the Encounters query 236 ms during the export, 134 ms without it (497 ms before exports moved to a child process).
+
+**Verified:** cancelling an export stops its units at once and leaves no partial folder or processes; cancelling a
+first-launch or update rebuild leaves the previous catalog intact; a damaged catalog is set aside and rebuilt; a
+0.5.0 catalog rebuilds once, then goes incremental; the rebuild child peaks at 4.4–4.6 GB (reserved 4.7 GB).
+
+**Previews: structure-first loading was measured and not built.** With sprite decoding stubbed out, cold builds still
+take 65–92 % of their time (unpacking the bundle, walking references, sampling sequences): it would save 8–35 % at the
+cost of a two-step preview protocol. What was built instead: identical requests share one build, a bounded prefetch
+a screen ahead of the scroll on a lower lane, and queued thumbnails the window stops wanting are dropped.
+
 ## Indexing
 
 The first launch reads the metadata of all 1,678 bundles (18 GB of downloaded game data) and builds the

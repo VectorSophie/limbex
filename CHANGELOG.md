@@ -14,6 +14,15 @@
   never calls an event retired. `tools/event_report.py` lists per release what survives and what is missing or
   dangling (`docs/event-report.md`), with an older Addressables catalog as optional supplementary evidence.
 - A damaged catalog is set aside and rebuilt instead of hanging the window.
+- **Incremental updates:** a game update rebuilds only the categories whose inputs changed (recorded asset queries,
+  static-table content, localization, install files, the categories they read), publishing in one transaction;
+  unaffected previews, tabs and selections stay. A changed art bundle: 2 s instead of a 36 s rebuild.
+- **Progressive first launch:** after the shared bundle index, categories open one by one; the one you open is built
+  next; tabs say building, waiting for another category, or queued.
+- **Previews:** identical requests share one build; a bounded prefetch ahead of the scroll; thumbnails scrolled away
+  are dropped before they start.
+- **Exports run in a child process** at lower priority; the window stays at 16.7 ms frames during a full export; a
+  cancel stops at once and leaves nothing behind.
 
 ## 0.5.0 — 2026-12-21
 

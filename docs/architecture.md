@@ -143,12 +143,48 @@ flowchart LR
 - **Startup:** a warm launch shows the existing catalog as soon as the backend answers, then checks for game updates
   in the background (the rescan) and reloads the grid only if entities changed.
 
+## Incremental reconstruction and the first launch
+
+Entities are derived data, rebuilt from three kinds of input, and limbex records which inputs each category used:
+
+```mermaid
+flowchart LR
+    B[(bundles)] -->|scan| A[(asset index)]
+    B -.->|changed / removed / added rows| D[(delta)]
+    I[install files: localization, StoryData, sound banks] --> K
+    A -->|recorded queries| K[category build]
+    S[static tables, content-hashed] --> K
+    K2[categories it reads] --> K
+    K --> E[(entities, facets)]
+    E --> EV[event facet pass]
+    E & EV -->|one transaction| P[published catalog]
+```
+
+- **Recording.** While a category builds, the catalog it sees records every asset query it makes, the static tables
+  it reads (with a hash of each file's content: one bundle holds many tables, so a repacked bundle isn't a changed
+  table), its localization tables and declared install files, and the other categories it reads.
+- **The change record.** The scan keeps what each changed, removed and added bundle held, before and after
+  (`delta`), until the next publish consumes it, so an interrupted update still knows what to redo.
+- **What rebuilds.** A category whose recorded queries match a changed row, whose static files changed content, whose
+  install inputs changed, or that reads a category being rebuilt; every category when limbex itself changed. Event
+  facets are a separate pass over all entries, so a stage-table change needn't rebuild every tab.
+- **Publishing.** Rebuilt categories, event facets, dependency records and the cleared change record commit in one
+  transaction; the window keeps reading the previous catalog until then (write-ahead log). Previews are keyed by
+  their bundles' signatures, so unaffected ones survive; the window forgets only the rebuilt tabs' kept cards, and
+  selections stay.
+- **First launch.** The shared prerequisite is the bundle index: every category queries assets across all bundles, so
+  it must be complete. After it, categories build one by one and each commits as it finishes; the tab the user opens
+  goes next, after the categories it reads (`AFTER`), and tabs show building, waiting for a category, or queued.
+- **Bulk work yields.** Entity rebuilds and exports run in child processes at a lower OS priority; a cancel stops the
+  scheduler's running units at once, so nothing writes after it.
+
 ## Caches and what invalidates them
 
 | Layer | Where | Valid while | Invalidated by |
 |---|---|---|---|
 | Bundle index (assets, containers, dependencies) | `catalog.sqlite`: `bundle`, `asset`, `cab`, `dep` | a bundle's size and mtime are unchanged | that bundle changing or disappearing (only it is re-read); a new scanner version (all) |
-| Entities and facets | `catalog.sqlite`: `entity`, `facet`; `meta.entity_inputs` | the input signature matches: every bundle's scan signature, every file of the install (static data, localization, sound banks), limbex's own code | any of those changing: all categories rebuild together in a child process and commit at once; the window keeps the previous catalog until then |
+| Entities and facets | `catalog.sqlite`: `entity`, `facet`; dependency records in `entity_dep`; changes in `delta` | a category's recorded inputs are unchanged (above) | its inputs changing: that category (and those reading it) rebuild in a child process; event facets recomputed; one transaction |
+| Derived values from bundles | `catalog.sqlite`: `memo` (story Spine detection) | its bundles' signatures hold | a bundle changing |
 | Static data and localization | read during a rebuild only (shared tables load once per rebuild) | — | — |
 | Subtitles and the voice clip index | backend memory; the clip index also as a file in the app folder | the backend session / the banks' signature | an entity rebuild; a changed bank |
 | Thumbnails and animation previews | `previews/<kind>/<key>/`, rows in `catalog.sqlite`: `preview` | the source bundles' signatures match and the preview format version (`preview.VERSION`) is current | a source bundle changing; a format bump. Settings > Cache clears them |
