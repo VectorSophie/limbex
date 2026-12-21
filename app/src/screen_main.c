@@ -10,7 +10,7 @@
 
 static int cursor, anchor = -1, clip_i, playing = 1;
 static float anim_t, scroll_y;
-static char last_inspect[32];
+static char last_inspect[KEYLEN];
 
 static cJSON *facets(void) { return cJSON_GetObjectItem(kind_obj(), "facets"); }
 static const char *facet_name(int i) { return jstr(cJSON_GetArrayItem(facets(), i), "facet"); }
@@ -78,9 +78,9 @@ static void draw_sprite(cJSON *f, float mid, float base, float sc, float dx, flo
 }
 
 // ── grouping: rows of (header | run of cards). An identity in two associations appears under both.
-typedef struct { bool header; char value[48]; int count, first, n; } GRow;
+typedef struct { bool header; char value[96]; int count, first, n; } GRow;
 static GRow *grows; static int ngrows, *order, norder;
-typedef struct { char value[48]; double num; bool numeric; const char *label; } GKey;
+typedef struct { char value[96]; double num; bool numeric; const char *label; } GKey;
 static int gkey_cmp(const void *a, const void *b) {
     const GKey *x = a, *y = b;
     if (x->numeric && y->numeric) return (x->num > y->num) - (x->num < y->num);
@@ -193,11 +193,11 @@ static void header(int W, float PAD) {
         if (toggle_text(f, u, sx, 24, sz, on >= 0)) {
             if (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) {
                 if (on >= 0) memmove(A.filter[on], A.filter[on + 1], (--A.nfilter - on) * 32);
-                else if (A.nfilter < 64) snprintf(A.filter[A.nfilter++], 32, "%s", val);
+                else if (A.nfilter < 64) snprintf(A.filter[A.nfilter++], sizeof A.filter[0], "%s", val);
             } else {
                 bool only = on >= 0 && A.nfilter == 1;
                 A.nfilter = 0;
-                if (!only) snprintf(A.filter[A.nfilter++], 32, "%s", val);
+                if (!only) snprintf(A.filter[A.nfilter++], sizeof A.filter[0], "%s", val);
             }
             scroll_y = 0; refresh_query();
         }
@@ -486,7 +486,7 @@ static void inspector(Rectangle R) {
         return;
     }
     if (!A.anim) {  // the elapsed time shows a long first build is progressing (selecting another entity moves on)
-        static char was[32]; static double t0; char l[96];
+        static char was[KEYLEN]; static double t0; char l[96];
         if (strcmp(was, A.inspect)) { snprintf(was, sizeof was, "%s", A.inspect); t0 = now_s(); }
         int sec = (int)(now_s() - t0);
         if (sec < 1) snprintf(l, sizeof l, "%s", T("loading animation…", "애니메이션 불러오는 중…", "アニメーション読込中…"));

@@ -136,14 +136,16 @@ static void on_skin(cJSON *res, cJSON *err, void *ud) {
     (void)ud;
     if (!err) ui_load_skin(jstr(res, "dir"), fallback_dir);
 }
+static void forget_tab_cards(void);
 static void load_catalog(void) {
+    forget_tab_cards();
     call("skin.status", NULL, on_skin, NULL);
     call("catalog.kinds", NULL, on_kinds, NULL);
     call("cache.info", NULL, on_cache, NULL);
 }
 
 // ── thumbnails: asked for when a card is (nearly) on screen
-typedef struct { char key[32]; int v; } ThumbReq;
+typedef struct { char key[KEYLEN]; int v; } ThumbReq;
 static void on_thumb(cJSON *res, cJSON *err, void *ud) {
     ThumbReq *r = ud; thumbs_in_flight--;
     for (int i = 0; i < A.ncards; i++)
@@ -162,7 +164,7 @@ void set_card_art(const char *key, int v) {
     if (!key) { A.art = v; A.nart = 0; config_set("card_art", cJSON_CreateNumber(v)); return; }
     int i = 0;
     while (i < A.nart && strcmp(A.art_key[i], key)) i++;
-    if (i == A.nart) { if (A.nart == 64) return; snprintf(A.art_key[A.nart++], 32, "%s", key); }
+    if (i == A.nart) { if (A.nart == 64) return; snprintf(A.art_key[A.nart++], KEYLEN, "%s", key); }
     A.art_val[i] = (char)v;
 }
 void want_thumb(Card *c) {
@@ -194,8 +196,15 @@ static void on_anim(cJSON *res, cJSON *err, void *ud) {
     free(key);
 }
 // ── tabs keep their state: filters, grouping, search, scroll and the inspected entry come back with the tab
-typedef struct { char filter[64][32]; int nfilter, group; char search[96]; float scroll; char inspect[32]; bool used; } TabState;
+// its cards too: going back to a tab shows them at once (no query) until the catalog changes
+typedef struct { char filter[64][96]; int nfilter, group; char search[96]; float scroll; char inspect[KEYLEN]; bool used;
+                 cJSON *query; Card *cards; int ncards; } TabState;
 static TabState tabs[24];
+static void drop_tab_cards(TabState *t) {
+    for (int i = 0; i < t->ncards; i++) for (int v = 0; v < 2; v++) free((void *)t->cards[i].thumb[v]);
+    free(t->cards); cJSON_Delete(t->query); t->cards = NULL; t->query = NULL; t->ncards = 0;
+}
+static void forget_tab_cards(void) { for (int k = 0; k < 24; k++) drop_tab_cards(&tabs[k]); }
 void switch_kind(int k) {
     if (k == A.kind || k < 0 || k >= 24) return;
     if (A.kind >= 0 && A.kind < 24) {
@@ -203,6 +212,10 @@ void switch_kind(int k) {
         memcpy(t->filter, A.filter, sizeof t->filter); t->nfilter = A.nfilter; t->group = A.group;
         snprintf(t->search, sizeof t->search, "%s", A.search); t->scroll = main_scroll_get();
         snprintf(t->inspect, sizeof t->inspect, "%s", A.inspect); t->used = true;
+        drop_tab_cards(t);
+        if (!query_pending()) { t->query = A.query; t->cards = A.cards; t->ncards = A.ncards; }  // kept, not freed
+        else { for (int i = 0; i < A.ncards; i++) for (int v = 0; v < 2; v++) free((void *)A.cards[i].thumb[v]); free(A.cards); cJSON_Delete(A.query); }
+        A.query = NULL; A.cards = NULL; A.ncards = 0;
     }
     A.kind = k;
     TabState *t = &tabs[k];
@@ -210,7 +223,10 @@ void switch_kind(int k) {
     snprintf(A.search, sizeof A.search, "%s", t->used ? t->search : "");
     main_scroll_set(t->used ? t->scroll : 0);
     A.inspect[0] = 0; replace(&A.detail, NULL); replace(&A.anim, NULL); lines_fetch();  // nothing from the old tab
-    refresh_query();
+    if (t->query) {  // shown at once; the catalog hasn't changed since (a rebuild forgets every tab's cards)
+        A.query = t->query; A.cards = t->cards; A.ncards = t->ncards; t->query = NULL; t->cards = NULL; t->ncards = 0;
+        query_seq++; query_done = query_seq; bench_query_seq++;
+    } else refresh_query();
     if (t->used && t->inspect[0]) inspect_key(t->inspect);
 }
 void open_entity(const char *kind, const char *key) {  // jump to another tab's entry (an encounter's unit -> Enemies)

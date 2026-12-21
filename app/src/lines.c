@@ -9,7 +9,7 @@
 #include <string.h>
 
 static cJSON *lines;           // lines.list result for lines_key
-static char lines_key[48], lines_kind[24];
+static char lines_key[KEYLEN], lines_kind[24];
 static bool lines_loading;
 static Music music; static bool music_on;
 static int playing = -1, pending = -1;

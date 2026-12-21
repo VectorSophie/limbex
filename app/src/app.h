@@ -8,6 +8,7 @@
 enum { SCR_CONNECT, SCR_FIX, SCR_FIRST, SCR_MAIN };
 enum { POP_NONE, POP_EXPORT, POP_SETTINGS, POP_CONSENT };
 
+#define KEYLEN 128  // entity keys: enemy prefab names and encounter keys run past 40 characters
 typedef struct {
     const char *key;      // points into the query JSON
     cJSON *o;             // {kind, key, names, rank, facets}
@@ -15,19 +16,19 @@ typedef struct {
     int thumb_state[2];   // 0 not asked, 1 asked, 2 have / none
 } Card;
 
-typedef struct { char kind[24], key[32], who[64]; } Sel;  // selection survives filtering; who = primary facet label
+typedef struct { char kind[24], key[KEYLEN], who[64]; } Sel;  // selection survives filtering; who = primary facet label
 
 typedef struct {
     int screen, popup;
     bool diag;
     cJSON *config, *opts, *env, *status, *kinds, *query, *detail, *anim, *deps, *cache, *presets, *consent, *result;
     int kind;              // index into kinds
-    char filter[64][32]; int nfilter;   // selected values of the kind's first facet
+    char filter[64][96]; int nfilter;   // selected values of the kind's first facet
     int group;             // facet index used for grouping
     char search[96]; bool search_edit;
     Card *cards; int ncards;
     Sel *sel; int nsel, capsel;
-    char inspect[32];
+    char inspect[KEYLEN];
     char job[16], job_kind[16];          // the running job (rescan / export / fetch) and what it is
     char stage[24]; double done, total; char stage_note[320];  // stage_note: e.g. why a job waits for memory
     char note[256];                      // one-line status in the bar (results, errors)
@@ -35,7 +36,7 @@ typedef struct {
     bool query_dirty;
     const char *demo;
     int art;                             // card art shown: 0 UT1, 1 UT3 (config "card_art")
-    char art_key[64][32]; char art_val[64]; int nart;  // per-identity overrides from the inspector
+    char art_key[64][KEYLEN]; char art_val[64]; int nart;  // per-identity overrides from the inspector
 } App;
 extern App A;
 

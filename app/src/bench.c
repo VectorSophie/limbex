@@ -24,7 +24,7 @@ static const char *out; static double t_start, t_phase, t_last;
 void bench_rec(const char *name, double v) { if (out) rec(name, v); }
 static int phase = -1, kind_i, step, seq0, anim0, det0; static bool got_det;
 static const char *frame_tag = "frame_startup";
-enum { WAIT, SWITCH, SETTLE, SCROLL, SELECT, RESELECT, SEARCH, DONE };
+enum { WAIT, SWITCH, SETTLE, SCROLL, SELECT, RESELECT, REVISIT, SEARCH, DONE };
 
 void bench_init(void) { out = getenv("LIMBEX_BENCH"); t_start = now_s(); }
 bool bench_on(void) { return out != NULL; }
@@ -71,7 +71,7 @@ void bench_frame(void) {  // once per loop iteration, after drawing
         break;
     case SELECT: {  // cards 0, 7, 14 of the tab: detail + preview
         if (step == 0 || (got_det && bench_anim_seq != anim0) || el > 40) {
-            if (step) { rec(el > 40 ? "select_timeout" : "select_preview", el * 1000); }
+            if (step) { rec(el > 40 ? "select_timeout" : "select_preview", el * 1000); if (el > 40) TraceLog(LOG_WARNING, "bench: no preview for %s (detail %d)", A.inspect, got_det); }
             int idx = step * 7;
             if (step == 3 || idx >= A.ncards) { go(RESELECT); break; }
             det0 = bench_detail_seq; anim0 = bench_anim_seq; got_det = false; t_phase = t; step++;
@@ -84,9 +84,16 @@ void bench_frame(void) {  // once per loop iteration, after drawing
         if (step == 0) { anim0 = bench_anim_seq; step = 1; t_phase = t; inspect_key(A.cards[0].key); }
         else if (bench_anim_seq != anim0 || el > 40) {
             rec("select_preview_cached", el * 1000);
-            if (++kind_i >= nk) { go(SEARCH); break; }
+            if (++kind_i >= nk) { kind_i = 0; go(REVISIT); break; }
             seq0 = bench_query_seq; frame_tag = "frame_switch";
             go(SWITCH); switch_kind(kind_i);
+        }
+        break;
+    case REVISIT:  // every tab again: its cards were kept
+        if (step == 0) { seq0 = bench_query_seq; t_phase = t; step = 1; switch_kind(kind_i == A.kind ? (kind_i + 1) % nk : kind_i); }
+        else if (bench_query_seq != seq0 || el > 30) {
+            rec("tab_switch_revisit", el * 1000);
+            if (++kind_i >= nk) go(SEARCH); else step = 0;
         }
         break;
     case SEARCH: {  // type a search term one letter at a time on the largest tab
