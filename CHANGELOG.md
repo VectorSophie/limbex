@@ -23,6 +23,9 @@
   are dropped before they start.
 - **Exports run in a child process** at lower priority; the window stays at 16.7 ms frames during a full export; a
   cancel stops at once and leaves nothing behind.
+- Found on the laptop and fixed before release: exports in the child failed on Windows (its progress file was
+  replaced while being read); the child kept its starting memory budget instead of following what's available (a
+  machine in use fell to 1.1 GB free); setting a damaged catalog aside failed on Windows (the file was still open).
 
 ## 0.5.0 — 2026-12-21
 

@@ -267,6 +267,8 @@ Measured on two machines; the workstation shows scaling, the laptop is the reali
 | Cold index (1,678 bundles, 18 GB) | **73 s**, peak 1.5 GB, ≤ 8 cores busy | 232 s (0.2 package, 2026-12-18) |
 | Warm start: first catalog query answered / update check | 0.35 s window usable / 0.08 s (0.5) | 0.53–0.81 s / 3.4 s in the background (0.5; was 2.5 s and a 99 s rebuild) |
 | Selecting an entry (details) / going back to a tab | 0.6 ms / one frame | 2.6 ms / one frame |
+| First launch: first category usable / all done | 52 s / about 85 s (0.5.1) | 158 s / 300 s (0.5.1; before, nothing until the end) |
+| Game update touching one category | 2–14 s instead of a full rebuild (36 s) (0.5.1) | — |
 | One sinner (17 identities, 2,706 files, 484 MB) | 22–32 s at a 16 / 8 GB budget, peak 6–11 GB | not yet re-measured |
 | One skill, every variant (135 frames) | 5.6 s | not yet re-measured |
 | Data folder after indexing | catalog 294 MB, interface art 8 MB; previews grow with use | similar |

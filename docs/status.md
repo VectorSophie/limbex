@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-21, version 0.5.0. The 0.3.0, 0.4.0rc1 and 0.4.0 releases remain published. Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-21, version 0.5.1rc1 (0.5.0 is the latest release). The 0.3.0, 0.4.0rc1, 0.4.0 and 0.5.0 releases remain published. Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 
@@ -61,6 +61,14 @@ Measured before / after on the laptop's packaged builds and the workstation's wi
 0.5–0.8 s (was 2.5 s, followed by a 99 s rebuild on every launch); details 2.6 ms; going back to a tab one frame.
 Remaining: uncached animation previews of large identities and E.G.O take 1.6–3.5 s on the laptop; the
 Encounters and Resources tabs take 130–170 ms on their first visit.
+
+## Updates and first launch (0.5.1)
+
+Incremental reconstruction and progressive first launch, measured on both machines
+([performance.md](performance.md#updates-first-launch-and-heavy-jobs-051)): an update rebuilds only the categories
+whose recorded inputs changed (an art bundle: 2 s; a localization file: 13 s; a full rebuild: 36 s on the
+workstation); a first launch on the laptop opens Identities at 158 s instead of everything at the end (300 s).
+Cancelling exports and rebuilds, damaged-catalog recovery and 0.5.0-catalog migration are verified.
 
 ## Platforms
 
