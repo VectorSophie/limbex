@@ -1,8 +1,10 @@
 # Changelog
 
-## 0.5.1 — in development
+## 0.5.0 — in development
 
-Responsiveness. See docs/performance.md#interactive-latency-05x for the measurements.
+### Responsiveness
+
+See docs/performance.md#interactive-latency-05x for the measurements.
 
 - A warm launch shows the catalog at once and rebuilds entities only when the game or limbex changed (in a child
   process; the window keeps the previous catalog until the new one is committed).
@@ -15,10 +17,17 @@ Responsiveness. See docs/performance.md#interactive-latency-05x for the measurem
   loading after about 12,000 images; a failed preview showed "loading" forever.
 - Encounters: events without unlock text are named by their chapter title (the Arknights collaboration reads
   "Pilgrimage of Compassion"). Game data notes record how the game keeps retired events.
+- Windows: the backend polls stdin every 2 ms while the window is talking (a fixed 20 ms added to every request).
+- Story thumbnails look their sprites up by an indexed folder prefix (a scan of every asset row: 4 s each on the
+  laptop); the GLOB index covers any container prefix.
+- The preview folder is bounded (2 GB by default, `preview_cache_mb`): least recently used entries go first.
+- Encounters: "Enemies (complete)" exports every unit's Enemies entry with the stage; maps and units shared by several
+  selected stages are written once, in their own category's folder (`encounter.json` lists them).
+- A full rebuild drops categories an older limbex had (0.4's abnormality rows lingered).
 - Tools: `LIMBEX_BENCH` (scripted window run), `LIMBEX_TRACE` (per-request timing), `tools/bench_ui.py`. The game
   suite runs in 11 minutes instead of 43.
 
-## 0.5.0 — in development
+### Content
 
 - Audio: story-voice banks (`1D101A`…) and the Canto 10 RPG bank are categorised (they were under Other).
 - NPCs: real EN/KR/JP names for 155 of 191, joined through the RPG system's prefab keys (the folder number isn't

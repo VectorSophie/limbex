@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS bundle(path TEXT PRIMARY KEY, size INT, mtime INT, si
 CREATE TABLE IF NOT EXISTS asset(bundle TEXT, path_id INT, type TEXT, name TEXT, container TEXT);
 CREATE INDEX IF NOT EXISTS asset_bundle ON asset(bundle);
 CREATE INDEX IF NOT EXISTS asset_type_name ON asset(type, name);
+CREATE INDEX IF NOT EXISTS asset_type_container ON asset(type, container);
 CREATE TABLE IF NOT EXISTS cab(name TEXT PRIMARY KEY, bundle TEXT);
 CREATE TABLE IF NOT EXISTS dep(bundle TEXT, cab TEXT);
 CREATE INDEX IF NOT EXISTS dep_bundle ON dep(bundle);
@@ -60,7 +61,7 @@ class Catalog:
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL")  # readers keep the last committed catalog while a rebuild writes
             self.db.executescript(SCHEMA)
-            if "used" not in [r[1] for r in self.db.execute("PRAGMA table_info(preview)")]:  # catalogs before 0.5.1
+            if "used" not in [r[1] for r in self.db.execute("PRAGMA table_info(preview)")]:  # catalogs before 0.5
                 self.db.execute("ALTER TABLE preview ADD COLUMN used REAL DEFAULT 0")
 
     # ── physical assets
@@ -191,9 +192,14 @@ class Catalog:
         """items: [(Entity, [Facet])] — replaces every entity of this kind."""
         self.put_all({kind: items})
 
-    def put_all(self, by_kind):
-        """{kind: [(Entity, [Facet])]}: replaces those kinds in one transaction (never a half-rebuilt catalog)."""
+    def put_all(self, by_kind, only=False):
+        """{kind: [(Entity, [Facet])]}: replaces those kinds in one transaction (never a half-rebuilt catalog).
+        only: also drop every other kind (a full rebuild: kinds an older limbex had don't linger)."""
         with self.lock, self.db:
+            if only:
+                q = ",".join("?" * len(by_kind)) or "''"
+                for t in ("entity", "facet"):
+                    self.db.execute(f"DELETE FROM {t} WHERE kind NOT IN ({q})", list(by_kind))
             for kind, items in by_kind.items():
                 self._put(kind, items)
 
@@ -404,7 +410,7 @@ def rebuild_entities(cat, game_dir, force=False):
                 memo.update(load_static(cat, (t,)))
         loc = load_loc(game_dir, mod.LOC_TABLES)
         built[kind] = [(e, mod.facets(e)) for e in mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=_Building(cat, built))]
-    cat.put_all(built)
+    cat.put_all(built, only=True)
     cat.meta("entity_inputs", sig)
     return True
 

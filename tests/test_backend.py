@@ -290,3 +290,11 @@ def test_heavy_jobs_release_idle_previews_and_recheck_memory(tmp_path, monkeypat
     s.prepare_heavy()
     assert s._previews is None and "previews" not in s.budget.held
     assert abs(s.budget.free() - 3000.0) < 1  # re-read: 60 % of what's available now
+
+
+def test_windows_stdin_poll_is_quick_while_the_window_is_talking():
+    """Windows reads stdin by polling (a pending read stalls worker start-up). The poll delay was a fixed 20 ms on
+    every request; now 2 ms for a few seconds after any input, 10 ms when idle."""
+    from limbex.backend.__main__ import _poll_delay
+    assert _poll_delay(0.0) <= 0.002 and _poll_delay(2.9) <= 0.002
+    assert 0.002 < _poll_delay(10.0) <= 0.01

@@ -12,6 +12,12 @@ def harden_env():
     os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 
+def _poll_delay(idle_s):
+    """Seconds between stdin polls on Windows: quick while the window is talking (a fixed 20 ms used to add to every
+    request), slower once it's quiet."""
+    return 0.002 if idle_s < 3 else 0.01
+
+
 def request_lines(f):
     """Request lines from stdin. Windows: never leave a read pending on the pipe while idle. A thread blocked in a
     synchronous read of an anonymous pipe stalls every spawn-started worker in CPython (their start-up handshake
@@ -29,15 +35,16 @@ def request_lines(f):
     except OSError:  # a console or a file, not a pipe: plain reads can't stall anything
         yield from f
         return
-    buf = b""
+    buf, last = b"", time.monotonic()
     while True:
         try:
             avail = _winapi.PeekNamedPipe(h, 0)[0]
         except OSError:  # the writer closed its end: end of input
             break
         if not avail:
-            time.sleep(0.02)
+            time.sleep(_poll_delay(time.monotonic() - last))
             continue
+        last = time.monotonic()
         chunk = os.read(fd, avail)  # returns at once: that much is waiting
         if not chunk:
             break

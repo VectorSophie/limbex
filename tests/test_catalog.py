@@ -312,3 +312,32 @@ def test_preview_cache_trims_least_recently_used_entries_to_its_limit(tmp_path, 
     assert freed == 1000 and not (tmp_path / "previews" / "identity" / "b").exists()
     assert (tmp_path / "previews" / "identity" / "story" / "battle-story" / "1" / "thumb.png").exists()  # a key with slashes is one entry
     assert cat.preview_get("identity", "b", "thumb@1") is None and cat.preview_get("identity", "a", "thumb@1")
+
+
+def test_container_prefix_lookups_use_an_index(tmp_path):
+    """Previews look sprites up by container folder (story CG and standing art): a literal prefix must be an index
+    range, not a scan of every asset row (0.3 s a thumbnail on the workstation, 4 s on the laptop)."""
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    plan = " ".join(r[-1] for r in cat.db.execute(
+        "EXPLAIN QUERY PLAN SELECT * FROM asset WHERE type=? AND container GLOB ?", ("Sprite", "Assets/Story/CG/Ep1/*")))
+    assert "asset_type_container" in plan
+
+
+def test_a_rebuild_drops_categories_limbex_no_longer_has(tmp_path, monkeypatch):
+    """0.4 had an "abnormality" kind; after upgrading, its rows must not linger in the catalog."""
+    from limbex import kinds
+
+    class K:
+        KIND, STATIC, LOC_TABLES = "k", (), ()
+
+        def entities(static, loc, cat=None):
+            return [Entity("k", "a", {"en": "A"}, ("a",), {})]
+
+        def facets(e):
+            return []
+    monkeypatch.setattr(kinds, "REGISTRY", {"k": K})
+    game = tmp_path / "game"; game.mkdir()
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.put_entities("abnormality", [(Entity("abnormality", "x", {"en": "X"}, ("x",), {}), [Facet("f", "v", {})])])
+    catalog.rebuild_entities(cat, str(game))
+    assert cat.counts()["entities"] == {"k": 1} and not cat.db.execute("SELECT 1 FROM facet WHERE kind='abnormality'").fetchone()

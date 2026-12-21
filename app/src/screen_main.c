@@ -326,11 +326,18 @@ static void encounter_lines(cJSON *data, float x, float y, float w, float bottom
         if (y > bottom) break;
         snprintf(line, sizeof line, T("Wave %d · %s", "웨이브 %d · %s", "ウェーブ %d · %s"), ++wi, *jstr(wv, "map") ? jstr(wv, "map") : "-"); ui_need(line);
         text(F_HEAD, line, x, y, 12, C_CREAM); y += 20;
-        float cx = x; cJSON *u;
-        cJSON_ArrayForEach(u, cJSON_GetObjectItem(wv, "units")) {
+        float cx = x; cJSON *us = cJSON_GetObjectItem(wv, "units");
+        for (int i = 0; i < cJSON_GetArraySize(us); i++) {
+            cJSON *u = cJSON_GetArrayItem(us, i);
+            #define SAME(a, b) (jnum(a, "id", 0) == jnum(b, "id", 0) && jnum(a, "level", 0) == jnum(b, "level", 0) && !strcmp(jstr(a, "place"), jstr(b, "place")))
+            bool dup = false; int count = 0;  // separate refill entries of one unit read as one chip "×N"
+            for (int j = 0; j < i && !dup; j++) dup = SAME(cJSON_GetArrayItem(us, j), u);
+            if (dup) continue;
+            for (int j = i; j < cJSON_GetArraySize(us); j++) if (SAME(cJSON_GetArrayItem(us, j), u)) count += (int)jnum(cJSON_GetArrayItem(us, j), "count", 1);
+            #undef SAME
             const char *nm = jlabel(cJSON_GetObjectItem(u, "name")); char chip[160];
             int n = snprintf(chip, sizeof chip, "%s", *nm ? nm : "?");
-            if (jnum(u, "count", 1) > 1) n += snprintf(chip + n, sizeof chip - n, " ×%d", (int)jnum(u, "count", 1));
+            if (count > 1) n += snprintf(chip + n, sizeof chip - n, " ×%d", count);
             if (jnum(u, "level", 0) > 0) n += snprintf(chip + n, sizeof chip - n, " Lv%d", (int)jnum(u, "level", 0));
             if (strcmp(jstr(u, "place"), "main")) snprintf(chip + n, sizeof chip - n, " (%s)", jstr(u, "place"));
             ui_need(chip); float tw = twidth(F_BODY, chip, 13);

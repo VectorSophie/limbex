@@ -70,8 +70,10 @@ def entities(static, loc, cat=None):
         m = WHERE.search(r[4])
         if m:
             t = TYPES[m[1]][0]
-            g = groups.setdefault(f"{t}/{m[2]}", {"type": t, "folder": m[2], "n": 0})
+            g = groups.setdefault(f"{t}/{m[2]}", {"type": t, "folder": m[2], "n": 0, "prefixes": []})
             g["n"] += 1
+            if r[4][:m.end(2)] + "/" not in g["prefixes"]:  # standing art: the same folder under StandingModel and StandingSprite
+                g["prefixes"].append(r[4][:m.end(2)] + "/")
     out = []
     for k, g in groups.items():
         ep = re.match(r"(?i)ep(\d+)", g["folder"])
@@ -201,6 +203,8 @@ def folder(e, options):
 def _rows(db, e):
     if e.data["type"] == "character":
         return [r for r in db.select(type="Sprite", container_glob=f"{e.data['container']}*")]
+    if e.data.get("prefixes"):  # literal folder prefixes: index ranges (a leading * scanned every asset row)
+        return [r for p in e.data["prefixes"] for r in db.select(type="Sprite", container_glob=p.replace("[", "[[]") + "*")]
     sub = {"cg": ("CG",), "standing": ("StandingModel", "StandingSprite")}[e.data["type"]]
     return [r for s in sub for r in db.select(type="Sprite", container_glob=f"*/Story/{s}/{e.data['folder']}/*")]
 

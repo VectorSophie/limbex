@@ -249,6 +249,12 @@ spine-godot 4.2, which is what Slay the Spire 2 runs.
   previews rebuilt only when a source bundle changed.
 - **Exports** are cut into one unit per bundle, so a shared bundle is decoded once; PNGs default to zlib level 1
   (about 3× faster than level 6 for 19 % larger files, still lossless).
+- **Interactive work never waits for bulk work** (0.5): a warm launch shows the existing catalog and checks for
+  game updates afterwards, rebuilding entities only when their inputs changed, in a child process committed at once;
+  the backend never parses a bundle itself (UnityPy holds Python's interpreter lock while it does); a priority queue
+  serves the selected entry before thumbnails; the window thread only uploads textures, decoded on a thread.
+  [docs/architecture.md](docs/architecture.md#interactive-work-who-waits-for-what) has the diagram and the cache
+  layers.
 → [docs/performance.md](docs/performance.md)
 
 ## Performance

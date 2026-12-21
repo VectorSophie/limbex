@@ -112,7 +112,7 @@ fails is retried once, alone; a crashed worker pool is replaced.
 
 The window must answer within a frame whatever else runs, so interactive work never shares a queue with bulk work,
 and the backend process never parses a bundle itself (UnityPy's native parsing holds Python's interpreter lock for
-long stretches: before 0.5.1 a map thumbnail built in a request thread held an entity's details for 4 s).
+long stretches: before 0.5 a map thumbnail built in a request thread held an entity's details for 4 s).
 
 ```mermaid
 flowchart LR
