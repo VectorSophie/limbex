@@ -29,6 +29,7 @@ enum { WAIT, SWITCH, SETTLE, SCROLL, SELECT, RESELECT, REVISIT, SEARCH, DONE };
 
 void bench_init(void) { out = getenv("LIMBEX_BENCH"); t_start = now_s(); }
 bool bench_on(void) { return out != NULL; }
+double bench_elapsed(void) { return now_s() - t_start; }
 
 static void finish(void) {
     FILE *f = fopen(out, "w");
@@ -56,7 +57,15 @@ void bench_frame(void) {  // once per loop iteration, after drawing
     int nk = cJSON_GetArraySize(A.kinds);
     switch (phase) {
     case WAIT:
-        if (A.screen == SCR_MAIN && A.ncards > 0) { rec("launch_to_usable", (t - t_start) * 1000); kind_i = 0; frame_tag = "frame_idle"; go(SETTLE); }
+        if (A.screen == SCR_MAIN && A.ncards > 0 && !*A.job) {
+            rec("launch_to_usable", (t - t_start) * 1000); kind_i = 0; frame_tag = "frame_idle"; go(SETTLE);
+            const char *ex = getenv("LIMBEX_BENCH_EXPORT");  // the rest of the run happens during a large export
+            if (ex && *ex) {
+                for (int i = 0; i < A.ncards; i++) set_selected(&A.cards[i], true);
+                cJSON_DeleteItemFromObject(A.config, "output_dir"); cJSON_AddStringToObject(A.config, "output_dir", ex);
+                start_export();
+            }
+        }
         else if (el > 600) finish();
         break;
     case SWITCH:

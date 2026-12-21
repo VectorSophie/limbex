@@ -12,6 +12,7 @@ LOC_TABLES = ()
 LINES = True  # its clips, playable, with subtitles (lines.list)
 NAME = {"en": "Audio", "kr": "오디오", "jp": "オーディオ"}
 FACETS = ("category", "event")
+INSTALL = ("StreamingAssets/Assets/Sound/FMODBuilds/*",)  # the sound banks, listed directly
 PREVIEWS = False  # no art or animation: the inspector shows what the bank is
 CONTENTS = (("audio", {"en": "Audio (WAV)", "kr": "오디오 (WAV)", "jp": "オーディオ (WAV)"}, True),)
 CATEGORIES = (("BGM", "BGM", "BGM", "BGM"), ("Voice", "Voice", "음성", "ボイス"), ("SFX", "SFX", "효과음", "効果音"),

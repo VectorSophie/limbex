@@ -54,3 +54,47 @@ def test_errors_reach_the_caller():
         raise ValueError("bad")
     with pytest.raises(ValueError):
         PreviewQueue(1, run).run(None, "x", lane="thumb")
+
+
+def test_identical_requests_in_flight_share_one_build():
+    gate, runs = threading.Event(), []
+
+    def run(fn, *a):
+        runs.append(a); gate.wait(5)
+        return a[0]
+    q = PreviewQueue(2, run)
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(q.run(None, "same", lane="thumb", key=("t", "same")))) for _ in range(3)]
+    for t in ts:
+        t.start()
+    time.sleep(0.1); gate.set()
+    for t in ts:
+        t.join(5)
+    assert got == ["same"] * 3 and len(runs) == 1
+
+
+def test_thumbnails_the_window_no_longer_wants_are_dropped_before_they_start():
+    gate, ran = threading.Event(), []
+
+    def run(fn, *a):
+        if a[0] == "block":
+            gate.wait(5)
+        ran.append(a[0])
+        return a[0]
+    q = PreviewQueue(1, run)
+    out = {}
+
+    def go(k):
+        try:
+            out[k] = q.run(None, k, lane="thumb", key=("t", k))
+        except Superseded:
+            out[k] = "dropped"
+    ts = [threading.Thread(target=go, args=(k,)) for k in ("block", "a", "b", "c")]
+    ts[0].start(); time.sleep(0.05)
+    for t in ts[1:]:
+        t.start(); time.sleep(0.02)
+    q.focus({("t", "c")})  # the window scrolled: only c is still wanted
+    gate.set()
+    for t in ts:
+        t.join(5)
+    assert out == {"block": "block", "a": "dropped", "b": "dropped", "c": "c"} and "a" not in ran

@@ -143,9 +143,10 @@ class Server:
             self._previews = None
         self.budget.give("previews")
 
-    def run_preview(self, fn, *a, lane="thumb"):
-        """Run in a preview worker, by priority (prio.PreviewQueue): lane "select" for the inspected entity."""
-        return self.pq.run(fn, *a, lane=lane)
+    def run_preview(self, fn, *a, lane="thumb", key=None):
+        """Run in a preview worker, by priority (prio.PreviewQueue): lane "select" for the inspected entity,
+        "prefetch" for thumbnails ahead of the scroll; identical keys in flight share one build."""
+        return self.pq.run(fn, *a, lane=lane, key=key)
 
     def _exec_preview(self, fn, *a):
         from concurrent.futures.process import BrokenProcessPool
@@ -229,6 +230,9 @@ class Server:
                 with self.wlock, open(self.app_dir / "trace.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps({"t": round(t1, 3), "method": name, "key": params.get("key") or params.get("kind"),
                                         "queued_ms": round((t0 - t_in) * 1000, 1), "run_ms": round((t1 - t0) * 1000, 1)}) + "\n")
+
+    def jobs_running(self):
+        return bool(self.jobs.jobs)  # finished jobs leave the table
 
     def run(self, stdin):
         self.emit({"event": "hello", "protocol": PROTOCOL, "engine": ENGINE, "pid": os.getpid()})
@@ -361,15 +365,31 @@ def _rescan(job, s):
         job.log(f"{r['failed']} bundle(s) couldn't be read this time; they'll be retried on the next rescan (details: F1)", "warn")
     unity.use_cab_map(s.catalog.cab_map(), v)
     job.progress("entities", 0, 1)
-    rebuilt = not catalog.entities_current(s.catalog, e["game"])
-    if rebuilt:  # in a child process: this one keeps answering the window from the previous catalog (WAL)
+    rebuilt = []
+    if not catalog.entities_current(s.catalog, e["game"]):  # in a child process: this one keeps answering the window (WAL)
         from concurrent.futures import ProcessPoolExecutor
         from multiprocessing import get_context
         s.budget.force("entities", ENTITIES_MB)
         ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"), initializer=worker_init, initargs=(unity.use_cab_map, (s.catalog.cab_map(), v)))
         job.pools.append(ex)
+        first = not sum(s.catalog.counts()["entities"].values())  # a first launch: categories usable one by one
+        status = s.app_dir / "build_status.json"
+        status.write_text("{}", encoding="utf-8")
         try:
-            ex.submit(catalog.rebuild_in_child, s.catalog.path, e["game"]).result()
+            fut = ex.submit(catalog.rebuild_in_child, s.catalog.path, e["game"], False, first, str(status), str(s.app_dir / "build_focus"))
+            seen = None
+            while True:
+                try:
+                    rebuilt = fut.result(timeout=0.5)
+                    break
+                except TimeoutError:
+                    try:
+                        st = json.loads(status.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        continue
+                    if st != seen:  # the window refreshes its tabs as categories become ready
+                        seen = st
+                        job.progress("entities", sum(v == "ready" for v in st.values()), len(st), json.dumps(st))
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
             s.budget.give("entities")
@@ -415,13 +435,33 @@ def catalog_status(s):
                 memory={"budget_mb": round(s.budget.total), "free_mb": round(s.budget.free()), "held": dict(s.budget.held)})
 
 
+@method("catalog.focus")
+def catalog_focus(s, kind):
+    """The category the user is looking at: a first launch builds it next (after what it reads)."""
+    (s.app_dir / "build_focus").write_text(kind, encoding="utf-8")
+    return {}
+
+
+def _build_states(s):
+    try:
+        return json.loads((s.app_dir / "build_status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 @method("catalog.kinds")
 def catalog_kinds(s):
     from .. import kinds
     counts = s.catalog.counts()["entities"]
+    st = _build_states(s) if s.jobs_running() else {}
     out = []
     for k, mod in kinds.REGISTRY.items():
-        if not counts.get(k):
+        if not counts.get(k):  # not built yet (a first launch): listed with what it waits for
+            if st:
+                wait = [a for a in getattr(mod, "AFTER", ()) if not counts.get(a)]
+                out.append({"kind": k, "name": mod.NAME, "count": 0, "state": st.get(k) or ("waiting" if wait else "queued"),
+                            "waiting_for": [kinds.REGISTRY[a].NAME for a in wait], "facets": [], "contents": [], "art_variants": False,
+                            "previews": getattr(mod, "PREVIEWS", True), "lines": False})
             continue
         vals = {}
         for f in s.catalog.facet_values(k):
@@ -462,14 +502,30 @@ def _need_ready(s):
 
 
 @method("preview.thumb")
-def preview_thumb(s, kind, key, variant="ut1"):
-    """variant "ut3": the uptie 3 card art; an identity without one (base identities) answers its UT1 art."""
+def preview_thumb(s, kind, key, variant="ut1", prefetch=False):
+    """variant "ut3": the uptie 3 card art; an identity without one (base identities) answers its UT1 art. prefetch: a
+    card ahead of the scroll (after visible ones; dropped when the window stops wanting it)."""
     from .. import preview
+    from .prio import Superseded
     _need_ready(s)
-    f = preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview, variant=variant)
-    if f is None and variant != "ut1":
-        return {"file": preview.thumb(s.catalog, kind, key, s.app_dir, run=s.run_preview), "variant": "ut1"}
+    lane = "prefetch" if prefetch else "thumb"
+    try:
+        f = preview.thumb(s.catalog, kind, key, s.app_dir, variant=variant,
+                          run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, variant)))
+        if f is None and variant != "ut1":
+            return {"file": preview.thumb(s.catalog, kind, key, s.app_dir,
+                                          run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, "ut1"))), "variant": "ut1"}
+    except Superseded:
+        raise Failure("superseded", "The window no longer shows this card.")
     return {"file": f, "variant": variant}
+
+
+@method("preview.focus")
+def preview_focus(s, kind, keys):
+    """The thumbnails the window wants now ([key, variant]: on screen and the prefetch ahead): queued others are
+    dropped before they start."""
+    s.pq.focus({("thumb", kind, k, v) for k, v in keys})
+    return {}
 
 
 @method("preview.anim")
@@ -478,7 +534,7 @@ def preview_anim(s, kind, key):
     _need_ready(s)
     from .prio import Superseded
     try:
-        return preview.anim(s.catalog, kind, key, s.app_dir, run=lambda fn, *a: s.run_preview(fn, *a, lane="select"))
+        return preview.anim(s.catalog, kind, key, s.app_dir, run=lambda fn, *a: s.run_preview(fn, *a, lane="select", key=("anim", kind, key)))
     except Superseded:
         raise Failure("superseded", "Another entity was selected before this preview started.")
 
@@ -605,26 +661,61 @@ def export_plan(s, selection, options=None):
 def _export_job(job, s, selection, o, out_dir):
     from .. import deps, export, unity
     from .lifetime import worker_init
-    from .scheduler import Scheduler
     conv = None
     if o.formats != "original":
         conv = deps.converter(s.config, s.app_dir)[0]
         if not conv:
             raise Failure("converter_missing", "Converting to .skel needs the Spine converter. Get it in Settings, or export the original files only.")
     s.prepare_heavy()
-    sched = Scheduler(_workers(s), s.budget, {}, initializer=worker_init,
-                      initargs=(unity.use_cab_map, (s.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
-    job.pools = sched.pools  # cancel / shutdown kill these workers
-    sched.warn = lambda j, m: job.log(f"{j.unit}: {m}", "warn")
-    sched.refresh, sched.waiting = s.refresh_budget, s.memory_wait(job, "export")
+    # the whole export in a child process (planning, units, the Spine post-pass ran in this one and held the
+    # interpreter lock: queries tripled during an export); it gets the memory free in the ledger now, reserved here
+    import shutil as _sh
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    budget = max(1000, round(s.budget.free()))
+    s.budget.force("export", budget)
+    prog, cancel = s.app_dir / f".export-{job.id}.json", s.app_dir / f".export-{job.id}.cancel"
+    ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"), initializer=worker_init,
+                             initargs=(unity.use_cab_map, (s.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+    job.pools.append(ex)
+    job.grace = 15.0  # a cancel reaches the child cooperatively: it stops its workers and removes its staging folder
     try:
-        return export.run(s.catalog, selection, o, out_dir, sched, lambda st, d, t: job.progress(st, d, t),
-                          job.cancelled.is_set, job.id, conv)
+        fut = ex.submit(export.run_in_child, s.catalog.path, selection, dict(o.__dict__), out_dir, budget, _workers(s), conv, job.id,
+                        str(prog), str(cancel), unity.UnityPy.config.FALLBACK_UNITY_VERSION)
+        seen, asked = None, None
+        while True:
+            try:
+                return fut.result(timeout=0.25)
+            except TimeoutError:
+                pass
+            if job.cancelled.is_set():
+                if asked is None:
+                    cancel.write_text("1"); asked = time.time()  # cooperative: the child cleans its staging folder
+                elif time.time() - asked > 14:
+                    raise export.Cancelled()
+            try:
+                p = json.loads(prog.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if p != seen:
+                seen = p; job.progress(p["stage"], p["done"], p["total"], p.get("note", ""))
     except export.Cancelled:
         from .jobs import Cancelled
+        _sh.rmtree(Path(out_dir) / f".limbex-partial-{job.id}", ignore_errors=True)
         raise Cancelled()
     except OSError as e:
         raise Failure("io_error", f"Couldn't write to {out_dir}: {e.strerror or e}")
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+        s.budget.give("export")
+        for f in (prog, cancel):
+            f.unlink(missing_ok=True)
+        if job.cancelled.is_set():  # however it stopped (a kill skips the child's own cleanup): no partial output left
+            for _ in range(10):  # a killed child's workers may still finish a file or two
+                _sh.rmtree(Path(out_dir) / f".limbex-partial-{job.id}", ignore_errors=True)
+                if not (Path(out_dir) / f".limbex-partial-{job.id}").exists():
+                    break
+                time.sleep(0.5)
 
 
 @method("export.start")

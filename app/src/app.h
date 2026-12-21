@@ -52,7 +52,7 @@ void refresh_query(void);
 void refresh_deps(void);
 void start_rescan(void);
 void inspect_key(const char *key);
-void bench_init(void); void bench_rec(const char *name, double ms); void bench_frame(void); bool bench_on(void); void main_scroll_by(float dy); float main_scroll_get(void); void main_scroll_set(float y); void switch_kind(int k); bool query_pending(void);
+void bench_init(void); void bench_rec(const char *name, double ms); double bench_elapsed(void); void bench_frame(void); bool bench_on(void); void main_scroll_by(float dy); float main_scroll_get(void); void main_scroll_set(float y); void switch_kind(int k); bool query_pending(void);
 extern int bench_query_seq, bench_detail_seq, bench_anim_seq, bench_click_tab; extern double bench_tex_ms;
 void open_entity(const char *kind, const char *key);
 bool is_selected(const char *key);
@@ -61,6 +61,7 @@ void config_set(const char *k, cJSON *v);
 void start_export(void);
 void start_anim_export(const char *kind, const char *key, cJSON *anim);
 void want_thumb(Card *c);
+void want_thumb_ex(Card *c, bool prefetch);
 int card_art(const char *key);          // 0 UT1 / 1 UT3 for this identity
 // lines.c: playable lines with subtitles
 void lines_init(void);

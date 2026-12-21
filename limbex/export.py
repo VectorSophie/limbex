@@ -262,3 +262,31 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
         return dict(n, failed=failed, manifest=o.manifest, archive=archive, out=str(out))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
+
+
+def run_in_child(cat_path, selection, options, out_dir, budget_mb, workers, converter, job_id, progress_file, cancel_file, unity_version):
+    """Worker entry: a whole export in its own process (planning, the scheduled units, the Spine post-pass), so the
+    backend's threads stay free for the window. Progress goes to progress_file; cancel_file appearing cancels."""
+    import json as _json
+    from . import unity
+    from .backend.lifetime import worker_init
+    from .backend.scheduler import Scheduler
+    from .catalog import Catalog
+    from .backend.lifetime import lower_priority
+    lower_priority()
+    cat = Catalog(cat_path)
+    last = [0.0]
+
+    def progress(stage, done, total, note=""):
+        import time as _t
+        if stage != "export" or _t.time() - last[0] > 0.2 or done == total:
+            last[0] = _t.time()
+            tmp = progress_file + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                _json.dump({"stage": stage, "done": done, "total": total, "note": note}, f)
+            os.replace(tmp, progress_file)
+    sched = Scheduler(workers, budget_mb, {}, initializer=worker_init, initargs=(unity.use_cab_map, (cat.cab_map(), unity_version)))
+    sched.waiting = lambda need, have: progress("memory", 0, 0, "" if need is None else
+                                                f"Waiting for memory: the next step needs about {need / 1000:.1f} GB and {have / 1000:.1f} GB is available.")
+    return run(cat, selection, Options.from_dict(options), out_dir, sched, lambda st, d, t: progress(st, d, t),
+               lambda: os.path.exists(cancel_file), job_id, converter)

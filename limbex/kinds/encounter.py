@@ -17,6 +17,7 @@ STATIC = ("enemy", "abnormality-unit", "assistant", "schema-craft", "schema-craf
 LOC_TABLES = ("StageChapterText", "UnlockCode", "MirrorDungeonTheme", "StageNode", "Enemies", "Assist")
 NAME = {"en": "Encounters", "kr": "전투", "jp": "戦闘"}
 FACETS = ("mode", "context", "role", "event")
+AFTER = ("enemy",)  # links units to Enemies entries: built after them (a first launch builds categories one by one)
 CONTENTS = (("images", {"en": "Battle map", "kr": "전투 맵", "jp": "戦闘マップ"}, True),
             ("data", {"en": "Stage data (JSON)", "kr": "스테이지 데이터 (JSON)", "jp": "ステージデータ (JSON)"}, True),
             ("units", {"en": "Enemies (complete)", "kr": "적 (전체)", "jp": "敵 (すべて)"}, False))

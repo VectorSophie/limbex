@@ -42,3 +42,16 @@ def worker_init(*init):
     die_with_parent()
     if init:
         init[0](*init[1])
+
+
+def lower_priority():
+    """Bulk work (an export, a rebuild) yields the CPU to the window and its previews: this process and every worker it
+    spawns afterwards (they inherit it) run at a lower OS priority."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+        else:
+            os.nice(5)
+    except (OSError, AttributeError):
+        pass

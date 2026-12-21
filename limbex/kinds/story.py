@@ -12,10 +12,12 @@ from .. import unity
 KIND = "story"
 STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part", "enemy", "abnormality-unit")  # dialogue placement (+ stage refs below)
 DIALOGUE_STAGES = ("battle-story", "battle-ab", "battle-dungeon")
+INSTALL = ("Assets/Resources_moved/Localize/*/StoryData/*", "Assets/Resources_moved/Localize/*/*_ScenarioModelCodes*")  # read directly
 LOC_TABLES = ("StageChapterText", "UnlockCode", "StageNode")
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
 FACETS = ("type", "episode", "event")
-LINES = True  # dialogue: every line, with its voice where one survives
+LINES = True
+AFTER = ("identity",)  # identity stories are named after their identity  # dialogue: every line, with its voice where one survives
 CONTENTS = (("dialogue", {"en": "Dialogue (text, JSON, subtitles)", "kr": "대사 (텍스트, JSON, 자막)", "jp": "セリフ (テキスト, JSON, 字幕)"}, True),
             ("images", {"en": "Images", "kr": "이미지", "jp": "画像"}, True),
             ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
@@ -206,7 +208,7 @@ def _spines(cat):
         if r[4].endswith(".prefab") and ("Spine" in r[3] or "/Story/Spine/" in r[4]) and r[3] == os.path.basename(r[4])[:-7] \
                 and r[3] not in seen:
             seen.add(r[3])
-            if not _reaches_atlas(r[0], r[1]):  # most "StorySpine" prefabs are effect objects without a skeleton
+            if not cat.memo(f"story.atlas:{r[0]}:{r[1]}", [r[0]], lambda: _reaches_atlas(r[0], r[1])):  # most "StorySpine" prefabs are effects
                 continue
             out.append(Entity(KIND, f"spine/{r[3]}", {"en": r[3].replace("_", " ")}, (True, 200, r[3]),
                               {"type": "spine", "folder": r[3], "episode": None, "container": r[4]}))

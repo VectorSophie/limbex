@@ -84,8 +84,9 @@ class JobManager:
         if not job:
             return False
         job.cancelled.set()
-        # give the job 2 s to stop between work units, then kill whatever is still running
-        threading.Timer(2.0, job.kill_workers).start()
+        # give the job time to stop between work units (grace: 2 s, longer for a job whose child cleans up after
+        # itself), then kill whatever is still running
+        threading.Timer(getattr(job, "grace", 2.0), job.kill_workers).start()
         return True
 
     def shutdown(self):

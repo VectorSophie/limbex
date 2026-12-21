@@ -162,6 +162,9 @@ class Scheduler:
         seen = None  # others' reservations when this run last had to wait
         try:
             while (queue or inflight) and not (cancelled() and not inflight):
+                if cancelled():  # stop now: units still running are killed (finishing them kept writing after a cancel)
+                    self.kill()
+                    break
                 alone = any(g for _, _, g, _ in inflight.values())
                 i = 0
                 while i < len(queue) and not cancelled() and not alone and len(inflight) < self.workers:

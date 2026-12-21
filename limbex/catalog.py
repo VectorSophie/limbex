@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS link(kind TEXT, key TEXT, bundle TEXT, path_id INT, r
 CREATE TABLE IF NOT EXISTS preview(kind TEXT, key TEXT, what TEXT, file TEXT, bundles TEXT, sig TEXT, PRIMARY KEY(kind, key, what));
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS scan_error(path TEXT PRIMARY KEY, error TEXT);
+CREATE TABLE IF NOT EXISTS delta(bundle TEXT, path_id INT, type TEXT, name TEXT, container TEXT);
+CREATE TABLE IF NOT EXISTS entity_dep(kind TEXT PRIMARY KEY, deps TEXT);
+CREATE TABLE IF NOT EXISTS memo(k TEXT PRIMARY KEY, sig TEXT, v TEXT);
 """
 
 
@@ -90,7 +93,12 @@ class Catalog:
             self.meta("scan_pending", str(len(todo)))
         return todo
 
+    def _tracking(self):
+        return self.db.execute("SELECT 1 FROM entity_dep LIMIT 1").fetchone() is not None
+
     def _drop(self, p):
+        if self._tracking():  # what this bundle held, for incremental reconstruction (consumed when entities publish)
+            self.db.execute("INSERT INTO delta SELECT bundle, path_id, type, name, container FROM asset WHERE bundle=?", (p,))
         for t, col in (("asset", "bundle"), ("cab", "bundle"), ("dep", "bundle"), ("bundle", "path")):
             self.db.execute(f"DELETE FROM {t} WHERE {col}=?", (p,))
 
@@ -104,6 +112,8 @@ class Catalog:
                 return False
             self._drop(f)
             self.db.executemany("INSERT INTO asset VALUES (?,?,?,?,?)", rows)
+            if self._tracking():
+                self.db.executemany("INSERT INTO delta VALUES (?,?,?,?,?)", rows)
             self.db.executemany("INSERT OR REPLACE INTO cab VALUES (?,?)", cabs)
             self.db.executemany("INSERT INTO dep VALUES (?,?)", deps)
             self.db.execute("INSERT OR REPLACE INTO bundle VALUES (?,?,?,?)", (f, *st, f"{st[0]}:{st[1]}"))
@@ -204,6 +214,28 @@ class Catalog:
             for kind, items in by_kind.items():
                 self._put(kind, items)
 
+    def publish(self, built, event_facets, deps, sig, extra_deps=None):
+        """One transaction: the rebuilt kinds' entities, the event facets (all kinds, when given), the dependency
+        records, the input signature, the change record cleared. An interrupted update publishes nothing; its change
+        record stays, so the next update redoes it."""
+        from . import kinds
+        with self.lock, self.db:
+            q = ",".join("?" * len(kinds.REGISTRY))  # kinds an older limbex had don't linger
+            for t in ("entity", "facet"):
+                self.db.execute(f"DELETE FROM {t} WHERE kind NOT IN ({q})", list(kinds.REGISTRY))
+            for kind, items in built.items():
+                self._put(kind, items)
+            if event_facets is not None:
+                self.db.execute("DELETE FROM facet WHERE facet='event'")
+                self.db.executemany("INSERT INTO facet VALUES (?,?,?,?,?,?)", [(k, key, f.facet, f.value, json.dumps(f.labels, ensure_ascii=False), f.source)
+                                                                         for k, key, f in event_facets])
+            for kind, d in {**deps, **(extra_deps or {})}.items():
+                self.db.execute("INSERT OR REPLACE INTO entity_dep VALUES (?,?)", (kind, json.dumps(d)))
+            if sig is not None:
+                self.db.execute("DELETE FROM delta")
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('entity_inputs', ?)", (sig,))
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('entity_code', ?)", (_code_sig(),))
+
     def _put(self, kind, items):
         if True:
             self.db.execute("DELETE FROM entity WHERE kind=?", (kind,))
@@ -278,6 +310,19 @@ class Catalog:
     def _sig(self, bundles):
         return "|".join(self.bundle_sig(b) or "?" for b in bundles)
 
+    def memo(self, key, bundles, compute):
+        """A value derived from bundles, kept while their signatures hold (an entity build that opens bundles, such
+        as story Spine detection, needn't open them again after an update that didn't touch them)."""
+        sig = self._sig(bundles)
+        with self.lock:
+            r = self.db.execute("SELECT sig, v FROM memo WHERE k=?", (key,)).fetchone()
+        if r and r[0] == sig:
+            return json.loads(r[1])
+        v = compute()
+        with self.lock, self.db:
+            self.db.execute("INSERT OR REPLACE INTO memo VALUES (?,?,?)", (key, sig, json.dumps(v)))
+        return v
+
     def preview_put(self, kind, key, what, file, bundles):
         import time
         with self.lock, self.db:
@@ -345,6 +390,7 @@ def load_loc(game_dir, tables, langs=("en", "kr", "jp")):
 
 
 SOURCES = {}  # id(static row) -> the release code of the file it came from (events.code), for the event facet
+HASHES = {}  # static folder -> {container: sha1 of its JSON}: precise invalidation (a bundle holds many tables)
 TOKENS = set()  # release codes of this install's static-data file names (events.release_tokens), set per rebuild
 
 
@@ -354,15 +400,19 @@ def load_static(cat, folders):
     from . import events, unity  # lazily: importing UnityPy costs ~0.5 s the window's first reply shouldn't wait for
     out = {}
     for folder in folders:
-        want, codes = {}, {}
+        want, codes, rows_of = {}, {}, {}
         for b, pid, _, _, cont in cat.select(type="TextAsset", container_glob=f"*/static-data/{folder}/*"):
             want.setdefault(b, set()).add(pid)
+            rows_of.setdefault(b, []).append((b, pid, None, None, cont))
             codes[(b, pid)] = events.code(folder, os.path.basename(cont).rsplit(".", 1)[0], TOKENS)
         items = out.setdefault(folder, [])
         for b, pids in want.items():
             for o in unity.load(b).objects:
                 if o.path_id in pids:
                     s = o.read().m_Script
+                    import hashlib
+                    HASHES.setdefault(folder, {})[next(r[4] for r in rows_of[b] if r[1] == o.path_id)] = \
+                        hashlib.sha1(s.encode("utf-8") if isinstance(s, str) else bytes(s)).hexdigest()
                     try:
                         d = json.loads(s if isinstance(s, str) else s.decode("utf-8-sig"))
                     except ValueError:
@@ -408,53 +458,247 @@ def entities_current(cat, game_dir, sig=None):
     return cat.meta("entity_inputs") == (sig or entity_inputs(cat, game_dir)) and bool(cat.counts()["entities"])
 
 
-def rebuild_entities(cat, game_dir, force=False):
-    """-> True if rebuilt. Skipped when nothing the entities derive from changed (a warm launch)."""
+INSTALL_ROOT = ("LimbusCompany_Data",)
+
+
+def _install_digest(game_dir, patterns):
+    """Stat signature of the install files matching patterns (relative to LimbusCompany_Data): a kind's install inputs."""
+    import fnmatch
+    import hashlib
+    from . import paths
+    root = paths.game_data(game_dir)
+    h = hashlib.sha1()
+    if not patterns or not root.is_dir():
+        return h.hexdigest()
+    for dp, dn, fn in sorted(os.walk(root)):
+        dn.sort()
+        rel = os.path.relpath(dp, root).replace(os.sep, "/")
+        for f in sorted(fn):
+            r = f"{rel}/{f}" if rel != "." else f
+            if any(fnmatch.fnmatch(r, p) for p in patterns):
+                try:
+                    st = os.stat(os.path.join(dp, f))
+                except OSError:
+                    continue
+                h.update(f"{r}:{st.st_size}:{st.st_mtime_ns}\n".encode())
+    return h.hexdigest()
+
+
+def _install_patterns(mod):
+    """What a kind reads from the install: its localization tables, plus what it declares (INSTALL)."""
+    loc = [f"Assets/Resources_moved/Localize/*/*_{t}*.json" for t in getattr(mod, "LOC_TABLES", ())]
+    return loc + list(getattr(mod, "INSTALL", ()))
+
+
+class _Events:  # the event facet pass, recorded like a kind (its static tables and localization)
+    KIND, STATIC = "_events", ()
+
+    @staticmethod
+    def patterns():
+        from . import events
+        return [f"Assets/Resources_moved/Localize/*/*_{t}*.json" for t in events.LOC_TABLES]
+
+
+def _static_changed(cat, glob, recorded, cache):
+    """Did any static-data file matching glob change content, appear or disappear (among the changed bundles' rows)?"""
+    key = ("static", glob)
+    if key in cache:
+        conts = cache[key]
+    else:
+        with cat.lock:
+            touched = {c for (c,) in cat.db.execute("SELECT DISTINCT container FROM delta WHERE type='TextAsset' AND container GLOB ?", (glob,))}
+        conts = {}
+        if touched:
+            import hashlib
+            from . import unity
+            now = {}
+            for b, pid, _, _, cont in cat.select(type="TextAsset", container_glob=glob):
+                if cont in touched:
+                    now.setdefault(b, {})[pid] = cont
+            for b, pids in now.items():
+                for o in unity.load(b).objects:
+                    if o.path_id in pids:
+                        s = o.read().m_Script
+                        conts[pids[o.path_id]] = hashlib.sha1(s.encode("utf-8") if isinstance(s, str) else bytes(s)).hexdigest()
+            for c in touched - set(conts):
+                conts[c] = None  # gone
+        cache[key] = conts
+    return any(recorded.get(c) != h for c, h in conts.items())
+
+
+def affected_kinds(cat, game_dir):
+    """Which kinds an update must rebuild (and "_events" when the event facets need recomputing): those whose recorded
+    asset queries match a changed row (delta: what changed bundles held before and after), whose install inputs changed,
+    or that read a kind being rebuilt; every kind when limbex's code changed or a kind has no record yet."""
     from . import kinds
+    with cat.lock:
+        deps = {k: json.loads(d) for k, d in cat.db.execute("SELECT kind, deps FROM entity_dep")}
+    names = list(kinds.REGISTRY) + ["_events"]
+    if cat.meta("entity_code") != _code_sig() or any(k not in deps for k in names):
+        return set(names)
+    out, cache = set(), {}
+    for k in names:
+        d = deps[k]
+        mod = kinds.REGISTRY.get(k)
+        pats = _Events.patterns() if k == "_events" else _install_patterns(mod)
+        if _install_digest(game_dir, pats) != d.get("install"):
+            out.add(k); continue
+        for q in d.get("queries", []):
+            qk = tuple(q)
+            m = re.match(r"^\*/static-data/([^/]+)/\*$", q[2] or "") if q[0] == "TextAsset" and q[1] is None and q[3] is None else None
+            if m:  # a static table: changed only if one of its files' content did (its bundle may hold many tables)
+                if _static_changed(cat, q[2], d.get("static", {}), cache):
+                    out.add(k); break
+                continue
+            if qk not in cache:
+                sql, a = "SELECT 1 FROM delta WHERE 1", []
+                for col, op, v in zip(("type", "name", "container", "bundle"), ("=", "GLOB", "GLOB", "="), q):
+                    if v is not None:
+                        sql += f" AND {col} {op} ?"; a.append(v)
+                with cat.lock:
+                    cache[qk] = cat.db.execute(sql + " LIMIT 1", a).fetchone() is not None
+            if cache[qk]:
+                out.add(k); break
+    for k in names:  # a kind reading another kind's entries rebuilds with it
+        if k not in out and set(deps[k].get("kinds", [])) & out:
+            out.add(k)
+    if out - {"_events"}:
+        out.add("_events")  # entries changed: their event facets are recomputed
+    return out
+
+
+def rebuild_entities(cat, game_dir, force=False, only=None, focus=None, publish_each=False, on_kind=None):
+    """Rebuild the entities whose inputs changed (affected_kinds), publish them in one transaction with their event
+    facets, dependency records and the change record cleared. -> sorted list of rebuilt kinds ("_events" when only
+    event facets moved), empty when nothing changed (a warm launch).
+    focus(): the kind the user is looking at, asked before each next kind (it goes next, after the kinds it reads).
+    publish_each: commit each kind as it finishes (a first launch: categories become usable one by one).
+    on_kind(kind, state): progress ("building" / "ready")."""
+    from . import events, kinds
     cat.meta("game", game_dir)  # kinds that read the install (audio banks) need it on the very first build
     sig = entity_inputs(cat, game_dir)
-    if not force and entities_current(cat, game_dir, sig):
-        return False
-    from . import events
-    SOURCES.clear(); TOKENS.clear()
+    if not force and only is None and entities_current(cat, game_dir, sig):
+        return []
+    todo = set(kinds.REGISTRY) | {"_events"} if force else (set(only) if only is not None else affected_kinds(cat, game_dir))
+    if not todo:
+        cat.publish({}, None, {}, sig)
+        return []
+    SOURCES.clear(); TOKENS.clear(); HASHES.clear()
     static_files = []
     for r in cat.select(type="TextAsset", container_glob="*/static-data/*"):
         m = re.search(r"/static-data/([^/]+)/([^/]+)\.json$", r[4], re.I)
         if m:
             static_files.append((m[1], m[2]))
     TOKENS.update(events.release_tokens(static_files))
-    memo, built = {}, {}  # static tables several kinds read (stage tables, skills) load once per rebuild
-    for t in events.STATIC:
-        memo.update(load_static(cat, (t,)))
-    ev = events.Tagger(memo, SOURCES, load_loc(game_dir, events.LOC_TABLES))
-    for kind, mod in kinds.REGISTRY.items():
+    memo, built, deps = {}, {}, {}
+    remaining = [k for k in kinds.REGISTRY if k in todo]
+
+    def pick():
+        want = focus() if focus else None
+        if want in remaining:  # what it reads first (AFTER), then it
+            before = [x for x in getattr(kinds.REGISTRY[want], "AFTER", ()) if x in remaining]
+            return before[0] if before else want
+        return remaining[0]
+    while remaining:
+        kind = pick()
+        remaining.remove(kind)
+        mod = kinds.REGISTRY[kind]
+        on_kind and on_kind(kind, "building")
+        rec = _Building(cat, built)
         for t in mod.STATIC:
             if t not in memo:
-                memo.update(load_static(cat, (t,)))
+                memo.update(load_static(rec, (t,)))
+            else:
+                rec.note_static(t)
         loc = load_loc(game_dir, mod.LOC_TABLES)
-        ents = mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=_Building(cat, built))
-        built[kind] = [(e, mod.facets(e) + ev.facets(kind, e)) for e in ents]
-    cat.put_all(built, only=True)
-    cat.meta("entity_inputs", sig)
-    return True
+        ents = mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=rec)
+        built[kind] = [(e, mod.facets(e)) for e in ents]
+        deps[kind] = {"queries": sorted(rec.queries, key=str), "kinds": sorted(rec.kinds - {kind}),
+                      "install": _install_digest(game_dir, _install_patterns(mod)), "static": rec.static_hashes()}
+        if publish_each:
+            cat.publish({kind: built[kind]}, None, {kind: deps[kind]}, None)
+            on_kind and on_kind(kind, "ready")
+    if "_events" in todo:
+        rec = _Building(cat, built)
+        for t in events.STATIC:
+            memo.update(load_static(rec, (t,))) if t not in memo else rec.note_static(t)
+        tag = events.Tagger(memo, SOURCES, load_loc(game_dir, events.LOC_TABLES))
+        ev = []
+        for kind in kinds.REGISTRY:  # registry order: dialogue before the audio banks named after it
+            ents = [e for e, _ in built[kind]] if kind in built else [Entity(r["kind"], r["key"], r["names"], tuple(r["sort"]), r["data"])
+                                                                     for r in cat.query(kind, {})]
+            ev += [(kind, e.key, f) for e in ents for f in tag.facets(kind, e)]
+        deps["_events"] = {"queries": sorted(rec.queries, key=str), "kinds": [], "install": _install_digest(game_dir, _Events.patterns()),
+                           "static": rec.static_hashes()}
+    else:
+        ev = None
+    cat.publish({} if publish_each else built, ev, {} if publish_each else deps, sig, extra_deps=deps if publish_each else None)
+    return sorted(todo)
+
+
+from .kinds import Entity  # noqa: E402  (kinds imports nothing from here at import time)
 
 
 class _Building:
-    """The catalog as a kind sees it mid-rebuild: kinds built earlier this run answer queries from memory
+    """The catalog as a kind sees it mid-rebuild, recording what the kind reads (its dependencies, for the next
+    update): every asset query, and the other kinds it reads. Kinds built earlier this run answer from memory
     (Encounters links units to the Enemies entries built just before it), the rest from the database."""
     def __init__(self, cat, built):
         self._cat, self._built = cat, built
+        self.queries, self.kinds = set(), set()
 
     def __getattr__(self, name):
         return getattr(self._cat, name)
 
+    def select(self, type=None, name_glob=None, container_glob=None, bundle=None):
+        self.queries.add((type, name_glob, container_glob, bundle))
+        return self._cat.select(type=type, name_glob=name_glob, container_glob=container_glob, bundle=bundle)
+
+    def note_static(self, folder):  # a static table loaded for an earlier kind: this kind reads it too
+        self.queries.add(("TextAsset", None, f"*/static-data/{folder}/*", None))
+
+    def static_hashes(self):
+        """{container: sha1} of the static tables this kind read."""
+        out = {}
+        for t, n, c, b in self.queries:
+            m = re.match(r"^\*/static-data/([^/]+)/\*$", c or "") if t == "TextAsset" and n is None and b is None else None
+            if m:
+                out.update(HASHES.get(m[1], {}))
+        return out
+
     def query(self, kind, filters, search=""):
+        self.kinds.add(kind)
         if kind not in self._built or filters or search:
             return self._cat.query(kind, filters, search)
         return sorted(({"kind": kind, "key": e.key, "names": e.names, "sort": list(e.sort), "data": e.data} for e, _ in self._built[kind]),
                       key=lambda r: r["sort"])
 
+    def cards(self, kind, filters, search=""):
+        self.kinds.add(kind)
+        return self._cat.cards(kind, filters, search)
 
-def rebuild_in_child(path, game_dir, force=False):
-    """Worker entry: rebuild with the child's own connection (the backend keeps serving queries meanwhile)."""
-    return rebuild_entities(Catalog(path), game_dir, force)
+    def entity(self, kind, key):
+        self.kinds.add(kind)
+        return self._cat.entity(kind, key)
+
+
+def rebuild_in_child(path, game_dir, force=False, publish_each=False, status=None, focus_file=None):
+    """Worker entry: rebuild with the child's own connection (the backend keeps serving queries meanwhile). status: a
+    file the child writes each kind's state to (the window shows categories as they become ready)."""
+    def on_kind(kind, state):
+        if status:
+            try:
+                d = json.loads(Path(status).read_text(encoding="utf-8")) if Path(status).exists() else {}
+            except ValueError:
+                d = {}
+            d[kind] = state
+            Path(status).write_text(json.dumps(d), encoding="utf-8")
+    from .backend.lifetime import lower_priority
+    lower_priority()  # the window and its previews come first
+
+    def focus():
+        try:
+            return Path(focus_file).read_text(encoding="utf-8").strip() if focus_file else None
+        except OSError:
+            return None
+    return rebuild_entities(Catalog(path), game_dir, force, focus=focus, publish_each=publish_each, on_kind=on_kind)

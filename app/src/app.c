@@ -137,8 +137,10 @@ static void on_skin(cJSON *res, cJSON *err, void *ud) {
     if (!err) ui_load_skin(jstr(res, "dir"), fallback_dir);
 }
 static void forget_tab_cards(void);
+static bool keep_tabs;  // an incremental update: forget_rebuilt already dropped what changed
 static void load_catalog(void) {
-    forget_tab_cards();
+    if (!keep_tabs) forget_tab_cards();
+    keep_tabs = false;
     call("skin.status", NULL, on_skin, NULL);
     call("catalog.kinds", NULL, on_kinds, NULL);
     call("cache.info", NULL, on_cache, NULL);
@@ -153,7 +155,9 @@ static void on_thumb(cJSON *res, cJSON *err, void *ud) {
             A.cards[i].thumb_state[r->v] = 2;
             if (!err && cJSON_IsString(cJSON_GetObjectItem(res, "file"))) A.cards[i].thumb[r->v] = strdup(jstr(res, "file"));
         }
-    if (err && strcmp(jstr(err, "code"), "backend_exited")) err_push("thumbnail", err);
+    if (err && !strcmp(jstr(err, "code"), "superseded"))  // dropped while queued (scrolled away): ask again when seen again
+        for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, r->key)) A.cards[i].thumb_state[r->v] = 0;
+    if (err && strcmp(jstr(err, "code"), "backend_exited") && strcmp(jstr(err, "code"), "superseded")) err_push("thumbnail", err);
     free(r);
 }
 int card_art(const char *key) {
@@ -167,14 +171,16 @@ void set_card_art(const char *key, int v) {
     if (i == A.nart) { if (A.nart == 64) return; snprintf(A.art_key[A.nart++], KEYLEN, "%s", key); }
     A.art_val[i] = (char)v;
 }
-void want_thumb(Card *c) {
+void want_thumb(Card *c) { want_thumb_ex(c, false); }
+void want_thumb_ex(Card *c, bool prefetch) {  // prefetch: ahead of the scroll, fewer at once, served after visible cards
     int v = card_art(c->key);
-    if (c->thumb_state[v] || thumbs_in_flight >= 12) return;  // the backend serves the newest first
+    if (c->thumb_state[v] || thumbs_in_flight >= (prefetch ? 8 : 12)) return;
     c->thumb_state[v] = 1; thumbs_in_flight++;
     cJSON *p = cJSON_CreateObject();
     cJSON_AddStringToObject(p, "kind", jstr(kind_obj(), "kind"));
     cJSON_AddStringToObject(p, "key", c->key);
     if (v) cJSON_AddStringToObject(p, "variant", "ut3");
+    if (prefetch) cJSON_AddBoolToObject(p, "prefetch", 1);
     ThumbReq *r = malloc(sizeof *r); snprintf(r->key, sizeof r->key, "%s", c->key); r->v = v;
     call("preview.thumb", p, on_thumb, r);
 }
@@ -205,10 +211,25 @@ static void drop_tab_cards(TabState *t) {
     free(t->cards); cJSON_Delete(t->query); t->cards = NULL; t->query = NULL; t->ncards = 0;
 }
 static void forget_tab_cards(void) { for (int k = 0; k < 24; k++) drop_tab_cards(&tabs[k]); }
+static void forget_rebuilt(cJSON *rebuilt) {  // an update rebuilt these kinds: their kept cards go, the others stay
+    cJSON *r; bool all = false;
+    cJSON_ArrayForEach(r, rebuilt) if (cJSON_IsString(r) && !strcmp(r->valuestring, "_events")) all = true;  // facets on every card
+    for (int k = 0; k < cJSON_GetArraySize(A.kinds) && k < 24; k++) {
+        bool hit = all;
+        cJSON_ArrayForEach(r, rebuilt) if (cJSON_IsString(r) && !strcmp(r->valuestring, jstr(cJSON_GetArrayItem(A.kinds, k), "kind"))) hit = true;
+        if (hit) drop_tab_cards(&tabs[k]);
+    }
+}
 // A switch asked for while a frame draws (a tab click, an encounter's unit) applies at the start of the next frame:
 // swapping the cards mid-frame left the grid drawing stale indexes into them (a crash on Windows, 0.5.0rc1).
 static int want_kind = -1; static char want_inspect[KEYLEN];
-void switch_kind(int k) { if (k != A.kind && k >= 0 && k < 24) want_kind = k; }
+void switch_kind(int k) {
+    if (k != A.kind && k >= 0 && k < 24) want_kind = k;
+    cJSON *ko = cJSON_GetArrayItem(A.kinds, k);
+    if (ko && !jnum(ko, "count", 0)) {  // not built yet: build it next
+        cJSON *p = cJSON_CreateObject(); cJSON_AddStringToObject(p, "kind", jstr(ko, "kind")); call("catalog.focus", p, NULL, NULL);
+    }
+}
 static void do_switch(int k) {
     if (k == A.kind || k < 0 || k >= 24) return;
     if (A.kind >= 0 && A.kind < 24) {
@@ -327,9 +348,15 @@ void start_anim_export(const char *kind, const char *key, cJSON *anim) {  // one
     call("export.start", p, on_job_started, "export");
 }
 
+static double ready_seen = -1;
 static void on_progress(cJSON *ev, void *ud) {
     (void)ud;
     if (strcmp(jstr(ev, "job"), A.job)) return;
+    if (!strcmp(jstr(ev, "stage"), "entities") && jnum(ev, "done", 0) != ready_seen) {  // a category became ready
+        ready_seen = jnum(ev, "done", 0);
+        bench_rec("first_launch_category_ready_s", bench_elapsed());
+        if (ready_seen > 0) { if (A.screen != SCR_MAIN) A.screen = SCR_MAIN; keep_tabs = true; load_catalog(); }
+    }
     snprintf(A.stage, sizeof A.stage, "%s", jstr(ev, "stage"));
     snprintf(A.stage_note, sizeof A.stage_note, "%s", jstr(ev, "note"));
     A.done = jnum(ev, "done", 0); A.total = jnum(ev, "total", 0);
@@ -353,7 +380,9 @@ static void on_done(cJSON *ev, void *ud) {
     if (!strcmp(kind, "rescan")) {
         bool was_main = A.screen == SCR_MAIN && A.kinds;
         A.screen = SCR_MAIN;
-        if (!was_main || cJSON_IsTrue(cJSON_GetObjectItem(res, "rebuilt"))) load_catalog();  // nothing changed: keep what's shown
+        cJSON *rb = cJSON_GetObjectItem(res, "rebuilt");
+        if (!was_main) load_catalog();
+        else if (cJSON_GetArraySize(rb)) { forget_rebuilt(rb); keep_tabs = true; load_catalog(); }  // only what changed reloads
         int changed = (int)jnum(res, "changed", 0);
         if (changed) snprintf(A.note, sizeof A.note, T("Game data updated: %d files re-read.", "게임 데이터 갱신: 파일 %d개를 다시 읽었습니다.", "ゲームデータ更新: %d ファイルを再読込。"), changed);
     } else if (!strcmp(kind, "export")) {

@@ -91,12 +91,13 @@ def main():
     ap.add_argument("--runtime", default=sys.executable)
     ap.add_argument("--cold-previews", action="store_true")
     ap.add_argument("--rescan", action="store_true", help="also time a nothing-changed rescan and queries during it")
+    ap.add_argument("--export", action="store_true", help="measure while an export of every identity runs")
     ap.add_argument("--packaged", action="store_true", help="--runtime is a package's python: use the limbex installed there")
     ap.add_argument("--out")
     a = ap.parse_args()
     src = Path(a.app_dir)
     work = Path(tempfile.mkdtemp(prefix="limbex-bench-ui-"))
-    for f in ("catalog.sqlite", "config.json"):
+    for f in ("catalog.sqlite", "catalog.sqlite-wal", "catalog.sqlite-shm", "config.json"):  # the log too: it may hold recent commits
         if (src / f).exists():
             shutil.copy2(src / f, work / f)
     if (src / "skin").exists():
@@ -123,6 +124,12 @@ def main():
         kinds = [k["kind"] for k in r]
         facet0 = {k["kind"]: k["facets"][0] for k in r if k["facets"]}
         rec("startup_to_first_query", (time.perf_counter() - b.t0) * 1000)
+        export_job = None
+        if a.export:  # a heavy export running the whole time
+            out = work / "export-out"
+            r, _, _ = b.call("export.start", selection=[{"kind": "identity", "key": x["key"]} for x in b.call("catalog.query", kind="identity")[0]],
+                             options={"formats": "original"}, out_dir=str(out))
+            export_job = r["job"]; time.sleep(3)
         for rep in range(3):
             for k in kinds:
                 q, ms, sz = b.call("catalog.query", kind=k)
@@ -152,6 +159,10 @@ def main():
                     rec(f"anim/{k}", ms, sz)
                 except RuntimeError as err:
                     print("anim", k, e["key"], err, file=sys.stderr)
+        if export_job:
+            done = any(e.get("event") == "job.done" and e.get("job") == export_job for _, e in b.events)
+            rec("export_still_running_at_end", 1 if not done else 0)
+            b.call("job.cancel", job=export_job)
         if a.rescan:
             t = time.perf_counter()
             r, _, _ = b.call("env.rescan")

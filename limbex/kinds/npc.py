@@ -42,6 +42,9 @@ def _rpg_names(game):
     return keys, players
 
 
+INSTALL = ("Assets/Resources_moved/Localize/*/RPGSystem/*",)  # names, read directly (catalog.rebuild_entities: its inputs)
+
+
 def entities(static, loc, cat=None):
     keys, players = _rpg_names(cat.meta("game") if cat is not None else None)
     by_prefab, player_of = {}, {}  # the folder number isn't the key (BenchKid's is the Warden's): join by prefabKey

@@ -876,6 +876,16 @@ void screen_main(void) {
     const float TOP = 92, RIGHTW = 420, BOT = 64, PAD = 14;
     if (!A.kinds) { text(F_BODY, T("Loading…", "불러오는 중…", "読込中…"), PAD, PAD, 16, C_DIM); return; }
     Rectangle grid = {PAD, TOP, W - RIGHTW - PAD * 2, H - TOP - BOT - PAD};
+    if (!jnum(kind_obj(), "count", 0) && *jstr(kind_obj(), "state")) {  // a first launch: this category is still being built
+        header(W, PAD);
+        const char *st = jstr(kind_obj(), "state"); char l[200];
+        cJSON *wf = cJSON_GetObjectItem(kind_obj(), "waiting_for");
+        if (!strcmp(st, "building")) snprintf(l, sizeof l, "%s", T("Building this category… it opens as soon as it's ready.", "이 분류를 만드는 중… 준비되면 바로 열립니다.", "このカテゴリを作成中… できしだい開きます。"));
+        else if (cJSON_GetArraySize(wf)) snprintf(l, sizeof l, T("Waiting for %s, which this category reads; it's next.", "이 분류가 읽는 %s 대기 중, 다음 순서입니다.", "このカテゴリが読む %s を待機中、次に作成します。"), jlabel(cJSON_GetArrayItem(wf, 0)));
+        else snprintf(l, sizeof l, "%s", T("Queued: it's built next, now that you opened it.", "대기 중: 열었으니 다음에 만듭니다.", "待機中: 開いたので次に作成します。"));
+        ui_need(l); text(F_BODY, l, grid.x + 8, grid.y + 20, 15, C_DIM);
+        return;
+    }
     const float CW = 132, CH = 196, GAP = 8, HH = 34;
     int cols = (int)((grid.width - 24 + GAP) / (CW + GAP)); if (cols < 1) cols = 1;
     build_groups(cols);
@@ -900,11 +910,45 @@ void screen_main(void) {
     if (!query_pending() && scroll_y > total - grid.height) scroll_y = total - grid.height;  // a restored tab's cards may still be on their way
     if (scroll_y < 0) scroll_y = 0;
     ui_scissor(grid.x, grid.y, grid.width, grid.height);
+    // thumbnails: visible cards first, then a bounded prefetch ahead of the scroll (a screen) and a row behind; the
+    // backend drops queued ones the window stops wanting (preview.focus)
+    static float last_scroll; static int dir = 1;
+    if (scroll_y > last_scroll + 0.5f) dir = 1; else if (scroll_y < last_scroll - 0.5f) dir = -1;
+    last_scroll = scroll_y;
+    {
+        float y0 = grid.y - scroll_y, ahead = grid.height, behind = CH + GAP;
+        for (int pass = 0; pass < 2; pass++) {
+            float yv = y0;
+            for (int r = 0; r < ngrows; r++) {
+                GRow *g = &grows[r]; float h = g->header ? HH : CH + GAP;
+                bool vis = yv + h >= grid.y && yv <= grid.y + grid.height;
+                bool pre = !vis && (dir > 0 ? (yv > grid.y && yv <= grid.y + grid.height + ahead) || (yv + h < grid.y && yv + h >= grid.y - behind)
+                                            : (yv + h < grid.y && yv + h >= grid.y - ahead) || (yv > grid.y + grid.height && yv <= grid.y + grid.height + behind));
+                if (!g->header && (pass == 0 ? vis : pre)) for (int c = 0; c < g->n; c++) want_thumb_ex(&A.cards[order[g->first + c]], pass == 1);
+                yv += h;
+            }
+        }
+        static unsigned sent_hash; static double sent_t;  // tell the backend what's wanted now, when it changes
+        unsigned hsh = 2166136261u; int nk = 0; cJSON *keys = cJSON_CreateArray(); float yv = y0;
+        for (int r = 0; r < ngrows; r++) {
+            GRow *g = &grows[r]; float h = g->header ? HH : CH + GAP;
+            if (!g->header && yv + h >= grid.y - (dir < 0 ? ahead : behind) && yv <= grid.y + grid.height + (dir > 0 ? ahead : behind))
+                for (int c = 0; c < g->n; c++) {
+                    Card *cd = &A.cards[order[g->first + c]]; cJSON *pair = cJSON_CreateArray();
+                    cJSON_AddItemToArray(pair, cJSON_CreateString(cd->key)); cJSON_AddItemToArray(pair, cJSON_CreateString(card_art(cd->key) ? "ut3" : "ut1"));
+                    cJSON_AddItemToArray(keys, pair); nk++;
+                    for (const char *q = cd->key; *q; q++) hsh = (hsh ^ (unsigned char)*q) * 16777619u;
+                }
+            yv += h;
+        }
+        if (hsh != sent_hash && now_s() - sent_t > 0.25 && nk) {
+            cJSON *p = cJSON_CreateObject(); cJSON_AddStringToObject(p, "kind", jstr(kind_obj(), "kind")); cJSON_AddItemToObject(p, "keys", keys);
+            call("preview.focus", p, NULL, NULL); sent_hash = hsh; sent_t = now_s();
+        } else cJSON_Delete(keys);
+    }
     float yy = grid.y - scroll_y;
     for (int r = 0; r < ngrows; r++) {
         GRow *g = &grows[r]; float h = g->header ? HH : CH + GAP;
-        bool near = yy + h >= grid.y - 2 * (CH + GAP) && yy <= grid.y + grid.height + 2 * (CH + GAP);  // prefetch 2 rows
-        if (!g->header && near) for (int c = 0; c < g->n; c++) want_thumb(&A.cards[order[g->first + c]]);
         if (yy + h < grid.y || yy > grid.y + grid.height) { yy += h; continue; }
         if (g->header) {
             char u[64]; upper(u, g->value, 64); Font f = head_or_body(u);

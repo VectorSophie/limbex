@@ -258,12 +258,9 @@ def test_entities_rebuild_only_when_their_inputs_change(tmp_path, monkeypatch):
     assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 1
     assert not catalog.rebuild_entities(cat, str(game)) and len(calls) == 1  # nothing changed
     (game / "f.json").write_text("22")
-    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 2      # a game file changed
-    with cat.lock, cat.db:
-        cat.db.execute("INSERT INTO bundle VALUES ('b', 1, 1, '1:1')")
-    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 3      # a bundle changed
+    assert not catalog.rebuild_entities(cat, str(game)) and len(calls) == 1  # a file this kind doesn't read (test_incremental)
     monkeypatch.setattr(catalog, "_code_sig", lambda: "other")
-    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 4      # limbex updated
+    assert catalog.rebuild_entities(cat, str(game)) and len(calls) == 2      # limbex updated: everything
 
 
 def test_cards_are_lean_rows_for_the_grid(tmp_path):
@@ -341,3 +338,16 @@ def test_a_rebuild_drops_categories_limbex_no_longer_has(tmp_path, monkeypatch):
     cat.put_entities("abnormality", [(Entity("abnormality", "x", {"en": "X"}, ("x",), {}), [Facet("f", "v", {})])])
     catalog.rebuild_entities(cat, str(game))
     assert cat.counts()["entities"] == {"k": 1} and not cat.db.execute("SELECT 1 FROM facet WHERE kind='abnormality'").fetchone()
+
+
+def test_memo_holds_while_its_bundles_are_unchanged(tmp_path):
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    with cat.lock, cat.db:
+        cat.db.execute("INSERT INTO bundle VALUES ('b', 1, 1, '1:1')")
+    calls = []
+    f = lambda: calls.append(1) or {"x": 1}  # noqa: E731
+    assert cat.memo("k", ["b"], f) == {"x": 1} and cat.memo("k", ["b"], f) == {"x": 1} and len(calls) == 1
+    with cat.lock, cat.db:
+        cat.db.execute("UPDATE bundle SET sig='2:2' WHERE path='b'")
+    cat.memo("k", ["b"], f)
+    assert len(calls) == 2
