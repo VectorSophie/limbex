@@ -108,6 +108,12 @@ stage tables); before 0.5.1 every change rebuilt everything (34–37 s).
 rest following to about 85 s; frames stayed at 16.7 ms (median, p95 and worst) throughout initialization. The bundle
 index is the shared prerequisite (about 35 s here).
 
+**First launch on the laptop** (0.5.1rc1 package, empty data folder, the machine in use with a browser open,
+2026-12-21): the shared bundle index 142 s; Identities usable at 158 s, E.G.O, Enemies, Encounters and NPCs by 182 s,
+Story, Backgrounds, Resources and Audio by 252 s; the interface art copied last, done at 300 s; free memory never
+below 2.1 GB. Before 0.5.1 nothing was usable until the whole first launch ended. A warm launch on the same laptop:
+first catalog answer 0.6 s, the update check 3.4 s in the background (queries during it: median 21 ms).
+
 **During a large export** (every identity), window, workstation: frames median 16.7 / p95 16.7 / worst 64 ms (68 ms
 without the export); details 33 ms either way; tab switch median 100 ms (89); search 86 ms (69). Backend requests:
 the Encounters query 236 ms during the export, 134 ms without it (497 ms before exports moved to a child process).

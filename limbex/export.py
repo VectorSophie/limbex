@@ -264,13 +264,16 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
         shutil.rmtree(staging, ignore_errors=True)
 
 
-def run_in_child(cat_path, selection, options, out_dir, budget_mb, workers, converter, job_id, progress_file, cancel_file, unity_version):
+CHILD_MB = 800  # the export child itself: catalog, plan, manifest, the Spine post-pass (like the backend's own baseline)
+
+
+def run_in_child(cat_path, selection, options, out_dir, budget_mb, workers, converter, job_id, progress_file, cancel_file, unity_version,
+                 auto=False):
     """Worker entry: a whole export in its own process (planning, the scheduled units, the Spine post-pass), so the
     backend's threads stay free for the window. Progress goes to progress_file; cancel_file appearing cancels."""
     import json as _json
     from . import unity
     from .backend.lifetime import worker_init
-    from .backend.scheduler import Scheduler
     from .catalog import Catalog
     from .backend.lifetime import lower_priority
     lower_priority()
@@ -288,7 +291,10 @@ def run_in_child(cat_path, selection, options, out_dir, budget_mb, workers, conv
                 os.replace(tmp, progress_file)
             except OSError:
                 pass
-    sched = Scheduler(workers, budget_mb, {}, initializer=worker_init, initargs=(unity.use_cab_map, (cat.cab_map(), unity_version)))
+    from .backend import scheduler as _s
+    sched = _s.Scheduler(workers, max(500, budget_mb - CHILD_MB), {}, initializer=worker_init, initargs=(unity.use_cab_map, (cat.cab_map(), unity_version)))
+    if auto:  # an automatic budget follows what's available now, as the backend's did (other programs come and go)
+        sched.refresh = lambda: sched.budget.retotal(_s.default_budget("auto") + sum(sched.budget.held.values()))
     sched.waiting = lambda need, have: progress("memory", 0, 0, "" if need is None else
                                                 f"Waiting for memory: the next step needs about {need / 1000:.1f} GB and {have / 1000:.1f} GB is available.")
     return run(cat, selection, Options.from_dict(options), out_dir, sched, lambda st, d, t: progress(st, d, t),

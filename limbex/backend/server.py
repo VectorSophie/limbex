@@ -683,7 +683,7 @@ def _export_job(job, s, selection, o, out_dir):
     job.grace = 15.0  # a cancel reaches the child cooperatively: it stops its workers and removes its staging folder
     try:
         fut = ex.submit(export.run_in_child, s.catalog.path, selection, dict(o.__dict__), out_dir, budget, _workers(s), conv, job.id,
-                        str(prog), str(cancel), unity.UnityPy.config.FALLBACK_UNITY_VERSION)
+                        str(prog), str(cancel), unity.UnityPy.config.FALLBACK_UNITY_VERSION, s.auto_budget())
         seen, asked = None, None
         while True:
             try:

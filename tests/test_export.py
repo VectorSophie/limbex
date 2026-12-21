@@ -277,3 +277,26 @@ def test_progress_reporting_never_fails_an_export(fake, tmp_path, monkeypatch):
     r = export.run_in_child(cat.path, SEL, {}, str(tmp_path / "out"), 8000, 1, None, "j8", str(tmp_path / "progress.json"),
                             str(tmp_path / "cancel"), "2022.3.0f1")
     assert r["written"] == 3 and not r["failed"]
+
+
+def test_an_export_child_follows_available_memory_like_the_backend_did(fake, tmp_path, monkeypatch):
+    """In its own process the export kept the budget it started with and never re-read what was available: on a laptop
+    in use, free memory fell to 1.1 GB (0.5.1rc1). With an automatic budget the child re-reads available memory, and
+    its own baseline comes off the top."""
+    cat, _ = fake
+    from limbex.backend import scheduler
+    seen = {}
+    real = scheduler.Scheduler
+
+    def spy(*a, **k):
+        s = real(1, a[1], {}, executor=lambda n: ThreadPoolExecutor(n))
+        seen["s"] = s
+        return s
+    monkeypatch.setattr(scheduler, "Scheduler", spy)
+    monkeypatch.setattr(scheduler, "available_mb", lambda: 10000)
+    export.run_in_child(cat.path, SEL, {}, str(tmp_path / "out"), 5000, 1, None, "j9", str(tmp_path / "p.json"), str(tmp_path / "c"),
+                        "2022.3.0f1", auto=True)
+    s = seen["s"]
+    assert s.refresh is not None and s.budget.total <= 5000 - export.CHILD_MB
+    s.refresh()
+    assert abs(s.budget.total - 0.6 * 10000) < 1  # follows what's available now
