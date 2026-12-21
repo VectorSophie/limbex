@@ -127,9 +127,31 @@ def _rel(rec, staging):
     return out
 
 
+def expand(cat, selection, o):
+    """The selection plus what its entries reference when their kind says so (an encounter: its battle map; with
+    "Enemies (complete)", its units' Enemies entries). Each entry once, however many selected entries share it, written
+    in its own category's folder."""
+    out, seen = [], set()
+
+    def add(it):
+        k = (it["kind"], it["key"])
+        if k not in seen:
+            seen.add(k); out.append(it)
+    for it in selection:
+        add(it)
+        mod = kinds.get(it["kind"])
+        if hasattr(mod, "expand"):
+            e = kinds.load(cat, it["kind"], it["key"])
+            want = o.contents.get(it["kind"], [c[0] for c in mod.CONTENTS if c[2]])
+            for kind, key in (mod.expand(cat, e, want) if e else []):
+                add({"kind": kind, "key": key})
+    return out
+
+
 def plan(cat, selection, options):
     """What an export would do, before writing anything."""
     o = options if isinstance(options, Options) else Options.from_dict(options)
+    selection = expand(cat, selection, o)
     units, missing, bundles = 0, [], {}
     for it in selection:
         e = kinds.load(cat, it["kind"], it["key"])
@@ -169,6 +191,7 @@ def run(cat, selection, options, out_dir, sched, progress, cancelled, job_id, co
     staging.mkdir()
     try:
         jobs, owner, failed = [], {}, []
+        selection = expand(cat, selection, o)
         for i, it in enumerate(selection):
             if cancelled():
                 raise Cancelled()

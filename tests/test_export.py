@@ -1,3 +1,4 @@
+import json
 import os
 import tarfile
 import time
@@ -233,3 +234,26 @@ def test_incomplete_skeletons_from_the_post_pass_are_reported_not_listed_as_file
     r = export.run(None, [{"kind": "identity", "key": "1"}], export.Options(), tmp_path / "out", Sched(), None, lambda: False, "t")
     (f,) = [f for f in r["failed"] if f.get("code") == "spine_incomplete"]
     assert f["problem"] == prob and "belt1" in f["message"]
+
+
+def test_selections_expand_to_what_they_reference_each_written_once(fake, tmp_path, monkeypatch):
+    """A complete encounter export: a kind's expand() adds the entries it references (its map, its units); two
+    stages sharing them export each shared entry once, in its own category's folder."""
+    class Parent(FakeKind):
+        KIND = "parent"
+
+        @staticmethod
+        def expand(db, e, want):
+            return [("fake", "b"), ("fake", "c")] if "poses" in want else []
+
+        @staticmethod
+        def folder(e, options):
+            return f"Parent/{e.key}"
+    monkeypatch.setitem(kinds.REGISTRY, "parent", Parent)
+    cat, bundles = fake
+    cat.put_entities("parent", [(Entity("parent", k, {"en": k}, (i,), {"bundle": bundles[0]}), []) for i, k in enumerate(("p1", "p2"))])
+    sel = [{"kind": "parent", "key": "p1"}, {"kind": "parent", "key": "p2"}, {"kind": "fake", "key": "c"}]
+    r = export.run(cat, sel, export.Options(), tmp_path / "out", _sched(), None, lambda: False, "j9")
+    keys = [(i["kind"], i["key"]) for i in json.loads((tmp_path / "out" / "limbex-manifest.json").read_text(encoding="utf-8"))["items"]]
+    assert sorted(keys) == [("fake", "b"), ("fake", "c"), ("parent", "p1"), ("parent", "p2")] and r["written"] == 4
+    assert export.plan(cat, sel, export.Options())["items"] == 4

@@ -18,7 +18,8 @@ LOC_TABLES = ("StageChapterText", "UnlockCode", "MirrorDungeonTheme", "StageNode
 NAME = {"en": "Encounters", "kr": "전투", "jp": "戦闘"}
 FACETS = ("mode", "context", "role")
 CONTENTS = (("images", {"en": "Battle map", "kr": "전투 맵", "jp": "戦闘マップ"}, True),
-            ("data", {"en": "Stage data (JSON)", "kr": "스테이지 데이터 (JSON)", "jp": "ステージデータ (JSON)"}, True))
+            ("data", {"en": "Stage data (JSON)", "kr": "스테이지 데이터 (JSON)", "jp": "ステージデータ (JSON)"}, True),
+            ("units", {"en": "Enemies (complete)", "kr": "적 (전체)", "jp": "敵 (すべて)"}, False))
 LANGS = ("en", "kr", "jp")
 PLACES = (("unitList", "main"), ("subUnitList", "reinforcement"), ("summonList", "summon"), ("assistantUnitList", "support"),
           ("supportUnitList", "backup"))
@@ -148,17 +149,30 @@ def anim_source(db, e):
     return None
 
 
+def _refs(db, e, want):
+    out = []
+    if "images" in want and e.data.get("map") and _map_entity(db, e):
+        out.append(("background", f"battle/{e.data['map']}"))
+    if "units" in want:
+        for u in (u for w in e.data["waves"] for u in w["units"] if u.get("enemy")):
+            if ("enemy", u["enemy"]) not in out:
+                out.append(("enemy", u["enemy"]))
+    return out
+
+
+def expand(db, e, want):
+    """Exported with the stage, each once however many selected stages share it, in its own category's folder: the
+    battle map (Backgrounds) and, with "Enemies (complete)", every unit's Enemies entry."""
+    return _refs(db, e, want)
+
+
 def plan(db, e, options):
-    from . import background
     from ..export import ascii_name
     sub = f"{ascii_name(e.data['mode'])}/{ascii_name(e.data['context'])}/{ascii_name(e.names.get('en', ''))}_{e.data['stage']}"
-    jobs = [Job(f"{e.key}#data", "", 0, "limbex.kinds.encounter:export_stage",
-                {"data": {"key": e.key, "names": e.names, **e.data}, "folder": sub, "out": None, "want": None})]
-    m = _map_entity(db, e)
-    for j in (background.plan(db, m, options) if m else []):
-        j.args["folder"] = sub
-        jobs.append(j)
-    return jobs
+    want = options.contents.get(KIND, [c[0] for c in CONTENTS if c[2]])
+    refs = [{"kind": k, "key": key} for k, key in _refs(db, e, want)]  # their files: the manifest's items of those keys
+    return [Job(f"{e.key}#data", "", 0, "limbex.kinds.encounter:export_stage",
+                {"data": {"key": e.key, "names": e.names, **e.data, "exported_with": refs}, "folder": sub, "out": None, "want": None})]
 
 
 def export_stage(data, folder, out, want=None):

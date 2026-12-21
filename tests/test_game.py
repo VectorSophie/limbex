@@ -1165,6 +1165,14 @@ def test_encounters_list_stages_with_waves_units_and_maps(game_catalog, tmp_path
     _, man = _export(game_catalog, ["story/battle-story/10602"], tmp_path, kind="encounter")
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("encounter.json") for p in paths) and any(p.endswith("battle_t_backstreet.png") for p in paths)
+    # complete: two stages sharing their map and units export each once, beside the stages' data
+    sib = next(x["key"] for x in listed if x["key"] != "story/battle-story/10602" and x["data"]["map"] == "Cp6_TCorpBackstreet"
+               and {u["id"] for w in x["data"]["waves"] for u in w["units"]} & {90114, 90115})
+    _, man = _export(game_catalog, ["story/battle-story/10602", sib], tmp_path / "complete", kind="encounter",
+                     contents={"encounter": ["images", "data", "units"]})
+    keys = [(it["kind"], it["key"]) for it in man["items"]]
+    assert len(keys) == len(set(keys)) and ("background", "battle/Cp6_TCorpBackstreet") in keys
+    assert sum(k == "enemy" for k, _ in keys) >= 2
 
 
 def test_rpg_swarm_mobs_animate_on_their_data_timing(game_catalog, tmp_path):
