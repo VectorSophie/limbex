@@ -61,7 +61,30 @@ the budget reserves it. The catalog runs in write-ahead-log mode (two small side
 bounded by bundle decompression and the reference walk: about 0.4 s median, several seconds for the largest
 identities and E.G.O, shown with an elapsed-time note.
 
-Laptop numbers (the realistic ones) are pending.
+**Laptop (i5-1135G7, 16 GB, Windows 11), the portable packages, 2026-12-21.** `tools/bench_ui.py --packaged
+--rescan` drives each package's own backend over its pipes, on identical copies of the laptop's catalog (brought to
+the 0.5 categories once); "before" is the 0.5 development build before this work, "after" is 0.5.0rc1. The window
+itself couldn't be measured over SSH (session 0 has no desktop to draw in), so these are backend and IPC times as
+the window receives them; the window adds its own frame (16.7 ms) and, for the largest tabs, about 20 ms of JSON
+parsing (measured on the workstation).
+
+| Interaction | Before (median / p95 / max) | After (median / p95 / max) |
+|---|---|---|
+| Backend start to first catalog query answered | 2.47 s | 0.53–0.81 s |
+| Launch rescan with nothing changed | 99.3 s (an entity rebuild, every launch) | 3.4 s (in the background) |
+| Queries while that rescan runs | 105 ms / 3.7 s / 6.3 s | 17 / 294 / 294 ms |
+| Entity details | 20–75 ms (a 20 ms floor on every request) | 2.6 / 3.5 ms |
+| Tab query: identities / encounters / resources | 30 / 873 / 460 ms | 7 / 167 / 131 ms (going back to a tab: one frame, no query) |
+| Search | 27 / 349 / 856 ms | 5 / 149 / 158 ms |
+| Story thumbnail (uncached) | 3,944 / 4,533 ms | 54 / 487 ms |
+| Uncached animation preview: identity / E.G.O / enemy (median) | 1.8 / 3.5 / 3.3 s | 1.6 / 3.5 / 3.3 s |
+| Entity rebuild (first launch after an update), peak | — | 37–103 s, ~3.8 GB (child process) |
+
+The laptop pointed at two things the workstation hid: a fixed 20 ms stdin poll (Windows reads the window's requests
+by polling, because a pending read stalls worker start-up) under every request, now 2 ms while the window is
+talking; and story thumbnails scanning every asset row with a leading-wildcard GLOB, now an index range. Uncached
+animation previews didn't move on the laptop: they are bounded by bundle decompression and the reference walk, and
+remain the slowest interaction (an elapsed-time note shows while one builds; selecting something else moves on).
 
 ## Indexing
 
