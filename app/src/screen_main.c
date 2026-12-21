@@ -342,7 +342,12 @@ static void encounter_lines(cJSON *data, float x, float y, float w, float bottom
             if (strcmp(jstr(u, "place"), "main")) snprintf(chip + n, sizeof chip - n, " (%s)", jstr(u, "place"));
             ui_need(chip); float tw = twidth(F_BODY, chip, 13);
             if (cx + tw > x + w) { cx = x; y += 18; if (y > bottom) return; }
+            if (!*jstr(u, "enemy") && *jstr(u, "cutscene")) {  // no battle prefab left: its appearance survives in a cutscene
+                int m = (int)strlen(chip); snprintf(chip + m, sizeof chip - m, "%s", T(" (cutscene art only)", " (연출 그림만)", " (演出の絵のみ)"));
+                ui_need(chip); tw = twidth(F_BODY, chip, 13);
+            }
             if (*jstr(u, "enemy")) { if (toggle_text(F_BODY, chip, cx, y, 13, false)) { open_entity("enemy", jstr(u, "enemy")); return; } }
+            else if (*jstr(u, "cutscene")) { if (toggle_text(F_BODY, chip, cx, y, 13, false)) { open_entity("story", jstr(u, "cutscene")); return; } }
             else text(F_BODY, chip, cx, y, 13, C_DIM);
             cx += tw + 14;
         }
@@ -453,6 +458,17 @@ static void inspector(Rectangle R) {
         }
         y = boss_lines(data, x, cy + 22, w) + 6;
         if (!strcmp(jstr(kind_obj(), "kind"), "encounter")) { encounter_lines(data, x, y, w, R.y + R.height - 40); return; }
+        cJSON *apps = cJSON_GetObjectItem(data, "appearances"), *a;
+        cJSON_ArrayForEach(a, apps) {  // a cutscene carrying the appearance of units whose battle prefab is gone
+            char l[320]; int n = snprintf(l, sizeof l, T("Carries %s (units", "%s 포함 (유닛", "%s を含む (ユニット"), jstr(a, "object")); cJSON *u;
+            cJSON_ArrayForEach(u, cJSON_GetObjectItem(a, "units")) if (n < 280) n += snprintf(l + n, sizeof l - n, " %d", u->valueint);
+            snprintf(l + n, sizeof l - n, "%s", T("): cutscene art, no battle prefab in this install", "): 연출용 그림, 전투 프리팹 없음", "): 演出用の絵、戦闘プレハブなし"));
+            ui_need(l); text_clip(F_BODY, l, x, y, 13, w, C_TEXT); y += 18;
+            if (!strcmp(jstr(a, "match"), "id")) {
+                snprintf(l, sizeof l, T("matched by id: the units name %s", "ID로 대응: 유닛 데이터는 %s", "IDで対応: ユニットは %s"), jstr(a, "expected"));
+                ui_need(l); text_clip(F_BODY, l, x, y, 13, w, C_DIM); y += 18;
+            }
+        }
         if (!strcmp(jstr(data, "type"), "dialogue")) {  // text first: what survives besides it is said, not implied by blanks
             char l[320]; const char *ep = jstr(data, "episode_name"), *basis = jstr(data, "basis");
             snprintf(l, sizeof l, "%s%s", *ep ? ep : T("No episode in the data", "데이터에 에피소드 없음", "データにエピソードなし"),
@@ -475,7 +491,8 @@ static void inspector(Rectangle R) {
         }
     } else y += 98;
 
-    bool has_lines = cJSON_IsTrue(cJSON_GetObjectItem(kind_obj(), "lines"));
+    bool has_lines = cJSON_IsTrue(cJSON_GetObjectItem(kind_obj(), "lines"))
+                     && strcmp(jstr(kind_obj(), "kind"), "story");  // story: only dialogue has lines, shown in its own view
     if (cJSON_IsFalse(cJSON_GetObjectItem(kind_obj(), "previews")) && has_lines) {  // sound banks: their clips, playable
         lines_view(x, y, w, R.y + R.height - y - 18);
         return;

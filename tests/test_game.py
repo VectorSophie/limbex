@@ -1226,3 +1226,25 @@ def test_story_dialogue_is_listed_from_the_text_itself_with_voice_and_art_flagge
     paths = [f["path"] for it in man["items"] for f in it["files"]]
     assert any(p.endswith("PC01A.txt") for p in paths) and any(p.endswith("PC01A.json") for p in paths)
     assert any(p.endswith("S602B.srt") for p in paths) and not any(p.endswith("PC01A.srt") for p in paths)
+
+
+def test_cutscene_only_appearances_are_found_and_cross_referenced_not_passed_off_as_rigs(game_catalog, tmp_path):
+    """In-battle cutscene prefabs (ProduceObject_*) are Story cutscenes. A unit whose battle prefab is gone but whose
+    appearance survives inside one (the collaboration's Last Knight, by name; the distorted Mayors, stored as
+    "Meyers", by its id) is named on that cutscene, and the stages it fights in point at the cutscene, not an Enemies
+    rig."""
+    from limbex import catalog, kinds, preview
+    catalog.rebuild_entities(game_catalog, GAME)
+    cs = {x["key"]: x for x in game_catalog.query("story", {}) if x["key"].startswith("cutscene/")}
+    assert len(cs) > 100
+    lk = cs["cutscene/ProduceObject_1288"]["data"]["appearances"]
+    assert any(a["object"] == "1288_LastKnight_Appearance" and a["match"] == "name" for a in lk)
+    my = [a for c in cs.values() for a in c["data"].get("appearances") or [] if a["object"].startswith("1297_")]
+    assert my and my[0]["match"] == "id" and my[0]["expected"] == "1297_DistortedMayorsAppearance"
+    r = preview.anim(game_catalog, "story", "cutscene/ProduceObject_1288", tmp_path)
+    assert r["clips"]
+    enc = [x for x in game_catalog.query("encounter", {}) if any(u["id"] == 1288 for w in x["data"]["waves"] for u in w["units"])]
+    assert enc and all(u.get("cutscene") == "cutscene/ProduceObject_1288" and not u.get("enemy")
+                       for x in enc for w in x["data"]["waves"] for u in w["units"] if u["id"] == 1288)
+    _, man = _export(game_catalog, ["cutscene/ProduceObject_1288"], tmp_path / "x", kind="story")
+    assert any(f["path"].endswith(".png") for it in man["items"] for f in it["files"])

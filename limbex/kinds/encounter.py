@@ -63,6 +63,8 @@ def entities(static, loc, cat=None):
                 nodes.setdefault(n.get("stageId"), n.get("nodeId"))
     unit_of = {u["id"]: u for t in ("enemy", "abnormality-unit", "assistant") for u in static.get(t, [])}
     names = _unit_names(loc, unit_of.values())
+    from . import story
+    cut_of = {u: f"cutscene/{a['cutscene']}" for a in story.cutscene_appearances(static, cat).values() for u in a["units"]}
     enemy_of = {}
     for e in (cat.query("enemy", {}) if cat is not None else []):
         for u in e["data"].get("units") or []:
@@ -89,6 +91,8 @@ def entities(static, loc, cat=None):
                 u["name"] = names.get(u["id"], {})
                 if u["id"] in enemy_of:
                     u["enemy"] = enemy_of[u["id"]]
+                elif u["id"] in cut_of:  # no battle prefab left; its appearance survives in a cutscene
+                    u["cutscene"] = cut_of[u["id"]]
         title = {}
         node = nodes.get(sid) if table in ("battle-story", "battle-ab") else None
         for lang in LANGS:

@@ -10,7 +10,7 @@ from . import ContentGroup, Entity, Facet, Job
 from .. import unity
 
 KIND = "story"
-STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part")  # dialogue placement (+ stage refs below)
+STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part", "enemy", "abnormality-unit")  # dialogue placement (+ stage refs below)
 DIALOGUE_STAGES = ("battle-story", "battle-ab", "battle-dungeon")
 LOC_TABLES = ("StageChapterText", "UnlockCode", "StageNode")
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
@@ -21,6 +21,7 @@ CONTENTS = (("dialogue", {"en": "Dialogue (text, JSON, subtitles)", "kr": "대�
             ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))
 TYPES = {"Dialogue": ("dialogue", {"en": "Dialogue", "kr": "대사", "jp": "セリフ"}),
          "Character": ("character", {"en": "Characters", "kr": "캐릭터", "jp": "キャラクター"}),
+         "Cutscene": ("cutscene", {"en": "Cutscenes", "kr": "연출", "jp": "演出"}),
          "Spine": ("spine", {"en": "Story Spine", "kr": "스토리 스파인", "jp": "ストーリーSpine"}),
          "CG": ("cg", {"en": "CG", "kr": "CG", "jp": "CG"}), "StandingModel": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"}),
          "StandingSprite": ("standing", {"en": "Standing", "kr": "스탠딩", "jp": "立ち絵"})}
@@ -85,7 +86,67 @@ def entities(static, loc, cat=None):
         out.append(Entity(KIND, k, {"en": ("CG " if g["type"] == "cg" else "") + name},
                           (g["type"] != "cg", int(ep[1]) if ep else 99, g["folder"]), dict(g, episode=int(ep[1]) if ep else None)))
     chars = _characters(cat) if cat is not None else []
-    return out + chars + (_spines(cat) if cat is not None else []) + _dialogues(static, loc, cat, chars)
+    return out + chars + (_spines(cat) if cat is not None else []) + _cutscenes(static, cat) + _dialogues(static, loc, cat, chars)
+
+
+_CUT = {}
+
+
+def cutscene_appearances(static, cat):
+    """Units whose battle prefab is gone but whose appearance survives inside an in-battle cutscene prefab
+    (ProduceObject_*): {object name: {object, expected, units, match, cutscene}}. match "name": an object of exactly
+    the unit's appearance name; "id": the only appearance object of the same numeric id (1297_DistortedMeyersAppearance
+    for the units' 1297_DistortedMayorsAppearance). Only objects without an addressable key count: they are what
+    survives as a dependency. Cached per rebuild (the unit tables are shared)."""
+    units = [u for t in ("enemy", "abnormality-unit") for u in static.get(t, [])]
+    k = (id(static.get("enemy")), id(static.get("abnormality-unit")))
+    if k in _CUT or cat is None:
+        return _CUT.get(k, {})
+    by_app = {}
+    for u in units:
+        if u.get("appearance"):
+            by_app.setdefault(u["appearance"], []).append(u["id"])
+    found = {}
+    for app, ids in by_app.items():
+        rows = cat.select(type="GameObject", name_glob=app.replace("[", "[[]"))
+        if any(r[4] and r[3] == app for r in rows):
+            continue  # it has its own prefab
+        hit = next((r for r in rows if not r[4] and r[3] == app), None)
+        match = "name"
+        if hit is None and re.match(r"^\d+_", app):
+            pre = app.split("_", 1)[0] + "_"
+            cands = {r[3]: r for r in cat.select(type="GameObject", name_glob=pre + "*Appearance*") if not r[4]}
+            if len(cands) == 1:
+                hit, match = next(iter(cands.values())), "id"
+        if hit is None:
+            continue
+        cuts = [r for r in cat.select(bundle=hit[0]) if r[2] == "GameObject" and r[3].startswith("ProduceObject_") and r[4]]
+        if len(cuts) > 1:  # several cutscenes in that bundle: the one that reaches the object
+            from .. import identities
+            from ..preview import _obj
+            cuts = [r for r in cuts if any(o.path_id == hit[1] for o in identities._reachable(_obj(r[0], r[1])).values())] or cuts
+        if cuts:
+            e = found.setdefault(hit[3], {"object": hit[3], "expected": app, "units": [], "match": match, "cutscene": cuts[0][3]})
+            e["units"] += [i for i in ids if i not in e["units"]]
+    _CUT.clear(); _CUT[k] = found
+    return found
+
+
+def _cutscenes(static, cat):
+    """In-battle cutscene prefabs (ProduceObject_*): their sprites and animations through the prefab pipeline, and the
+    units whose appearance survives only inside them (cutscene art, not a battle rig)."""
+    if cat is None:
+        return []
+    inside = {}
+    for a in cutscene_appearances(static, cat).values():
+        inside.setdefault(a["cutscene"], []).append(a)
+    out, seen = [], set()
+    for r in cat.select(type="GameObject", name_glob="ProduceObject_*"):
+        if r[4].endswith(".prefab") and r[3] not in seen and r[3] == os.path.basename(r[4])[:-7]:
+            seen.add(r[3])
+            out.append(Entity(KIND, f"cutscene/{r[3]}", {"en": r[3].removeprefix("ProduceObject_").replace("_", " ")}, (True, 250, r[3]),
+                              {"type": "cutscene", "folder": r[3], "episode": None, "container": r[4], "appearances": inside.get(r[3], [])}))
+    return out
 
 
 def _dialogues(static, loc, cat, chars):
@@ -159,9 +220,8 @@ def facets(e):
         return [Facet("type", "dialogue", lab), Facet("episode", f"d:{n}" if n else "d:unplaced",
                                                     {"en": n} if n else {"en": "Unplaced", "kr": "미분류", "jp": "未分類"})]
     ep = e.data["episode"]
-    return [Facet("type", e.data["type"], lab),
-            Facet("episode", str(ep) if ep else "other", {"en": f"Chapter {ep}", "kr": f"{ep}장", "jp": f"{ep}章"} if ep else
-                  {"en": "Characters", "kr": "캐릭터", "jp": "キャラクター"})]
+    return [Facet("type", e.data["type"], lab),  # no episode (characters, cutscenes, Spine scenes): grouped by their type
+            Facet("episode", str(ep) if ep else f"t:{e.data['type']}", {"en": f"Chapter {ep}", "kr": f"{ep}장", "jp": f"{ep}章"} if ep else lab)]
 
 
 def _layers(root):
@@ -258,7 +318,22 @@ def _rows(db, e):
     return [r for s in sub for r in db.select(type="Sprite", container_glob=f"*/Story/{s}/{e.data['folder']}/*")]
 
 
+class _Prefab:  # what the shared prefab pipeline (_unit) expects: the prefab's name as the key
+    def __init__(self, e):
+        self.key, self.data = e.data["folder"], e.data
+
+
+def want_for(e, want):
+    """A cutscene's images are its prefab's sprites and animations (the _unit pipeline's names)."""
+    if e.data.get("type") == "cutscene" and "images" in want:
+        return [*want, "sprites", "animations"]
+    return want
+
+
 def plan(db, e, options):
+    if e.data["type"] == "cutscene":
+        from . import _unit
+        return _unit.plan(db, _Prefab(e), f"Cutscenes/{e.data['folder']}", KIND)
     if e.data["type"] == "dialogue":
         from ..export import ascii_name
         from .. import paths, voice
@@ -339,6 +414,8 @@ def finish(db, e, base, options, converter, records=None):
 def thumb_source(db, e, variant="ut1"):
     if e.data["type"] in ("spine", "dialogue"):  # dialogue has no art of its own
         return None
+    if e.data["type"] == "cutscene":
+        return anim_source(db, e)  # the prefab's largest sprite
     if e.data["type"] == "character":
         rows = [r for r in _rows(db, e) if r[3] == "default"] or _rows(db, e)
         return (rows[0][0], rows[0][1]) if rows else None
@@ -347,6 +424,9 @@ def thumb_source(db, e, variant="ut1"):
 
 
 def anim_source(db, e):
+    if e.data.get("type") == "cutscene":
+        from . import _unit
+        return _unit.anim_source(db, _Prefab(e))
     return None
 
 
