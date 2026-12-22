@@ -309,3 +309,24 @@ def test_a_damaged_catalog_is_set_aside_and_rebuilt_not_a_hang(tmp_path):
     s = server.Server(io.StringIO(), tmp_path)
     assert s.catalog.counts()["entities"] == {}
     assert list(tmp_path.glob("catalog.sqlite.damaged-*"))
+
+
+def test_a_preview_worker_that_grew_past_its_share_is_recycled(tmp_path, monkeypatch):
+    """Windows keeps a worker's freed heap: preview workers reached 2.5 GB each (budgeted 900 MB) and pushed a laptop to
+    0.2 GB available. Each task reports the worker's memory; past 1.5x its share the pool is replaced."""
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+    from limbex import preview
+    from limbex.backend import server
+    s = server.Server(io.StringIO(), tmp_path)
+    pools = []
+
+    def fake_pool():
+        p = ThreadPoolExecutor(1); pools.append(p); s._previews = p
+        return p
+    monkeypatch.setattr(s, "previews", lambda: s._previews or fake_pool())
+    monkeypatch.setattr(preview, "worker_mb", lambda: 3000)
+    assert s.run_preview(lambda x: x * 2, 21) == 42
+    assert s._previews is None  # dropped: the next request starts a fresh worker
+    monkeypatch.setattr(preview, "worker_mb", lambda: 300)
+    assert s.run_preview(lambda x: x + 1, 1) == 2 and s._previews is not None

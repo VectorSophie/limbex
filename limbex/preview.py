@@ -4,6 +4,7 @@ they came from, so a game update re-makes only what changed."""
 import json
 import math
 import os
+import sys
 import re
 import struct
 import zlib
@@ -594,3 +595,30 @@ def _build_anim(cat, kind, key, app_dir, run=_direct):
     (d / "anim.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     cat.preview_put(kind, key, f"anim@{VERSION}", str(d / "anim.json"), r["bundles"])
     return out
+
+
+def worker_mb():
+    """This process's memory in MB: private bytes on Windows (what its heap holds on to), resident set elsewhere."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            class PMC(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                            ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                            ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+            m = PMC(); m.cb = ctypes.sizeof(PMC)
+            ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(m), m.cb)
+            return m.PrivateUsage / 2**20
+        return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
+    except (OSError, AttributeError, ValueError):
+        return 0.0
+
+
+def run_task(fn, *a):
+    """Worker entry: run a preview task, then report this worker's memory (the backend recycles a worker that grew
+    past its share)."""
+    return fn(*a), worker_mb()

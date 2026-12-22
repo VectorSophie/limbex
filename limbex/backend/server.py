@@ -152,8 +152,15 @@ class Server:
         from concurrent.futures.process import BrokenProcessPool
         for attempt in (0, 1):  # a crashed worker breaks the pool: start a fresh one once
             try:
-                r = self.previews().submit(fn, *a).result()
+                from .. import preview
+                pool = self.previews()
+                r, mb = pool.submit(preview.run_task, fn, *a).result()
                 self.preview_used = time.time()
+                if mb > PREVIEW_MB * 1.5:  # grown past its share (Windows keeps a worker's freed heap): a fresh pool
+                    logging.info("preview worker at %d MB: recycled", mb)
+                    with self.plock:
+                        if self._previews is pool:
+                            self.drop_previews()
                 return r
             except BrokenProcessPool:
                 with self.plock:
