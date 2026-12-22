@@ -330,3 +330,40 @@ def test_a_preview_worker_that_grew_past_its_share_is_recycled(tmp_path, monkeyp
     assert s._previews is None  # dropped: the next request starts a fresh worker
     monkeypatch.setattr(preview, "worker_mb", lambda: 300)
     assert s.run_preview(lambda x: x + 1, 1) == 2 and s._previews is not None
+
+
+def test_recycling_waits_until_no_other_preview_runs(tmp_path, monkeypatch):
+    """Recycling the pool kills every worker: done while another preview ran, that one was retried from scratch (on a
+    laptop, recycles every 15 s made previews and tab switches take seconds). It now waits until the pool is idle."""
+    import io, threading, time
+    from concurrent.futures import ThreadPoolExecutor
+    from limbex import preview
+    from limbex.backend import server
+    s = server.Server(io.StringIO(), tmp_path)
+    monkeypatch.setattr(s, "previews", lambda: s._previews or setattr(s, "_previews", ThreadPoolExecutor(2)) or s._previews)
+    monkeypatch.setattr(preview, "worker_mb", lambda: 3000)
+    gate = threading.Event()
+    slow = threading.Thread(target=lambda: s.run_preview(lambda: gate.wait(5) and "slow")); slow.start(); time.sleep(0.1)
+    assert s.run_preview(lambda: "fast") == "fast"
+    assert s._previews is not None  # another preview still running: not now
+    gate.set(); slow.join(5)
+    assert s._previews is None      # the last one out recycles
+
+
+def test_a_locked_catalog_never_fails_a_preview(tmp_path, monkeypatch):
+    """A rebuild publishing for longer than SQLite's wait made preview cache writes raise 'database is locked': the
+    preview was built, the request failed anyway. Cache writes are best effort."""
+    import sqlite3
+    from limbex import catalog
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    def locked(*a, **k):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(cat, "_sig", lambda b: "x")
+    real = cat.db
+    class DB:
+        def __getattr__(self, n): return getattr(real, n)
+        def execute(self, *a, **k): return locked() if "INSERT OR REPLACE INTO preview" in a[0] else real.execute(*a, **k)
+        def __enter__(self): return real.__enter__()
+        def __exit__(self, *a): return real.__exit__(*a)
+    cat.db = DB()
+    cat.preview_put("k", "a", "thumb@1", str(tmp_path / "x.png"), [])  # no exception

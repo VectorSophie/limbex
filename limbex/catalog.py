@@ -60,7 +60,7 @@ class Catalog:
     def __init__(self, path):
         self.path = str(path)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path, check_same_thread=False)
+        self.db = sqlite3.connect(self.path, check_same_thread=False, timeout=30)  # a rebuild's publish can take a while
         self.lock = threading.RLock()
         try:
             self._init_schema()
@@ -326,15 +326,21 @@ class Catalog:
         if r and r[0] == sig:
             return json.loads(r[1])
         v = compute()
-        with self.lock, self.db:
-            self.db.execute("INSERT OR REPLACE INTO memo VALUES (?,?,?)", (key, sig, json.dumps(v)))
+        try:
+            with self.lock, self.db:
+                self.db.execute("INSERT OR REPLACE INTO memo VALUES (?,?,?)", (key, sig, json.dumps(v)))
+        except sqlite3.OperationalError:
+            pass
         return v
 
     def preview_put(self, kind, key, what, file, bundles):
         import time
-        with self.lock, self.db:
-            self.db.execute("INSERT OR REPLACE INTO preview (kind, key, what, file, bundles, sig, used) VALUES (?,?,?,?,?,?,?)",
-                            (kind, key, what, file, json.dumps(list(bundles)), self._sig(bundles), time.time()))
+        try:  # best effort: the preview file exists either way; a locked catalog only costs a rebuild of it later
+            with self.lock, self.db:
+                self.db.execute("INSERT OR REPLACE INTO preview (kind, key, what, file, bundles, sig, used) VALUES (?,?,?,?,?,?,?)",
+                                (kind, key, what, file, json.dumps(list(bundles)), self._sig(bundles), time.time()))
+        except sqlite3.OperationalError:
+            pass
 
     def preview_get(self, kind, key, what):
         import time
@@ -343,8 +349,11 @@ class Catalog:
         if not r or self._sig(json.loads(r[1])) != r[2] or not os.path.exists(r[0]):
             return None
         if time.time() - (r[3] or 0) > 3600:  # last use, for trimming; at most one write an hour per preview
-            with self.lock, self.db:
-                self.db.execute("UPDATE preview SET used=? WHERE kind=? AND key=? AND what=?", (time.time(), kind, key, what))
+            try:
+                with self.lock, self.db:
+                    self.db.execute("UPDATE preview SET used=? WHERE kind=? AND key=? AND what=?", (time.time(), kind, key, what))
+            except sqlite3.OperationalError:  # locked by a publish: the stamp can wait
+                pass
         return r[0]
 
     def trim_previews(self, root, limit_bytes):

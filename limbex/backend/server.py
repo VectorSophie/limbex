@@ -40,6 +40,15 @@ ENTITIES_MB = 2000   # the entity rebuild child (measured 1.7 GB peak: tables dr
 SCAN_PROCS = 8       # more scan processes mostly add start-up cost (32 s at 8 vs 62 s at 4 for the whole cache)
 
 
+def _preview_init(cab_map, version):
+    """Preview workers: the asset map, and a lower priority than the window (on a 4-core laptop already busy, two
+    preview builds made the window's frames stutter)."""
+    from .. import unity
+    from .lifetime import lower_priority
+    unity.use_cab_map(cab_map, version)
+    lower_priority()
+
+
 class Server:
     def __init__(self, out, app_dir, base_dir=None):
         self.out, self.app_dir = out, Path(app_dir)
@@ -118,7 +127,7 @@ class Server:
                 from .. import unity
                 from .lifetime import worker_init
                 self._previews = ProcessPoolExecutor(PREVIEW_WORKERS, mp_context=get_context("spawn"), initializer=worker_init,
-                                                     initargs=(unity.use_cab_map, (self.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
+                                                     initargs=(_preview_init, (self.catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
                 self.budget.force("previews", PREVIEW_WORKERS * PREVIEW_MB)
                 threading.Thread(target=self._preview_reaper, daemon=True).start()
             self.preview_used = time.time()
@@ -143,10 +152,34 @@ class Server:
             self._previews = None
         self.budget.give("previews")
 
-    def run_preview(self, fn, *a, lane="thumb", key=None):
+    def run_preview(self, fn, *a, lane="thumb", key=None, mb=None):
         """Run in a preview worker, by priority (prio.PreviewQueue): lane "select" for the inspected entity,
-        "prefetch" for thumbnails ahead of the scroll; identical keys in flight share one build."""
-        return self.pq.run(fn, *a, lane=lane, key=key)
+        "prefetch" for thumbnails ahead of the scroll; identical keys in flight share one build. mb: its memory
+        estimate (preview_mb), for admission alongside other previews."""
+        return self.pq.run(fn, *a, lane=lane, key=key, mb=mb or PREVIEW_MB)
+
+    def preview_mb(self, kind, key):
+        """A preview's memory estimate, from the entry's bundles by the export scheduler's formula (catalog lookups
+        only; cached per entry)."""
+        cache = self.__dict__.setdefault("_pmb", {})
+        if (kind, key) not in cache:
+            from .. import kinds
+            from .scheduler import estimate_mb
+            mb = PREVIEW_MB
+            try:
+                if kind not in ("identity", "ego", "enemy", "npc", "story"):  # card art from a sprite: no estimate needed
+                    cache[(kind, key)] = 600
+                    return 600
+                mod, e = kinds.get(kind), kinds.load(self.catalog, kind, key)
+                srcs = (mod.anim_sources(self.catalog, e) if hasattr(mod, "anim_sources") else
+                        [s] if (s := mod.anim_source(self.catalog, e)) else []) if e else []
+                ests = [estimate_mb(os.path.getsize(s[0]), self.catalog.dep_bytes(s[0])) for s in srcs if s and os.path.exists(s[0])]
+                if ests:
+                    mb = max(ests)
+            except Exception:
+                pass
+            cache[(kind, key)] = mb
+        return cache[(kind, key)]
 
     def _exec_preview(self, fn, *a):
         from concurrent.futures.process import BrokenProcessPool
@@ -154,13 +187,26 @@ class Server:
             try:
                 from .. import preview
                 pool = self.previews()
-                r, mb = pool.submit(preview.run_task, fn, *a).result()
-                self.preview_used = time.time()
-                if mb > PREVIEW_MB * 1.5:  # grown past its share (Windows keeps a worker's freed heap): a fresh pool
-                    logging.info("preview worker at %d MB: recycled", mb)
+                t0 = time.time()
+                logging.info("preview start %s %s", getattr(fn, "__name__", fn), a[1:3])
+                with self.plock:
+                    self._inflight_previews = getattr(self, "_inflight_previews", 0) + 1
+                try:
+                    r, mb = pool.submit(preview.run_task, fn, *a).result()
+                except BaseException:
                     with self.plock:
-                        if self._previews is pool:
-                            self.drop_previews()
+                        self._inflight_previews -= 1
+                    raise
+                mb, peaks = mb if isinstance(mb, tuple) else (mb, {})
+                self.preview_used = time.time()
+                logging.info("preview %s %s: %.1f s, worker %d MB %s", getattr(fn, "__name__", fn), a[1:3], time.time() - t0, mb, peaks or "")
+                with self.plock:
+                    if mb > PREVIEW_MB * 1.5:  # grown past its share (Windows keeps a worker's freed heap): a fresh pool
+                        self._recycle = pool
+                    self._inflight_previews -= 1
+                    if getattr(self, "_recycle", None) is pool and self._inflight_previews == 0 and self._previews is pool:
+                        logging.info("preview worker at %d MB: recycled (pool idle)", mb)  # killing it mid-task cost a retry
+                        self.drop_previews(); self._recycle = None
                 return r
             except BrokenProcessPool:
                 with self.plock:
@@ -367,6 +413,7 @@ def _rescan(job, s):
     sched = Scheduler(min(_workers(s), SCAN_PROCS), s.budget, initializer=worker_init, initargs=(unity.use_cab_map, ({}, v)))
     sched.refresh, sched.waiting = s.refresh_budget, s.memory_wait(job, "index")
     job.pools = sched.pools  # cancel / shutdown kill these workers
+    logging.info("rescan: scanning with %d processes, budget %d MB", sched.workers, s.budget.total)
     r = s.catalog.scan_with(sched, e["cache"], e["game"], progress=lambda d, t: job.progress("index", d, t),
                             cancelled=job.cancelled.is_set, warn=lambda j, m: job.log(f"{os.path.basename(j.unit)}: {m}", "warn"))
     job.check()
@@ -375,7 +422,10 @@ def _rescan(job, s):
     unity.use_cab_map(s.catalog.cab_map(), v)
     job.progress("entities", 0, 1)
     rebuilt = []
-    if not catalog.entities_current(s.catalog, e["game"]):  # in a child process: this one keeps answering the window (WAL)
+    logging.info("rescan: %d bundles re-read", r["changed"])
+    if not catalog.entities_current(s.catalog, e["game"]):
+        logging.info("entities: rebuilding in a child process")
+        ex_pid = None  # in a child process: this one keeps answering the window (WAL)
         from concurrent.futures import ProcessPoolExecutor
         from multiprocessing import get_context
         s.budget.force("entities", ENTITIES_MB)
@@ -386,6 +436,7 @@ def _rescan(job, s):
         status.write_text("{}", encoding="utf-8")
         try:
             fut = ex.submit(catalog.rebuild_in_child, s.catalog.path, e["game"], False, first, str(status), str(s.app_dir / "build_focus"))
+            logging.info("entities: child pid %s", [p.pid for p in (getattr(ex, "_processes", None) or {}).values()])
             seen = None
             while True:
                 try:
@@ -519,8 +570,9 @@ def preview_thumb(s, kind, key, variant="ut1", prefetch=False):
     _need_ready(s)
     lane = "prefetch" if prefetch else "thumb"
     try:
+        mb = s.preview_mb(kind, key)
         f = preview.thumb(s.catalog, kind, key, s.app_dir, variant=variant,
-                          run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, variant)))
+                          run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, variant), mb=mb))
         if f is None and variant != "ut1":
             return {"file": preview.thumb(s.catalog, kind, key, s.app_dir,
                                           run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, "ut1"))), "variant": "ut1"}
@@ -543,7 +595,8 @@ def preview_anim(s, kind, key):
     _need_ready(s)
     from .prio import Superseded
     try:
-        return preview.anim(s.catalog, kind, key, s.app_dir, run=lambda fn, *a: s.run_preview(fn, *a, lane="select", key=("anim", kind, key)))
+        mb = s.preview_mb(kind, key)
+        return preview.anim(s.catalog, kind, key, s.app_dir, run=lambda fn, *a: s.run_preview(fn, *a, lane="select", key=("anim", kind, key), mb=mb))
     except Superseded:
         raise Failure("superseded", "Another entity was selected before this preview started.")
 

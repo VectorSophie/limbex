@@ -59,6 +59,24 @@ def release_memory():
             ctypes.CDLL("libc.so.6").malloc_trim(0)
         except (OSError, AttributeError):  # not glibc
             pass
+    trim_working_set()
+
+
+def trim_working_set():
+    """Windows: move this process's pages to the standby list. Mapped bundle files otherwise stay in the working set
+    and count as in use (preview workers showed 2.4 GB for 0.77 GB private); on standby they still serve as cache but
+    count as available to every other program."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.SetProcessWorkingSetSize.argtypes = [wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t]
+        k32.SetProcessWorkingSetSize(k32.GetCurrentProcess(), ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+    except (OSError, AttributeError):
+        pass
 
 
 MISSING = re.compile(r"(?i)\b(cab-[0-9a-f]{32})\b")

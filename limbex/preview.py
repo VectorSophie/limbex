@@ -113,10 +113,70 @@ def _obj(bundle, path_id):
     return next((o for o in _env(bundle).objects if o.path_id == path_id), None)
 
 
+def _renderer_sprites(root, limit=400):
+    """The sprites a prefab's SpriteRenderers show by default, walking its transform hierarchy only: what a
+    thumbnail needs, without reading every sprite of a shared bundle or loading the dependency tree."""
+    out, st, seen = [], [root], set()
+    while st and len(seen) < limit:
+        o = st.pop()
+        if o is None or o.path_id in seen:
+            continue
+        seen.add(o.path_id)
+        try:
+            go = o.read()
+            for cp in go.m_Component:
+                c = cp.component if hasattr(cp, "component") else cp
+                x = c.read()
+                name = type(x).__name__
+                if name == "SpriteRenderer" and x.m_Sprite.m_PathID:
+                    try:
+                        out.append(x.m_Sprite.deref())
+                    except Exception:  # its sprite lives in a bundle the user doesn't have
+                        pass
+                elif name in ("Transform", "RectTransform"):
+                    st += [ch.read().m_GameObject.deref() for ch in x.m_Children]
+        except Exception:
+            continue
+    return out
+
+
+def _animator_sprites(root, limit=400):
+    """Renderers an Animator drives start empty: the first sprite of its idle (else default, else first) clip. One
+    controller and one clip read, not the dependency tree (an NPC's thumbnail took 4 GB that way)."""
+    st, seen = [root], set()
+    while st and len(seen) < limit:
+        o = st.pop()
+        if o is None or o.path_id in seen:
+            continue
+        seen.add(o.path_id)
+        try:
+            for cp in o.read().m_Component:
+                c = cp.component if hasattr(cp, "component") else cp
+                x = c.read()
+                name = type(x).__name__
+                if name == "Animator" and x.m_Controller.m_PathID:
+                    ctrl = x.m_Controller.deref()
+                    clips = [p.deref() for p in ctrl.read().m_AnimationClips if p.m_PathID]
+                    rank = lambda k: (0 if "idle" in (k.peek_name() or "").lower() else 1 if "default" in (k.peek_name() or "").lower() else 2)  # noqa: E731
+                    for clip in sorted([k for k in clips if k is not None], key=rank)[:3]:
+                        fr = clip_tracks(clip.read_typetree())[1]
+                        for _, p, _ in sorted(fr, key=lambda q: q[0])[:1]:
+                            s = identities._target(clip, p["m_FileID"], p["m_PathID"])
+                            if s is not None:
+                                return [s]
+                elif name in ("Transform", "RectTransform"):
+                    st += [ch.read().m_GameObject.deref() for ch in x.m_Children]
+        except Exception:
+            continue
+    return []
+
+
 def make_thumb(bundle, path_id, dst, size):
     o = _obj(bundle, path_id)
     if o is not None and o.type.name == "GameObject":  # a prefab without card art: its largest sprite stands in
-        sps = [x for x in identities._reachable(o).values() if x.type.name == "Sprite"]
+        # its own bundle's sprites first: walking every reference loads the whole dependency tree (two new enemies'
+        # thumbnails took 2.5 GB each that way on a laptop); only a bundle without sprites needs the walk
+        sps = _renderer_sprites(o) or _animator_sprites(o) or [x for x in identities._reachable(o).values() if x.type.name == "Sprite"]
         o = max(sps, key=lambda x: (lambda r: r.width * r.height)(x.read().m_Rect), default=None)
     if o is None:
         return None
@@ -597,6 +657,9 @@ def _build_anim(cat, kind, key, app_dir, run=_direct):
     return out
 
 
+PEAKS = {}  # Windows: peak working set / peak private bytes of this worker (MB), for the backend's log
+
+
 def worker_mb():
     """This process's memory in MB: private bytes on Windows (what its heap holds on to), resident set elsewhere."""
     try:
@@ -610,8 +673,14 @@ def worker_mb():
                             ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
                             ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
                             ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.GetCurrentProcess.restype = wintypes.HANDLE  # a 64-bit pseudo-handle: the default int truncated it
+            k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+            k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
             m = PMC(); m.cb = ctypes.sizeof(PMC)
-            ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(m), m.cb)
+            if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(m), m.cb):
+                return 0.0
+            PEAKS.update(pid=os.getpid(), ws=round(m.PeakWorkingSetSize / 2**20), private=round(m.PeakPagefileUsage / 2**20))
             return m.PrivateUsage / 2**20
         return int(open("/proc/self/statm").read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 2**20
     except (OSError, AttributeError, ValueError):
@@ -621,4 +690,8 @@ def worker_mb():
 def run_task(fn, *a):
     """Worker entry: run a preview task, then report this worker's memory (the backend recycles a worker that grew
     past its share)."""
-    return fn(*a), worker_mb()
+    r, mb = fn(*a), worker_mb()
+    if PEAKS:
+        mb = (mb, dict(PEAKS))
+    unity.trim_working_set()  # the bundle stays open (and cached on standby), its pages count as available again
+    return r, mb

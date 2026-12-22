@@ -98,3 +98,64 @@ def test_thumbnails_the_window_no_longer_wants_are_dropped_before_they_start():
     for t in ts:
         t.join(5)
     assert out == {"block": "block", "a": "dropped", "b": "dropped", "c": "c"} and "a" not in ran
+
+
+def test_with_little_memory_available_only_one_preview_runs_at_a_time(monkeypatch):
+    """Previews follow memory like exports: under 2.5 GB available the second worker waits (two large builds side by
+    side pushed a laptop in use to 0.2 GB available)."""
+    from limbex.backend import prio
+    monkeypatch.setattr(prio, "available_mb", lambda: 1000)
+    running, peak, lock = [0], [0], threading.Lock()
+
+    def run(fn, *a):
+        with lock:
+            running[0] += 1; peak[0] = max(peak[0], running[0])
+        time.sleep(0.15)
+        with lock:
+            running[0] -= 1
+        return a[0]
+    q = PreviewQueue(2, run)
+    ts = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb"}) for k in "abc"]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(5)
+    assert peak[0] == 1
+    monkeypatch.setattr(prio, "available_mb", lambda: 8000)
+    peak[0] = 0
+    ts = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb"}) for k in "def"]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(5)
+    assert peak[0] == 2
+
+
+def test_a_second_preview_starts_only_if_available_memory_covers_both_estimates(monkeypatch):
+    """Admission like the export scheduler's: each preview carries an estimate (from its bundles); a second one runs
+    alongside only if available memory covers what's running plus it. One can always run."""
+    from limbex.backend import prio
+    monkeypatch.setattr(prio, "available_mb", lambda: 4000)  # plenty for small previews, not for two big ones
+    running, peak, lock = [0], [0], threading.Lock()
+
+    def run(fn, *a):
+        with lock:
+            running[0] += 1; peak[0] = max(peak[0], running[0])
+        time.sleep(0.15)
+        with lock:
+            running[0] -= 1
+        return a[0]
+    q = PreviewQueue(2, run)
+    big = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb", "mb": 2500}) for k in "ab"]
+    for t in big:
+        t.start()
+    for t in big:
+        t.join(5)
+    assert peak[0] == 1
+    peak[0] = 0
+    small = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb", "mb": 600}) for k in "cd"]
+    for t in small:
+        t.start()
+    for t in small:
+        t.join(5)
+    assert peak[0] == 2
