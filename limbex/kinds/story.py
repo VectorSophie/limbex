@@ -10,8 +10,8 @@ from . import ContentGroup, Entity, Facet, Job
 from .. import unity
 
 KIND = "story"
-STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part", "enemy", "abnormality-unit")  # dialogue placement (+ stage refs below)
-DIALOGUE_STAGES = ("battle-story", "battle-ab", "battle-dungeon")
+STATIC = ("storytheater-main", "storytheater-other", "storytheater-personality", "part", "enemy", "abnormality-unit",
+          "battle-story", "battle-ab", "battle-dungeon")  # stages: where stage-only stories belong (shared with other kinds)  # dialogue placement (+ stage refs below)
 INSTALL = ("Assets/Resources_moved/Localize/*/StoryData/*", "Assets/Resources_moved/Localize/*/*_ScenarioModelCodes*")  # read directly
 LOC_TABLES = ("StageChapterText", "UnlockCode", "StageNode")
 NAME = {"en": "Story", "kr": "스토리", "jp": "ストーリー"}
@@ -163,9 +163,6 @@ def _dialogues(static, loc, cat, chars):
                   for f in (locdir / lang / "StoryData").glob(f"{lang.upper()}_*.json")})
     stage_sub = {n.get("stageId"): sc["id"] for p in static.get("part", []) for sc in p.get("subchapterList") or []
                  for n in sc.get("stageNodeList") or []}
-    if cat is not None:
-        from ..catalog import load_static
-        static = dict(static, **load_static(cat, DIALOGUE_STAGES))
     idn = {int(e["key"]): e["names"] for e in (cat.query("identity", {}) if cat is not None else []) if e["key"].isdigit()}
     placed = dialogue.place(ids, static, encounters.chapters(static, loc), stage_sub, idn)
     voiced = {os.path.basename(r[4])[:-5] for r in (cat.select(type="TextAsset", container_glob="*/Story/Effect/*") if cat is not None else [])}

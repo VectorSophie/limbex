@@ -574,6 +574,11 @@ def affected_kinds(cat, game_dir):
     return out
 
 
+def unity_release():
+    from . import unity
+    unity.release_memory()
+
+
 def rebuild_entities(cat, game_dir, force=False, only=None, focus=None, publish_each=False, on_kind=None):
     """Rebuild the entities whose inputs changed (affected_kinds), publish them in one transaction with their event
     facets, dependency records and the change record cleared. -> sorted list of rebuilt kinds ("_events" when only
@@ -599,6 +604,12 @@ def rebuild_entities(cat, game_dir, force=False, only=None, focus=None, publish_
     TOKENS.update(events.release_tokens(static_files))
     memo, built, deps = {}, {}, {}
     remaining = [k for k in kinds.REGISTRY if k in todo]
+    tag = ev_rec = None
+    if "_events" in todo:  # the tagger reads its tables up front, so they can go as soon as no kind needs them
+        ev_rec = _Building(cat, built)
+        for t in events.STATIC:
+            memo.update(load_static(ev_rec, (t,)))
+        tag = events.Tagger(memo, SOURCES, load_loc(game_dir, events.LOC_TABLES))
 
     def pick():
         want = focus() if focus else None
@@ -620,16 +631,20 @@ def rebuild_entities(cat, game_dir, force=False, only=None, focus=None, publish_
         loc = load_loc(game_dir, mod.LOC_TABLES)
         ents = mod.entities({t: memo[t] for t in mod.STATIC}, loc, cat=rec)
         built[kind] = [(e, mod.facets(e)) for e in ents]
+        del ents
+        need = {t for k in remaining for t in kinds.REGISTRY[k].STATIC}
+        for t in [t for t in memo if t not in need]:  # tables no kind still to build reads: memory back now
+            del memo[t]
+        import gc
+        gc.collect()  # bundle environments are reference cycles: without this they pile up kind after kind
+        unity_release()
         deps[kind] = {"queries": sorted(rec.queries, key=str), "kinds": sorted(rec.kinds - {kind}),
                       "install": _install_digest(game_dir, _install_patterns(mod)), "static": rec.static_hashes()}
         if publish_each:
             cat.publish({kind: built[kind]}, None, {kind: deps[kind]}, None)
             on_kind and on_kind(kind, "ready")
     if "_events" in todo:
-        rec = _Building(cat, built)
-        for t in events.STATIC:
-            memo.update(load_static(rec, (t,))) if t not in memo else rec.note_static(t)
-        tag = events.Tagger(memo, SOURCES, load_loc(game_dir, events.LOC_TABLES))
+        rec = ev_rec
         ev = []
         for kind in kinds.REGISTRY:  # registry order: dialogue before the audio banks named after it
             ents = [e for e, _ in built[kind]] if kind in built else [Entity(r["kind"], r["key"], r["names"], tuple(r["sort"]), r["data"])
