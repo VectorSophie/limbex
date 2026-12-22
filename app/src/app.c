@@ -466,6 +466,7 @@ int app_run(void) {
 #else  // real pixels; ui_frame scales the UI to the monitor (raylib's HiDPI breaks moving between monitors)
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
 #endif
+    if (getenv("LIMBEX_HIDDEN")) SetConfigFlags(FLAG_WINDOW_HIDDEN);  // benchmarks on a machine in use: renders, never shown
     bench_init();
     InitWindow(1440, 900, "limbex");
     lines_init();
