@@ -99,22 +99,21 @@ def test_every_clip_sprite_exported(game_catalog, cases, key):
     assert not missing, missing[:5]
 
 
-def test_other_characters_in_her_animation_are_always_included(game_catalog, cases):
-    """Hanafuda's S1/S2 frames draw Meursault: the animation is incomplete without him, so no toggle decides it."""
-    _, _, files = cases
-    meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
-    assert len(meursault) >= 10
-    got = {f["path_id"]: f for f in files["10813"]}
-    assert meursault <= set(got) and all(got[p]["character"]["en"] == "Meursault" for p in meursault)
-
-
-def test_hanafuda_draws_meursault_under_poses(game_catalog, with_partners):
-    meursault = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
+def test_hanafuda_clips_named_after_meursault_draw_her_and_stay_in_her_poses(game_catalog, with_partners):
+    """10813's S1/S2 clips are named Meursault_Cassetti_* but draw Ishmael herself: a beta tester found a
+    poses/Meursault folder full of Ishmael. Her curated entry names "Cassetti" as hers."""
+    named = {pid for pid, (_, _, clips) in _clip_use(game_catalog, "10813").items() if all(c.startswith("Meursault") for c in clips)}
+    assert len(named) >= 10
     got = {f["path_id"]: f for f in with_partners["10813"]}
-    assert meursault <= set(got)
-    for pid in meursault:
-        f = got[pid]
-        assert f["role"] == "other_character" and f["character"]["en"] == "Meursault" and "/poses/Meursault/" in f["path"], f
+    assert named <= set(got) and all(got[p]["role"] == "owns" for p in named)
+    assert not [f["path"] for f in with_partners["10813"] if "/Meursault/" in f["path"]]
+
+
+def test_other_characters_in_her_animation_are_always_included(game_catalog, tmp_path):
+    """10613 Jiaqiu Hong Lu's skills draw Heishou Si Meursault: exported with her, in his own folder."""
+    r, man = _export(game_catalog, ["10613"], tmp_path)
+    his = [f for f in man["items"][0]["files"] if f.get("role") == "other_character"]
+    assert len(his) >= 20 and all(f["character"]["en"] == "Meursault" and "/poses/Meursault/" in f["path"] for f in his)
 
 
 def test_pequod_pins_belong_to_kromer(game_catalog, with_partners):
@@ -148,7 +147,7 @@ def test_partner_names_are_known_before_export(game_catalog, tmp_path):
     """Selecting an identity (its animation preview) names its partners, so the toggle can show them."""
     from limbex import preview
     names = lambda k: [p["en"] for p in preview.anim(game_catalog, "identity", k, tmp_path)["partners"]]
-    assert names("10813") == ["Meursault"] and names("10808") == ["Kromer"] and names("10701") == []
+    assert names("10813") == [] and names("10613") == ["Meursault"] and names("10808") == ["Kromer"] and names("10701") == []  # 10813: her Cassetti clips draw her
 
 
 def test_wcorp_heathcliff_frames_owned(game_catalog, cases):

@@ -138,6 +138,8 @@ def plan(db, e, options):
         j["sinners"] = {x.nn: next((n for n in chars.values() if n.get("en") == x.name), {"en": x.name}) for x in SINNERS}
         j["nn"] = _sinner(e).nn
         j["me"] = [_sinner(e).name, *_sinner(e).spellings, j["folder"].split("_", 1)[-1]]
+        from .. import curated
+        j["me"] += curated.load(KIND, e.key).get("also_named", [])  # asset words that are hers (10813's Cassetti clips)
     out = [Job(j["bundle"], j["bundle"], os.path.getsize(j["bundle"]) if os.path.exists(j["bundle"]) else 0,
                "limbex.identities:export_unit", {"job": j, "out": None, "want": None, "png": "fast"}, db.dep_bytes(j["bundle"]))
            for j in jobs]

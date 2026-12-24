@@ -1,0 +1,5 @@
+{
+ "entity": "Hanafuda Ishmael",
+ "about": "Her S1/S2 animation clips are named Meursault_Cassetti_S1/S2 (and _1 variants), but every sprite they show is Ishmael herself (checked by eye, 22 sprites). Without this, the clip names made limbex file them as Meursault's under poses/Meursault/ (reported by a beta tester, 2026-12-24).",
+ "also_named": ["Cassetti"]
+}
