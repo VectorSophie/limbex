@@ -1,6 +1,6 @@
 """Encounters: one entry per stage, browsed by mode and context (Canto or Intervallo, Mirror Dungeon theme pack, Railway
 line, Reflectrial raid, Schemacraft floor, Luxcavation), from the same walk of the stage data as the Enemies roles
-(limbex/encounters.py; docs/surveys/0.5/encounters-backgrounds.md). A stage lists its waves: the battle map (a wave
+(limbex/encounters.py; docs/game-data-notes.md#encounters-and-stages). A stage lists its waves: the battle map (a wave
 without one keeps the previous), and every unit with its count, level, place and Enemies entry. Named by its stage
 node where the game names one, else by its units. Previewed by its battle map's composite (Backgrounds)."""
 import json

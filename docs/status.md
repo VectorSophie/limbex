@@ -68,14 +68,18 @@ Incremental reconstruction and progressive first launch, measured on both machin
 ([performance.md](performance.md#updates-first-launch-and-heavy-jobs-051)): an update rebuilds only the categories
 whose recorded inputs changed (an art bundle: 2 s; a localization file: 13 s; a full rebuild: 36 s on the
 workstation); a first launch on the laptop opens Identities at 158 s instead of everything at the end (300 s).
-Cancelling exports and rebuilds, damaged-catalog recovery and 0.5.0-catalog migration are verified.
+Cancelling exports and rebuilds, damaged-catalog recovery and 0.5.0-catalog migration are verified. **A real game
+update** (the 2026-12-17 patch) applied incrementally gives a catalog identical to a fresh build of the patched
+install ([game-data-notes.md](game-data-notes.md#game-updates-the-2026-12-17-patch-measured-2026-12-24)). On the
+16 GB laptop in use, warm launch, a 0.5.0-catalog migration and a full export alongside the window all completed
+with at least 1.9 GB free (they were stopped by the watchdog before memory-aware previews and exports).
 
 ## Platforms
 
 | Platform | State |
 |---|---|
-| Linux x86-64 (development) | verified for 0.5.0: unit suite (239 passed), game-backed suite (94 passed; MegaDot tests run separately), the scripted window run (every tab clicked, selections, search), package smoke test and display from the package; the frontend is built against glibc 2.28 (AlmaLinux 8 container) |
-| Windows 11 x64 | **verified** for 0.5.0 on a 4-core / 16 GB laptop: MSVC build, unit suite (237 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, backend latency from the packages. The maintainer's interactive pass covered 0.5.0rc2 (tabs, entries, audio playback and subtitles) after rc1's tab-switch crash was fixed |
+| Linux x86-64 (development) | verified for 0.5.1: unit suite (270 passed), game-backed suite (97 passed); package smoke test; the window from the package with game data not yet run for 0.5.1. For 0.5.0: unit suite (239 passed), game-backed suite (94 passed; MegaDot tests run separately), the scripted window run (every tab clicked, selections, search), package smoke test and display from the package; the frontend is built against glibc 2.28 (AlmaLinux 8 container) |
+| Windows 11 x64 | **verified** for 0.5.1: build, unit suite (268 passed, 3 platform skips), package smoke tests from Korean and Japanese paths, and the hidden window driven by script (warm launch, migration, during an export). For 0.5.0, on a 4-core / 16 GB laptop: MSVC build, unit suite (237 passed, 3 platform skips), wheel install outside the checkout, portable ZIP, smoke tests from Korean and Japanese paths, backend latency from the packages. The maintainer's interactive pass covered 0.5.0rc2 (tabs, entries, audio playback and subtitles) after rc1's tab-switch crash was fixed |
 | macOS | unverified; source builds should work with explicit folders |
 
 ## Known limitations

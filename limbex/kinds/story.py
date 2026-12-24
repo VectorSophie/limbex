@@ -2,7 +2,7 @@
 standing art the story's model codes use (ScenarioModelCodeAddressable: code -> names, fileName). A standing model
 (.psb) is a flat prefab of layer sprites (default body with its neutral face, face_<feeling> patches, a 'pivot' head
 marker to skip), each with its own position and sort order: expressions assemble from those alone
-(docs/surveys/0.5/npc-story-ui.md)."""
+(docs/game-data-notes.md#story-and-npcs)."""
 import os
 import re
 

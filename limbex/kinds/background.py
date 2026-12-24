@@ -1,4 +1,4 @@
-"""Backgrounds: battle maps and story backgrounds (docs/surveys/0.5/encounters-backgrounds.md).
+"""Backgrounds: battle maps and story backgrounds (docs/game-data-notes.md#encounters-and-stages).
 
 A battle map is a BattleMapPreset_<map> prefab: a layered scene (sprites or textured quads at depth, particles,
 animators) the stages name by battleMapInfo.mapName. limbex doesn't render scenes; nearly every preset points to the

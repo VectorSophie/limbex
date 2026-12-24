@@ -9,7 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows, Linux">
-  <img src="https://img.shields.io/badge/version-0.4.0-8b0000" alt="version 0.4.0">
+  <img src="https://img.shields.io/badge/version-0.5.1-8b0000" alt="version 0.5.1">
 </p>
 
 <p align="center">
@@ -25,11 +25,11 @@
 
 ![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
-> **Status: 0.4.0.** Identities, E.G.O and enemies are the supported scope: all 211 identities,
-> 118 E.G.O and 576 enemy entries index, preview and export, checked by an 86-test regression suite run against a
-> real install and a full enemy export audit. NPCs, Story and Audio are experimental tabs. Linux is the development platform;
-> on Windows 11 the build, test suite, package and smoke tests run automatically, and the release package passed
-> interactive testing. [docs/status.md](docs/status.md) says exactly what was verified where.
+> **Status: 0.5.1, early beta.** Nine categories index, preview and export: identities, E.G.O, enemies, encounters,
+> NPCs, story, backgrounds, interface resources and audio, checked by 270 unit tests and a 100-test suite run
+> against a real install. Game updates rebuild only the categories they touch. Linux is the development platform;
+> Windows 11 runs the build, tests and package smoke tests on every release, and the window was measured there on a
+> 16 GB laptop in use. [docs/status.md](docs/status.md) says exactly what was verified where.
 
 ## What this is
 
@@ -60,6 +60,10 @@ and don't re-upload it.
 | Backgrounds | 335 battle maps, the story backgrounds | the game's flattened map composite | composite, map layers | supported in 0.5 |
 | Resources | 9,613 UI sprites by category (status effects, skill icons, E.G.O gifts, banners, announcers, art) | named from localization | images | supported in 0.5 |
 | Audio | 920 sound banks | playable clips with EN/KR/JP subtitles (story lines with speakers); identity and announcer lines too | named WAVs | supported in 0.5 |
+
+Every category also has an **Event** facet: the release a piece of content came with (61 Cantos, events, Walpurgis
+Nights, Mirror Dungeon seasons and Railway lines), read from the game's own file names. Story includes every story
+whose dialogue survives, collaborations included.
 
 ## Getting started
 
@@ -269,6 +273,7 @@ Measured on two machines; the workstation shows scaling, the laptop is the reali
 | Selecting an entry (details) / going back to a tab | 0.6 ms / one frame | 2.6 ms / one frame |
 | First launch: first category usable / all done | 52 s / about 85 s (0.5.1) | 158 s / 300 s (0.5.1; before, nothing until the end) |
 | Game update touching one category | 2–14 s instead of a full rebuild (36 s) (0.5.1) | — |
+| Window while in use (0.5.1): frames median / p95, search | 16.7 / 16.7 ms, 86 ms during an export | 16.7 / 17–50 ms, 0.2–0.3 s (6–7 GB free) |
 | One sinner (17 identities, 2,706 files, 484 MB) | 22–32 s at a 16 / 8 GB budget, peak 6–11 GB | not yet re-measured |
 | One skill, every variant (135 frames) | 5.6 s | not yet re-measured |
 | Data folder after indexing | catalog 294 MB, interface art 8 MB; previews grow with use | similar |
@@ -306,10 +311,10 @@ game's download cache (read only)            skin/            the game's interfa
 ```
 
 - **First launch** finds the install and the game's download cache (Steam libraries on Windows, Steam/Proton on
-  Linux, or folders you choose), builds the catalog and copies a few of the game's interface sprites and fonts
-  for the window's look. **Later launches** reuse all of it and re-read only bundles whose size or modification
-  time changed; previews are rebuilt only when a bundle they came from changed. That's how game updates are
-  picked up.
+  Linux, or folders you choose), indexes the bundles, then builds the categories one by one, the one you open
+  first, and copies a few of the game's interface sprites and fonts for the window's look.
+- **Game updates:** later launches re-read only bundles whose size or modification time changed, rebuild only the
+  categories whose inputs changed, and keep every preview whose source bundles didn't change.
 - limbex's data folder is its own cache, separate from the game's download cache, which is only ever read.
   SETTINGS shows sizes, clears previews, moves the folder, and changes the game folders. Deleting the folder
   resets limbex.
@@ -333,6 +338,7 @@ The full reference, including every setting, default, size and invalidation rule
 | [Performance](docs/performance.md) | measurements, conditions, reproduction |
 | [Game data notes](docs/game-data-notes.md) | where the game's files mislead: battle formats posing as classes, colliding stage ids, missing Canto X stages, placeholder names, misspellings |
 | [Enemies](docs/enemies.md) | how limbex models enemies: axes and their sources, encounter rows, community claims, phases and forms |
+| [Event report](docs/event-report.md) · [Enemy roles](docs/enemy-roles-report.md) | generated reports: what each release left in the install; enemy roles per encounter |
 | [Status](docs/status.md) · [Troubleshooting](docs/troubleshooting.md) · [Protocol](docs/protocol.md) | what's verified, fixes, backend protocol |
 
 ## Development
@@ -354,8 +360,9 @@ category.
 - **0.4** — enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
 - **0.5** — encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
   localized NPCs, assembled story characters, backgrounds and interface resources, audio playback with subtitles,
-  and an interactive-first architecture (warm launch in under a second, details in milliseconds). *(this release;
-  0.5.x continues with responsiveness and usability)*
+  and an interactive-first architecture (warm launch in under a second, details in milliseconds).
+- **0.5.1** — incremental game updates, progressive first launch, memory-aware previews and exports, story
+  dialogue, cutscenes and the Event facet. *(current; 0.5.x continues with responsiveness and usability)*
 - **1.0** — full catalogue audit, stable formats, cross-platform verification.
 
 ## Licence

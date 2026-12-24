@@ -156,7 +156,14 @@ ids (`1411_WaterFish` draws the parts of `8031`).
 - **Missing stages.** 21 Canto X battles the RPG layer references (11027–11059) aren't in any stage table, and 34
   battle maps no stage uses include Jeanne's and the Warden's phases: the art ships, the stage data doesn't. 36
   enemies appear in no stage (support units, which players choose; those Canto X bosses; prefabs no unit wears).
-- **Battle maps are pre-flattened.** `BattleMapPreset_<map>._defaultMapSprite` is a 2000×1200 composite of the layers.
+- **Battle maps are pre-flattened.** `BattleMapPreset_<map>._defaultMapSprite` is a 2000×1200 composite of the layers
+  (330 of 335 presets carry one). Stages use 304 map names, 301 of which resolve.
+- **Story backgrounds are separate:** 662 flat sprites named by the scene scripts' `bg` (all 565 names used
+  resolve), plus 70 multi-layer entries in `ScenarioMapCode`. Stages reach them through `story.enter` / `story.exit`.
+- **Mirror Dungeon pools reach beyond battles:** `specialEventPool` and `eventPool` ids are event encounters
+  (971xxx / 901xxx), not stages. Theme packs also carry `type: STORY` / `RAILWAY` and `difficulty: DIFFICULT`.
+- **Bosses are named outright in few places:** Railway `bossUnitIdList`, raid `mainUnitId`, MD `showBossIds`,
+  Schemacraft `finalBossList`. EXP Luxcavation stages and Schemacraft sets have no localized names.
 
 ## Retired content (the Arknights collaboration)
 
@@ -184,6 +191,20 @@ plus an older Addressables catalog left in LocalLow (`catalog_S1.json`, build s2
   game never follows them because nothing reachable uses them.
 - **The cache keeps one version per bundle,** so the only history on disk is an old catalog file someone's install
   happened to leave behind; without it, class "referenced but removed" can't be told from "never shipped".
+
+## Game updates (the 2026-12-17 patch, measured 2026-12-24)
+
+- **An update lands in two places:** Steam rewrites install files (50 here, 2.7 GB: the game code, 38 data bundles,
+  two localization files, one sound bank) and the game downloads new bundle versions into its cache on next launch
+  (676 files, 0.65 GB, over three days of play). The cache keeps one version per bundle: old ones are deleted.
+- **Content can arrive before its text.** The patch added a Reflectrial boss raid (2 stages, 3 enemies, a phase-2
+  cutscene) with names, but six status-effect and three skill icons (`DrunkTeacher`, `VulnerableShieldChun`) have
+  no text in any localization file, shipped or listed; limbex shows their keys.
+- **`RemoteLocalizeFileList.json` lists 1,292 localization files by category;** 21 of them aren't in the install
+  (older releases' skills, passives and items). Nothing in LocalLow holds text: it's logs, notices and the
+  Addressables catalog.
+- limbex picked the patch up incrementally (65 bundles re-read, 8 categories rebuilt, 38 s) with a catalog
+  identical, row for row, to a fresh build of the patched install.
 
 ## Releases in file names
 
@@ -231,6 +252,19 @@ plus an older Addressables catalog left in LocalLow (`catalog_S1.json`, build s2
   variants. Arknights collab models are referenced but absent (downloaded on demand).
 
 ## Audio and UI text
+
+- **Every sound bank is a pair:** `X.bank` holds FMOD event metadata and no audio, `X.assets.bank` one FSB5 with the
+  clips. 64,879 clips (63,681 names; a BGM can sit in three banks). Voice and story use FMOD FADPCM, BGM and SFX
+  Vorbis. Ten `.assets.bank` files are 494-byte empties.
+- **`Master.strings.bank` is the only map of event paths,** and it doesn't match what ships: it names banks that
+  aren't in the install (`Temp_*`, several `RPG_CP10_*`) and misses some that are (`CP10-RPG-A`, `S908A`).
+- **Loop points are effectively absent:** 6 of 64,879 clips carry loop info, all BGM; FMOD's loop regions live in
+  event logic the banks don't expose.
+- **Story clip ids name the recording session, not the story** (`E615I` plays `S651V-1157`); the bank is the story.
+  The Effect scripts' `voice` field also holds dialogue blips (`D_Normal`, `D_Tick`) that aren't clips.
+- **`Voice_Default_*` banks contain SFX too**, and the `1D101A`-style banks are story voice despite the name.
+- **UI icons mostly resolve by id:** status effects 1,699 / 1,767, skill icons 3,491 / 3,729, E.G.O gifts 566 / 574;
+  item icons mostly don't (8 / 195). The game's fonts are third-party licensed: listed, never exported.
 
 - **A voice line's text id is its clip name** (PersonalityVoiceDlg, EGOVoiceDig [sic], BattleAnnouncerDlg); story
   lines join through `Story/Effect/<story>.json`'s voice field instead.

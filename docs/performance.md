@@ -123,6 +123,10 @@ first-launch or update rebuild leaves the previous catalog intact; a damaged cat
 0.5.0 catalog rebuilds once, then goes incremental; the rebuild child peaks at 1.7 GB (reserved 2 GB; 4.3 GB before
 tables were released once no category needs them).
 
+**A real game update:** the 2026-12-17 patch (copied from the laptop's install onto the workstation's 2026-12-14
+copy) re-read 65 bundles in 12.5 s and rebuilt 8 categories in 25.7 s; the catalog was identical, entry for entry
+and facet for facet (21,784 / 42,151), to a fresh build of the patched install.
+
 **The window on the laptop** (0.5.1 package, hidden window driven by `tools/bench_ui.py`, 16 GB with 6–7 GB free,
 2026-12-24; a watchdog stops a run if free memory falls under 1 GB; none was stopped):
 

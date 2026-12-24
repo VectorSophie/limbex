@@ -1,5 +1,5 @@
 """Playable lines: sound clips with their subtitles and speakers, for the inspector's Lines view
-(docs/surveys/0.5/audio.md).
+(docs/game-data-notes.md#audio-and-ui-text).
 
 - A sound bank lists its clips (vgmstream's FSB5 listing: name, subsong index, duration).
 - Voice text joins by clip name: the localization rows' id *is* the clip name (PersonalityVoiceDlg, EGOVoiceDig,

@@ -1,5 +1,5 @@
 """Resources: the game's UI sprites people browse, by category, named from localization
-(docs/surveys/0.5/npc-story-ui.md): status-effect icons (Buf/, joined through the static buff table's id / iconId to
+(docs/game-data-notes.md#audio-and-ui-text): status-effect icons (Buf/, joined through the static buff table's id / iconId to
 Bufs, else BattleKeywords), skill icons and E.G.O gifts (sprite name = id), panic types, profile banners and tickets,
 gacha banners (one entry per banner folder), announcers (static announcer imgStr), and loading, chapter and
 stage-node art. A sprite nothing names keeps its own name. Item icons mostly don't resolve in the data, so there is
