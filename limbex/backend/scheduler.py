@@ -111,6 +111,28 @@ def invoke(fn, args):
         unity.release_memory()
 
 
+def invoke_measured(fn, args):
+    """Worker entry: run a unit, sampling this worker's memory while it runs. -> (value, peak MB): the scheduler
+    corrects its estimates by what units really take (they ran past them on Windows)."""
+    from ..preview import worker_mb
+    start = worker_mb()  # the worker's own baseline (Python, UnityPy, what it kept) isn't the unit's
+    peak, stop = [start], threading.Event()
+
+    def sample():
+        while not stop.wait(0.2):
+            peak[0] = max(peak[0], worker_mb())
+    t = threading.Thread(target=sample, daemon=True)
+    t.start()
+    try:
+        value = invoke(fn, args)
+        return value, BASE_MB + max(0.0, max(peak[0], worker_mb()) - start)
+    finally:
+        stop.set()
+
+
+MAX_FACTOR = 4.0  # corrections stop here: one odd unit shouldn't serialize a whole export
+
+
 @dataclass
 class Result:
     job: object
@@ -132,6 +154,7 @@ class Scheduler:
         self.pools = []  # live executors, so a job can kill their processes on cancel
         self.warn = None  # default warn callback for run()
         self.refresh = None  # recompute an auto budget from current free memory (the backend sets it)
+        self.factor = 1.0    # what units really took / their estimates (the worst seen), applied to later admissions
         self.waiting = None  # default waiting callback for run()
 
     def run(self, jobs, progress=None, cancelled=lambda: False, warn=None, on_result=None, waiting=None):
@@ -142,6 +165,7 @@ class Scheduler:
         warn, waiting = warn or self.warn, waiting or self.waiting
         paused = False
         queue = [(j, 1, False) for j in sorted(jobs, key=lambda j: -need_mb(j))]  # big first: better packing
+        need_of = lambda j: need_mb(j) * self.factor  # noqa: E731
         results, inflight, done, waited = [], {}, 0, 0
         tag = f"run{next(self._ids)}"
 
@@ -156,7 +180,7 @@ class Scheduler:
             key = f"{tag}:{id(j)}:{attempt}"
             if giant:
                 self.budget.force(key, need)
-            fu = ex.submit(invoke, j.fn, {k: v for k, v in j.args.items() if k != "_limit"})
+            fu = ex.submit(invoke_measured, j.fn, {k: v for k, v in j.args.items() if k != "_limit"})
             inflight[fu] = (j, attempt, giant, key)
         ex = self.executor(self.workers); self.pools.append(ex)
         seen = None  # others' reservations when this run last had to wait
@@ -169,7 +193,7 @@ class Scheduler:
                 i = 0
                 while i < len(queue) and not cancelled() and not alone and len(inflight) < self.workers:
                     j, attempt, solo = queue[i]
-                    need = need_mb(j)
+                    need = need_of(j)
                     lim = self.limits.get(j.args.get("_limit", "decode"))
                     busy = sum(1 for k, _, _, _ in inflight.values() if k.args.get("_limit", "decode") == j.args.get("_limit", "decode"))
                     if need > self.budget.total and self.refresh:  # an auto budget may have grown since it was set
@@ -200,7 +224,7 @@ class Scheduler:
                             i += 1
                             continue
                         queue.pop(i)
-                        fu = ex.submit(invoke, j.fn, {k: v for k, v in j.args.items() if k != "_limit"})
+                        fu = ex.submit(invoke_measured, j.fn, {k: v for k, v in j.args.items() if k != "_limit"})
                         inflight[fu] = (j, attempt, False, key)
                         continue
                     queue.pop(i)
@@ -253,7 +277,11 @@ class Scheduler:
                     j, attempt, solo, key = inflight.pop(fu)
                     self.budget.give(key)
                     try:
-                        finish(Result(j, True, fu.result(), attempts=attempt))
+                        value, peak = fu.result()
+                        est = need_mb(j)
+                        if est and peak > est * self.factor:  # it took more than estimated: correct the rest
+                            self.factor = min(MAX_FACTOR, peak / est)
+                        finish(Result(j, True, value, attempts=attempt))
                     except BrokenProcessPool as e:
                         broken = True
                         self._retry(queue, finish, j, attempt, f"worker crashed ({e})")

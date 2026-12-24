@@ -104,7 +104,7 @@ def test_with_little_memory_available_only_one_preview_runs_at_a_time(monkeypatc
     """Previews follow memory like exports: under 2.5 GB available the second worker waits (two large builds side by
     side pushed a laptop in use to 0.2 GB available)."""
     from limbex.backend import prio
-    monkeypatch.setattr(prio, "available_mb", lambda: 1000)
+    monkeypatch.setattr(prio, "available_mb", lambda: 2450)  # under 2.5 GB: one at a time; small enough not to defer
     running, peak, lock = [0], [0], threading.Lock()
 
     def run(fn, *a):
@@ -115,7 +115,7 @@ def test_with_little_memory_available_only_one_preview_runs_at_a_time(monkeypatc
             running[0] -= 1
         return a[0]
     q = PreviewQueue(2, run)
-    ts = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb"}) for k in "abc"]
+    ts = [threading.Thread(target=q.run, args=(None, k), kwargs={"lane": "thumb", "mb": 300}) for k in "abc"]
     for t in ts:
         t.start()
     for t in ts:
@@ -159,3 +159,17 @@ def test_a_second_preview_starts_only_if_available_memory_covers_both_estimates(
     for t in small:
         t.join(5)
     assert peak[0] == 2
+
+
+def test_a_thumbnail_too_big_for_available_memory_is_deferred_not_run(monkeypatch):
+    """With about 5 GB available a single NPC thumbnail (its RPG bundle: up to 4 GB) pushed a laptop under 1 GB.
+    Thumbnails whose estimate doesn't fit (with headroom) are answered 'deferred'; a clicked preview still runs."""
+    from limbex.backend import prio
+    monkeypatch.setattr(prio, "available_mb", lambda: 5000)
+    ran = []
+    q = PreviewQueue(1, lambda fn, *a: ran.append(a[0]) or a[0])
+    with pytest.raises(prio.Deferred):
+        q.run(None, "npc-thumb", lane="thumb", mb=5300)
+    assert q.run(None, "npc-click", lane="select", mb=5300) == "npc-click"
+    assert q.run(None, "ego-thumb", lane="thumb", mb=900) == "ego-thumb"
+    assert ran == ["npc-click", "ego-thumb"]

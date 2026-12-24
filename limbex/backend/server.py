@@ -566,7 +566,7 @@ def preview_thumb(s, kind, key, variant="ut1", prefetch=False):
     """variant "ut3": the uptie 3 card art; an identity without one (base identities) answers its UT1 art. prefetch: a
     card ahead of the scroll (after visible ones; dropped when the window stops wanting it)."""
     from .. import preview
-    from .prio import Superseded
+    from .prio import Deferred, Superseded
     _need_ready(s)
     lane = "prefetch" if prefetch else "thumb"
     try:
@@ -578,6 +578,8 @@ def preview_thumb(s, kind, key, variant="ut1", prefetch=False):
                                           run=lambda fn, *a: s.run_preview(fn, *a, lane=lane, key=("thumb", kind, key, "ut1"))), "variant": "ut1"}
     except Superseded:
         raise Failure("superseded", "The window no longer shows this card.")
+    except Deferred:
+        raise Failure("deferred", "Not enough memory free for this card's art right now; it's asked again shortly.")
     return {"file": f, "variant": variant}
 
 

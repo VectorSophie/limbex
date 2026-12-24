@@ -157,7 +157,9 @@ static void on_thumb(cJSON *res, cJSON *err, void *ud) {
         }
     if (err && !strcmp(jstr(err, "code"), "superseded"))  // dropped while queued (scrolled away): ask again when seen again
         for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, r->key)) A.cards[i].thumb_state[r->v] = 0;
-    if (err && strcmp(jstr(err, "code"), "backend_exited") && strcmp(jstr(err, "code"), "superseded")) err_push("thumbnail", err);
+    if (err && !strcmp(jstr(err, "code"), "deferred"))  // too big for the memory free now: ask again in a while
+        for (int i = 0; i < A.ncards; i++) if (!strcmp(A.cards[i].key, r->key)) { A.cards[i].thumb_state[r->v] = 3; A.cards[i].thumb_retry[r->v] = now_s() + 15; }
+    if (err && strcmp(jstr(err, "code"), "backend_exited") && strcmp(jstr(err, "code"), "superseded") && strcmp(jstr(err, "code"), "deferred")) err_push("thumbnail", err);
     free(r);
 }
 int card_art(const char *key) {
@@ -174,6 +176,7 @@ void set_card_art(const char *key, int v) {
 void want_thumb(Card *c) { want_thumb_ex(c, false); }
 void want_thumb_ex(Card *c, bool prefetch) {  // prefetch: ahead of the scroll, fewer at once, served after visible cards
     int v = card_art(c->key);
+    if (c->thumb_state[v] == 3 && now_s() >= c->thumb_retry[v]) c->thumb_state[v] = 0;  // deferred: its retry time came
     if (c->thumb_state[v] || thumbs_in_flight >= (prefetch ? 8 : 12)) return;
     c->thumb_state[v] = 1; thumbs_in_flight++;
     cJSON *p = cJSON_CreateObject();

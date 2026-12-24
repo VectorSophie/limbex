@@ -23,6 +23,13 @@ class Superseded(Exception):
     pass
 
 
+class Deferred(Exception):
+    """A thumbnail that doesn't fit in available memory now: the window asks again later."""
+
+
+HEADROOM_MB = 1500  # left to everything else when a thumbnail is admitted
+
+
 class PreviewQueue:
     def __init__(self, workers, execute):
         self.execute, self.heap, self.cv, self.seq = execute, [], threading.Condition(), itertools.count()
@@ -78,7 +85,13 @@ class PreviewQueue:
             with self.cv:
                 while not self.heap or not self._admit():  # short of memory for another alongside: wait
                     self.cv.wait(0.5)
-                _, _, f, fn, a, key, mb = heapq.heappop(self.heap)
+                prio_, _, f, fn, a, key, mb = heapq.heappop(self.heap)
+                av = self._avail_mb()
+                if prio_ >= 1 and av is not None and mb + HEADROOM_MB > av - self.running_mb and not f.done():
+                    f.set_exception(Deferred())  # a thumbnail too big for now: never started, asked again later
+                    if key is not None and self.inflight.get(key) is f:
+                        del self.inflight[key]
+                    continue
                 self.running += 1; self.running_mb += mb
             if not f.done():  # superseded or dropped while queued: skip
                 try:

@@ -13,7 +13,8 @@ typedef struct {
     const char *key;      // points into the query JSON
     cJSON *o;             // {kind, key, names, rank, facets}
     const char *thumb[2]; // card art files (UT1, UT3), once the backend made them
-    int thumb_state[2];   // 0 not asked, 1 asked, 2 have / none
+    int thumb_state[2];   // 0 not asked, 1 asked, 2 have / none, 3 deferred (memory short) until thumb_retry
+    double thumb_retry[2];
 } Card;
 
 typedef struct { char kind[24], key[KEYLEN], who[64]; } Sel;  // selection survives filtering; who = primary facet label

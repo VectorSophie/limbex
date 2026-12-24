@@ -313,3 +313,37 @@ def test_cancel_while_paused_for_memory(monkeypatch):
 def test_available_memory_can_be_faked_for_trying_the_low_memory_path(monkeypatch):
     monkeypatch.setenv("LIMBEX_DEBUG_AVAILABLE_MB", "100")
     assert scheduler.available_mb() == 100.0
+
+
+STARTS = []
+
+
+def work_seq(mb, name=""):
+    with LOCK:
+        LIVE["n"] += 1
+        STARTS.append(LIVE["n"])
+    try:
+        time.sleep(0.05)
+        return name
+    finally:
+        with LOCK:
+            LIVE["n"] -= 1
+
+
+def test_estimates_correct_themselves_from_what_units_really_used(monkeypatch):
+    """On Windows exports used more than estimated and overran a busy laptop. Units report their peak; the scheduler
+    raises its estimates by the worst ratio seen, so later units are admitted by what they really take."""
+    reset(); STARTS.clear()
+    real = scheduler.invoke_measured
+    monkeypatch.setattr(scheduler, "invoke_measured", lambda fn, args: (real(fn, args)[0], args["mb"] * 2.0))  # twice the estimate
+    est = scheduler.estimate_mb(int(100e6))
+    s = sched(3 * est + 10, workers=8)
+    s.run([Job(f"j{i}", f"j{i}", int(100e6), "test_scheduler:work_seq", {"mb": est, "name": f"j{i}"}) for i in range(9)])
+    assert s.factor >= 1.9
+    assert max(STARTS[:3]) == 3 and max(STARTS[4:]) == 1  # three fitted by the estimate; one, once it was corrected
+
+
+def test_a_workers_own_baseline_is_not_counted_against_a_unit():
+    """worker_mb is the whole process (Python and UnityPy: ~200 MB); a small unit must not look 2x over its estimate."""
+    v, used = scheduler.invoke_measured("test_scheduler:work_seq", {"mb": 98, "name": "x"})
+    assert v == "x" and used < 200
