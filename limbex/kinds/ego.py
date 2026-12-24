@@ -13,7 +13,7 @@ FACETS = ("sinner", "season", "risk", "abnormality", "event")
 RISK = ("ZAYIN", "TETH", "HE", "WAW", "ALEPH")
 CONTENTS = (("art", {"en": "Art", "kr": "아트", "jp": "アート"}, True),
             ("icons", {"en": "Skill icons", "kr": "스킬 아이콘", "jp": "スキルアイコン"}, True),
-            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, True),
             ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False))  # raw systems, materials, textures, timing: not drawn yet
 ART = {"ut1": "cg", "ut3": "e_cg"}  # card art: awakening / corrosion (the UI's two-state art switch)
 

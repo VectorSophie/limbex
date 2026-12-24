@@ -8,7 +8,7 @@ from . import ContentGroup, Entity, Facet, Job, label
 from .. import identities, unity
 
 CONTENTS = (("sprites", {"en": "Battle sprites", "kr": "전투 스프라이트", "jp": "戦闘スプライト"}, True),
-            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, True),
             ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False),
             ("companions", {"en": "Companion units", "kr": "동반 유닛", "jp": "随伴ユニット"}, False),
             ("spine", {"en": "Spine", "kr": "스파인", "jp": "Spine"}, True))

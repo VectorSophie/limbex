@@ -80,7 +80,7 @@ void popup_export(void) {
         y += 32;
         static const char *fmv[] = {"png", "sheet", "webp", "gif"};
         const char *fml[] = {T("PNG frames", "PNG 프레임", "PNG フレーム"), T("Sprite sheet", "스프라이트 시트", "スプライトシート"), "WebP", "GIF"};
-        int fo = 0; for (int i = 0; i < 4; i++) if (!strcmp(jstr(an, "format"), fmv[i])) fo = i;
+        int fo = 1; for (int i = 0; i < 4; i++) if (!strcmp(jstr(an, "format"), fmv[i])) fo = i;  // default: sprite sheet
         int nfo = choice(x + 170, y, fml, 4, fo);
         if (nfo != fo) { cJSON_DeleteItemFromObject(an, "format"); cJSON_AddStringToObject(an, "format", fmv[nfo]); }
         y += 32;

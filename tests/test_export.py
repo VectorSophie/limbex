@@ -300,3 +300,68 @@ def test_an_export_child_follows_available_memory_like_the_backend_did(fake, tmp
     assert s.refresh is not None and s.budget.total <= 5000 - export.CHILD_MB
     s.refresh()
     assert abs(s.budget.total - 0.6 * 10000) < 1  # follows what's available now
+
+
+def test_defaults_give_modders_usable_animations_and_keep_raw_game_data_opt_in():
+    """Beta feedback: default exports were mostly Unity dumps (clips/, timelines/) no animation tool reads.
+    Animations are on by default, as one sprite sheet each (frame-by-frame PNGs only when chosen); raw data opt-in."""
+    from limbex.kinds import identity, ego, _unit
+    from limbex import identities
+    on = lambda mod: {n for n, _, d in mod.CONTENTS if d}
+    for mod in (identity, ego, _unit):
+        assert "animations" in on(mod)
+    assert "raw" not in on(identity) and "raw" in {n for n, _, _ in identity.CONTENTS}
+    assert identities.GROUP["clips"] == "raw"
+    import inspect
+    from limbex import render
+    assert '.get("format", "sheet")' in inspect.getsource(render.export_entity)
+
+
+def test_sheets_come_with_aseprite_json_and_a_godot_spriteframes_sharing_one_pivot(tmp_path):
+    """Modders without a Spine licence: every sheet gets Aseprite-style JSON (Godot, Phaser, Unity importers read it)
+    and each character a SpriteFrames + AnimatedSprite2D scene; AtlasTexture margins align every action's pivot."""
+    import json
+    from PIL import Image
+    from limbex import render
+    entries = []
+    for name, fw, fh, piv in (("Default", 100, 80, [40, 70]), ("S1", 160, 90, [60, 85])):
+        d = tmp_path / "animations" / name; d.mkdir(parents=True)
+        Image.new("RGBA", (fw * 2, fh)).save(d / "sheet.png")
+        m = {"fps": 30, "frames": 2, "frame_size": [fw, fh], "pivot": piv, "sheet": [[0, 0, fw, fh], [fw, 0, fw, fh]]}
+        render.write_aseprite(str(d), name, m)
+        entries.append((name, str(d), m))
+    render.write_godot(str(tmp_path / "animations"), entries)
+    a = json.loads((tmp_path / "animations/S1/sheet.json").read_text())
+    assert [f["frame"] for f in a["frames"]] == [{"x": 0, "y": 0, "w": 160, "h": 90}, {"x": 160, "y": 0, "w": 160, "h": 90}]
+    assert a["meta"]["image"] == "sheet.png" and a["meta"]["frameTags"] == [{"name": "S1", "from": 0, "to": 1, "direction": "forward"}]
+    t = (tmp_path / "animations/spriteframes.tres").read_text()
+    assert 'path="S1/sheet.png"' in t and t.count("[sub_resource type=\"AtlasTexture\"") == 4
+    assert "margin = Rect2(20, 15, 60, 15)" in t and "margin = Rect2(0, 0, 0, 5)" in t  # shared pivot (60, 85), canvas 160x95
+    s = (tmp_path / "animations/animated_sprite.tscn").read_text()
+    assert "centered = false" in s and "offset = Vector2(-60, -85)" in s
+
+
+def test_big_animations_split_into_sheet_pages_no_side_over_8192(tmp_path, monkeypatch):
+    """Hanafuda's S4 made a 19392x13920 sheet: Godot can't import a texture over 16384 and many GPUs stop at 8192."""
+    import json
+    from PIL import Image
+    from limbex import render
+    monkeypatch.setattr(render, "times", lambda clip, fps: list(range(10)))
+    monkeypatch.setattr(render, "bounds", lambda ps: (-1500, -2000, 1500, 1000))  # 3000 x 3000 frames
+    monkeypatch.setattr(render, "parts", lambda clip, t, scenery: [])
+    monkeypatch.setattr(render, "compose", lambda clip, t, box, bg, sc: Image.new("RGBA", (3000, 3000)))
+    files, m = render.write_sequence({"name": "S4"}, str(tmp_path), fmt="sheet")
+    sizes = [Image.open(tmp_path / p).size for p in m["pages"]]
+    assert m["pages"][0] == "sheet.png" and len(m["pages"]) == 3 and all(max(s) <= 8192 for s in sizes)
+    assert len(m["sheet"]) == len(m["sheet_page"]) == 10 and m["sheet_page"][-1] == 2  # 2x2 frames of 3000 px a page
+    assert json.loads((tmp_path / "sheet_2.json").read_text())["meta"]["image"] == "sheet_2.png"
+
+
+def test_basic_loops_are_exported_as_actions():
+    """Idle, move, guard, evade, damaged and dead are plain clips, not timeline actions: an export (and a Godot or
+    StS2 rig) without an idle is useless. Other raw clips (skill bodies, 'Recorded') stay out."""
+    from limbex import render
+    clips = [{"name": n, "body": {}} for n in ("Ishmael_Hanafuda_Default", "Ishmael_Hanafuda_Move", "8_Ishmael_Base_Dead",
+                                               "Ishmael_Hanafuda_S1", "Recorded")] + [{"name": "x", "action": "S1"}]
+    assert [c["action"] for c in render.select(clips)] == ["Default", "Move", "Dead", "S1"]
+    assert [c["action"] for c in render.select(clips, {"actions": ["Default"]})] == ["Default"]

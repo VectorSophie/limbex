@@ -22,7 +22,7 @@ the export finishes: work happens in `.limbex-partial-<job>` and is moved into p
 10813_Hanafuda/
   poses/                  battle sprites the identity's animations draw
     <Character>/          another character's frames that appear in its skills (a partner, a summoned actor)
-  clips/                  the game's AnimationClips as JSON (which sprite shows when, with positions)
+  clips/ timelines/       raw game data, off by default: Unity AnimationClips and skill Timelines as JSON
   portraits/ut1/ ut3/     card and profile art for Uptie 1 and Uptie 3
   skill_icons/
   fx/                     effect sprite sheets
@@ -30,7 +30,7 @@ the export finishes: work happens in `.limbex-partial-<job>` and is moved into p
   spine/illustration/     illustration Spine rigs
   spine/layers/           the game's separate layers of a layered rig, untouched
   forms/<Form>/           an alternate-form prefab's own files (mounted, manifested E.G.O…)
-  animations/…            assembled animations (below)
+  animations/…            assembled animations, sheets and Godot files (below; on by default)
   particles/…             raw particle data (below)
 ```
 
@@ -123,14 +123,25 @@ the manifest lists their files under their own keys.
 
 Written per action and variant:
 
+Animations are on by default. Each action is written as a sprite sheet unless you choose otherwise; frame-by-frame
+PNGs only when picked (a long skill is hundreds of frames).
+
 ```
-animations/[<form>/]<action>/[<variant>/]
-  frame_0000.png …        PNG frames                       (format "png", default)
-  sheet.png               all frames on one sheet          (format "sheet")
-  animation.webp          animated, lossless               (format "webp")
-  animation.gif           animated                         (format "gif")
-  animation.json          always
+animations/[<form>/]
+  spriteframes.tres       Godot 4 SpriteFrames: every action, frames as AtlasTextures of the sheets  (sheet format)
+  animated_sprite.tscn    an AnimatedSprite2D using it, its origin at the character's pivot         (sheet format)
+  <action>/[<variant>/]
+    sheet.png [sheet_2.png …]  frames on sheets of at most 8192 px a side   (format "sheet", default)
+    sheet.json [sheet_2.json …] Aseprite-style JSON per page (array layout, frameTags, pivot in meta)
+    frame_0000.png …       PNG frames                                     (format "png")
+    animation.webp / .gif  animated                                       (format "webp" / "gif")
+    animation.json         always
 ```
+
+The basic poses (`Default` = idle, `Move`, `Guard`, `Evade`, `Damaged`, `Dead`) are actions too; in the game they
+are single poses. In Godot, drop the `animations` folder into a project and instance `animated_sprite.tscn`: every
+action shares one canvas and pivot (AtlasTexture margins, no padding pixels), so switching actions doesn't jump.
+The sheet JSON follows the layout Aseprite and TexturePacker write, which Godot, Phaser and Unity importers read.
 
 All frames of one animation share one framing: the union of every frame's extent, so the character doesn't jump
 when cropped differently. Background and camera-space layers are left out. The background is transparent.
@@ -146,7 +157,8 @@ when cropped differently. Background and camera-space layers are left out. The b
 | `timelines` | the game timelines it was assembled from, in order |
 | `format`, `fps`, `frames`, `duration`, `scale` | timing and size |
 | `pivot` | the character's anchor point in frame pixels |
-| `frame_size`, `sheet` | frame size, and each frame's `[x, y, w, h]` on the sheet |
+| `frame_size`, `sheet` | frame size, and each frame's `[x, y, w, h]` on its sheet page |
+| `pages`, `sheet_page` | the sheet files, and which page each frame is on |
 | `effects` | `[{t, d, target}]`: when each effect object is switched on and for how long |
 | `audio` | `[{t, d, event}]`: FMOD events with timing |
 | `events` | timeline markers: moves, knockbacks, stuns, camera shakes, with their parameters |

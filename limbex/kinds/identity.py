@@ -19,8 +19,9 @@ CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "
             ("portraits", {"en": "Portraits", "kr": "초상", "jp": "肖像"}, True), ("fx", {"en": "Effects", "kr": "이펙트", "jp": "エフェクト"}, False),
             ("spine_sd", {"en": "SD Spine", "kr": "SD 스파인", "jp": "SD Spine"}, True),
             ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True),
-            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, False),  # assembled frames, every action/variant
-            ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False))
+            ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, True),  # assembled, every action/variant
+            ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False),
+            ("raw", {"en": "Raw game data", "kr": "원본 게임 데이터", "jp": "生のゲームデータ"}, False))  # Unity clips and timelines as JSON
 
 
 APRIL_FOOLS_FROM = 400000  # 400025-400036: one per sinner, released for April Fools

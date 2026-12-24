@@ -181,7 +181,7 @@ def _sprite_dir(name, sheet_name, own_sheet, iid, has_own_sheet):
     return "other"
 
 
-GROUP = {"poses": "poses", "other": "poses", "clips": "poses", "spine": "spine", "portraits": "portraits", "fx": "fx",
+GROUP = {"poses": "poses", "other": "poses", "clips": "raw", "spine": "spine", "portraits": "portraits", "fx": "fx",
          "skill_icons": "skill_icons"}  # output folder -> content group the user picks
 ROLE = {"other": "references"}  # other characters' sprites her animations use (Hanafuda's partner); all else she owns
 
@@ -292,7 +292,7 @@ def export_one(job, out, want=None, records=None):
     for k, (o, _) in use.items():  # what her clips show, wherever it is stored
         if k not in saved:
             try_save(o, *sprite(o, k))
-    if want is None or "poses" in want:
+    if want is None or "raw" in want:
         n["timelines"] = write_timelines(reached, d, records if records is not None else [], job["bundle"])
     if want is None or "spine" in want:
         pair_atlases(objs.values(), paths, records if records is not None else [])
