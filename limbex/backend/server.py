@@ -429,6 +429,7 @@ def _rescan(job, s):
         from concurrent.futures import ProcessPoolExecutor
         from multiprocessing import get_context
         s.budget.force("entities", ENTITIES_MB)
+        s.pq.reserved_mb = ENTITIES_MB  # thumbnails mustn't take what the child is about to grow into
         ex = ProcessPoolExecutor(1, mp_context=get_context("spawn"), initializer=worker_init, initargs=(unity.use_cab_map, (s.catalog.cab_map(), v)))
         job.pools.append(ex)
         first = not sum(s.catalog.counts()["entities"].values())  # a first launch: categories usable one by one
@@ -453,6 +454,7 @@ def _rescan(job, s):
         finally:
             ex.shutdown(wait=False, cancel_futures=True)
             s.budget.give("entities")
+            s.pq.reserved_mb = 0
         job.check()
     s.catalog.meta("game", e["game"])
     from .. import skin

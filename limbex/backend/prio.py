@@ -35,6 +35,7 @@ class PreviewQueue:
         self.execute, self.heap, self.cv, self.seq = execute, [], threading.Condition(), itertools.count()
         self.inflight = {}  # key -> Future shared by identical requests
         self.running, self.running_mb, self._avail, self._avail_t = 0, 0.0, None, 0.0
+        self.reserved_mb = 0  # promised elsewhere and not yet taken (a catalogue rebuild still growing)
         for i in range(workers):
             threading.Thread(target=self._work, daemon=True, name=f"preview-dispatch-{i}").start()
 
@@ -78,7 +79,7 @@ class PreviewQueue:
         av = self._avail_mb()
         if av is None:
             return True
-        return av >= LOW_MB and av - self.running_mb >= self.heap[0][6] + 500
+        return av >= LOW_MB and av - self.running_mb - self.reserved_mb >= self.heap[0][6] + 500
 
     def _work(self):
         while True:
@@ -87,7 +88,7 @@ class PreviewQueue:
                     self.cv.wait(0.5)
                 prio_, _, f, fn, a, key, mb = heapq.heappop(self.heap)
                 av = self._avail_mb()
-                if prio_ >= 1 and av is not None and mb + HEADROOM_MB > av - self.running_mb and not f.done():
+                if prio_ >= 1 and av is not None and mb + HEADROOM_MB > av - self.running_mb - self.reserved_mb and not f.done():
                     f.set_exception(Deferred())  # a thumbnail too big for now: never started, asked again later
                     if key is not None and self.inflight.get(key) is f:
                         del self.inflight[key]

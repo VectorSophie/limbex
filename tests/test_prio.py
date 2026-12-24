@@ -173,3 +173,16 @@ def test_a_thumbnail_too_big_for_available_memory_is_deferred_not_run(monkeypatc
     assert q.run(None, "npc-click", lane="select", mb=5300) == "npc-click"
     assert q.run(None, "ego-thumb", lane="thumb", mb=900) == "ego-thumb"
     assert ran == ["npc-click", "ego-thumb"]
+
+
+def test_memory_reserved_for_a_catalogue_rebuild_is_not_given_to_thumbnails(monkeypatch):
+    """The rebuild child grows to ~2 GB after thumbnails were admitted against what was free when they started:
+    on a laptop with 6 GB available that pushed it to 1.1 GB. While it runs, its budget counts as taken."""
+    from limbex.backend import prio
+    monkeypatch.setattr(prio, "available_mb", lambda: 4000)
+    q = PreviewQueue(1, lambda fn, *a: a[0])
+    assert q.run(None, "before", lane="thumb", mb=1500) == "before"
+    q.reserved_mb = 2000
+    with pytest.raises(prio.Deferred):
+        q.run(None, "during", lane="thumb", mb=1500)
+    assert q.run(None, "clicked", lane="select", mb=1500) == "clicked"
