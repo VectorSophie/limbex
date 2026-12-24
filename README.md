@@ -9,7 +9,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows, Linux">
-  <img src="https://img.shields.io/badge/version-0.5.1-8b0000" alt="version 0.5.1">
+  <img src="https://img.shields.io/badge/version-0.5.2-8b0000" alt="version 0.5.2">
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 ![limbex: the identity grid grouped by sinner, and the inspector playing The Index Nursefather Yi Sang's scythe skill, with its weapon actions and form selector](docs/images/limbex.png)
 
-> **Status: 0.5.1, early beta.** Nine categories index, preview and export: identities, E.G.O, enemies, encounters,
+> **Status: 0.5.2, early beta.** Nine categories index, preview and export: identities, E.G.O, enemies, encounters,
 > NPCs, story, backgrounds, interface resources and audio, checked by 270 unit tests and a 100-test suite run
 > against a real install. Game updates rebuild only the categories they touch. Linux is the development platform;
 > Windows 11 runs the build, tests and package smoke tests on every release, and the window was measured there on a
@@ -374,7 +374,9 @@ category.
   localized NPCs, assembled story characters, backgrounds and interface resources, audio playback with subtitles,
   and an interactive-first architecture (warm launch in under a second, details in milliseconds).
 - **0.5.1** — incremental game updates, progressive first launch, memory-aware previews and exports, story
-  dialogue, cutscenes and the Event facet. *(current; 0.5.x continues with responsiveness and usability)*
+  dialogue, cutscenes and the Event facet.
+- **0.5.2** — exports for animators and modders: animations as sprite sheets with Aseprite JSON, Godot
+  SpriteFrames, and battle animations as a Spine rig for Slay the Spire 2. *(current)*
 - **1.0** — full catalogue audit, stable formats, cross-platform verification.
 
 ## Licence

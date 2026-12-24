@@ -54,7 +54,8 @@ too. If the window froze or closed, mention roughly when.
 
 - **Big animation previews can be slow:** large enemies take up to 20–30 s on a laptop the first time. After that
   they're cached.
-- **Spine animations export as data,** not as rendered frames. Load them in a Spine runtime or Godot.
+- **Battle animations as a Spine rig** (for Slay the Spire 2 or Godot) keep the game's animation names (`Default`,
+  `S1`…); rename them if your mod expects others.
 - **New icons can lack names for a while:** a patch sometimes ships icons before their text, so you'll see an
   internal key like `DrunkTeacher` instead.
 - **Linux:** the build works, but the 0.5.1 window hasn't had much hands-on testing yet.

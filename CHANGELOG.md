@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.2 — in development
+## 0.5.2 — 2026-12-25
 
 Beta feedback: exports for animators and modders.
 
