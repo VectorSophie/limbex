@@ -68,6 +68,19 @@ class Catalog:
             self.db.close()  # Windows can't move a file that's still open (the caller sets a damaged catalog aside)
             raise
 
+    def _r(self):
+        """This thread's read-only connection (write-ahead log: reads run side by side, and see the last commit)."""
+        tl = self.__dict__.setdefault("_tl", threading.local())
+        if getattr(tl, "c", None) is None:
+            tl.c = sqlite3.connect(self.path, timeout=30, check_same_thread=False)  # close() closes them all
+            tl.c.execute("PRAGMA query_only=1")
+            self.__dict__.setdefault("_readers", []).append(tl.c)
+        return tl.c
+
+    def close(self):
+        for c in [self.db, *self.__dict__.get("_readers", [])]:
+            c.close()
+
     def _init_schema(self):
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL")  # readers keep the last committed catalog while a rebuild writes
@@ -177,9 +190,8 @@ class Catalog:
     def dep_bytes(self, bundle):
         """Bytes of the other bundles this one references directly: what loading its objects may pull in. Not the
         whole chain: a dependency's own dependencies load only if a read object points there."""
-        with self.lock:
-            r = self.db.execute("SELECT SUM(b.size) FROM bundle b WHERE b.path != ? AND b.path IN "
-                                "(SELECT c.bundle FROM dep d JOIN cab c ON c.name = d.cab WHERE d.bundle = ?)", (bundle, bundle)).fetchone()
+        r = self._r().execute("SELECT SUM(b.size) FROM bundle b WHERE b.path != ? AND b.path IN "
+                            "(SELECT c.bundle FROM dep d JOIN cab c ON c.name = d.cab WHERE d.bundle = ?)", (bundle, bundle)).fetchone()
         return r[0] or 0
 
     def select(self, type=None, name_glob=None, container_glob=None, bundle=None):
@@ -187,23 +199,19 @@ class Catalog:
         for col, op, v in (("type", "=", type), ("name", "GLOB", name_glob), ("container", "GLOB", container_glob), ("bundle", "=", bundle)):
             if v is not None:
                 q += f" AND {col} {op} ?"; a.append(v)
-        with self.lock:
-            return list(self.db.execute(q, a))
+        return list(self._r().execute(q, a))
 
     def cab_map(self):
-        with self.lock:
-            return dict(self.db.execute("SELECT name, bundle FROM cab"))
+        return dict(self._r().execute("SELECT name, bundle FROM cab"))
 
     def bundle_sig(self, path):
-        with self.lock:
-            r = self.db.execute("SELECT sig FROM bundle WHERE path=?", (path,)).fetchone()
+        r = self._r().execute("SELECT sig FROM bundle WHERE path=?", (path,)).fetchone()
         return r[0] if r else None
 
     def counts(self):
-        with self.lock:
-            return {"bundles": self.db.execute("SELECT count(*) FROM bundle").fetchone()[0],
-                    "assets": self.db.execute("SELECT count(*) FROM asset").fetchone()[0],
-                    "entities": dict(self.db.execute("SELECT kind, count(*) FROM entity GROUP BY kind"))}
+        return {"bundles": self._r().execute("SELECT count(*) FROM bundle").fetchone()[0],
+                "assets": self._r().execute("SELECT count(*) FROM asset").fetchone()[0],
+                "entities": dict(self._r().execute("SELECT kind, count(*) FROM entity GROUP BY kind"))}
 
     # ── entities
     def put_entities(self, kind, items):
@@ -270,11 +278,10 @@ class Catalog:
     def cards(self, kind, filters, search=""):
         """The grid's rows: key, names, rank and facet values; never the entity data (the inspector asks per entity)."""
         w, a = self._where(kind, filters, search)
-        with self.lock:
-            rows = list(self.db.execute(f"SELECT key, names, sort, json_extract(data, '$.rank') FROM entity{w}", a))
-            fac = {}
-            for k, f, v in self.db.execute("SELECT key, facet, value FROM facet WHERE kind=? ORDER BY rowid", (kind,)):
-                fac.setdefault(k, {}).setdefault(f, []).append(v)
+        rows = list(self._r().execute(f"SELECT key, names, sort, json_extract(data, '$.rank') FROM entity{w}", a))
+        fac = {}
+        for k, f, v in self._r().execute("SELECT key, facet, value FROM facet WHERE kind=? ORDER BY rowid", (kind,)):
+            fac.setdefault(k, {}).setdefault(f, []).append(v)
         rows.sort(key=lambda r: json.loads(r[2]))
         return [{"key": k, "names": json.loads(n), "rank": rank, "facets": fac.get(k, {})} for k, n, _, rank in rows]
 
@@ -286,30 +293,25 @@ class Catalog:
                 a += [kind, facet, *values]
         if search:
             q += " AND instr(search, ?) > 0"; a.append(search.lower())
-        with self.lock:
-            rows = [self._row(r) for r in self.db.execute(q, a)]
+        rows = [self._row(r) for r in self._r().execute(q, a)]
         return sorted(rows, key=lambda r: r["sort"])
 
     def facets(self, kind, keys=None):
-        with self.lock:
-            rows = self.db.execute("SELECT key, facet, value, labels, source FROM facet WHERE kind=?", (kind,)).fetchall()
+        rows = self._r().execute("SELECT key, facet, value, labels, source FROM facet WHERE kind=?", (kind,)).fetchall()
         return [{"key": k, "facet": f, "value": v, "labels": json.loads(l), "source": s} for k, f, v, l, s in rows if keys is None or k in keys]
 
     def facet_values(self, kind):
         """[{facet, value, labels, source, count}]: the filter bar's values, counted in SQL (one parse per value)."""
-        with self.lock:
-            rows = self.db.execute("SELECT facet, value, min(labels), min(source), count(*) FROM facet WHERE kind=? "
-                                   "GROUP BY facet, value ORDER BY min(rowid)", (kind,)).fetchall()
+        rows = self._r().execute("SELECT facet, value, min(labels), min(source), count(*) FROM facet WHERE kind=? "
+                               "GROUP BY facet, value ORDER BY min(rowid)", (kind,)).fetchall()
         return [{"facet": f, "value": v, "labels": json.loads(l), "source": s, "count": n} for f, v, l, s, n in rows]
 
     def entity(self, kind, key):
-        with self.lock:
-            r = self.db.execute("SELECT kind, key, names, sort, data FROM entity WHERE kind=? AND key=?", (kind, key)).fetchone()
+        r = self._r().execute("SELECT kind, key, names, sort, data FROM entity WHERE kind=? AND key=?", (kind, key)).fetchone()
         if not r:
             return None
         e = self._row(r)
-        with self.lock:
-            fs = self.db.execute("SELECT facet, value, labels, source FROM facet WHERE kind=? AND key=? ORDER BY rowid", (kind, key)).fetchall()
+        fs = self._r().execute("SELECT facet, value, labels, source FROM facet WHERE kind=? AND key=? ORDER BY rowid", (kind, key)).fetchall()
         e["facets"] = [{"facet": f, "value": v, "labels": json.loads(l), "source": s} for f, v, l, s in fs]
         return e
 
@@ -321,8 +323,7 @@ class Catalog:
         """A value derived from bundles, kept while their signatures hold (an entity build that opens bundles, such
         as story Spine detection, needn't open them again after an update that didn't touch them)."""
         sig = self._sig(bundles)
-        with self.lock:
-            r = self.db.execute("SELECT sig, v FROM memo WHERE k=?", (key,)).fetchone()
+        r = self._r().execute("SELECT sig, v FROM memo WHERE k=?", (key,)).fetchone()
         if r and r[0] == sig:
             return json.loads(r[1])
         v = compute()
@@ -344,8 +345,7 @@ class Catalog:
 
     def preview_get(self, kind, key, what):
         import time
-        with self.lock:
-            r = self.db.execute("SELECT file, bundles, sig, used FROM preview WHERE kind=? AND key=? AND what=?", (kind, key, what)).fetchone()
+        r = self._r().execute("SELECT file, bundles, sig, used FROM preview WHERE kind=? AND key=? AND what=?", (kind, key, what)).fetchone()
         if not r or self._sig(json.loads(r[1])) != r[2] or not os.path.exists(r[0]):
             return None
         if time.time() - (r[3] or 0) > 3600:  # last use, for trimming; at most one write an hour per preview

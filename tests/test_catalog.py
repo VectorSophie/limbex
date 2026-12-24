@@ -1,4 +1,6 @@
 import os
+import pytest
+import sqlite3
 
 from limbex import catalog, index
 from limbex.kinds import Entity, Facet
@@ -351,3 +353,26 @@ def test_memo_holds_while_its_bundles_are_unchanged(tmp_path):
         cat.db.execute("UPDATE bundle SET sig='2:2' WHERE path='b'")
     cat.memo("k", ["b"], f)
     assert len(calls) == 2
+
+
+def test_reads_never_wait_for_another_threads_catalog_lock(tmp_path):
+    """One connection behind one lock serialized every request: a slow lookup (a full-table GLOB for an E.G.O
+    preview's estimate, 1-2 s on a laptop) held up every search and tab switch. Reads use their own connection."""
+    import threading
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    cat.put_entities("k", [(Entity("k", "a", {"en": "A"}, ("a",), {}), [Facet("f", "v", {})])])
+    got = []
+    with cat.lock:  # another thread busy in the catalog
+        t = threading.Thread(target=lambda: got.append((cat.cards("k", {}), cat.select(type="Sprite"), cat.entity("k", "a"))))
+        t.start(); t.join(5)
+    assert got and got[0][0][0]["key"] == "a" and got[0][2]["key"] == "a"
+
+
+def test_close_releases_every_threads_read_connection(tmp_path):
+    """Windows can't set a damaged catalog aside while any connection still has it open."""
+    import threading
+    cat = catalog.Catalog(tmp_path / "c.sqlite")
+    t = threading.Thread(target=lambda: cat.cards("k", {})); t.start(); t.join()
+    cat.close()
+    with pytest.raises(sqlite3.ProgrammingError):
+        cat._readers[0].execute("SELECT 1")
