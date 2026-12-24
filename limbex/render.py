@@ -217,6 +217,101 @@ def write_godot(root, entries):
                 f"centered = false\noffset = Vector2({n(-left)}, {n(-top)})\n")
 
 
+ATLAS_MAX = 4096
+
+
+def write_spine(clips, out_dir, name):
+    """Battle animations as one Spine 4.2 skeleton: out_dir/<name>.json + .atlas + pages. clips: selected clips with
+    "action" (and "variant"). Limbus battle animation is whole-body poses swapped per frame plus layers (weapons,
+    parts) with position, scale and on/off, so: a "body" slot on the root keyed by attachment, and per layer a bone
+    (stepped translate / scale) with its own slot, ordered back layers, body, front layers. Times are the game's own."""
+    import json
+    import os
+    import re as _re
+    os.makedirs(out_dir, exist_ok=True)
+    regions, size, atts = {}, {}, {}  # file -> region name, region -> (w, h), slot -> {region: attachment}
+    back, front, anims = [], [], {}
+    slot_id = lambda ly, i: _re.sub(r"[^A-Za-z0-9_.-]+", "_", str(ly.get("renderer") or ly.get("name") or f"layer{i}"))  # noqa: E731
+
+    def region(f):
+        if f["file"] not in regions:
+            regions[f["file"]] = r = f"f{len(regions)}"
+            size[r] = Image.open(f["file"]).size
+        return regions[f["file"]]
+
+    def attach(slot, f):
+        r = region(f)
+        w, h = size[r]
+        atts.setdefault(slot, {})[r] = {"x": round(w / 2 - f["px"] * w / f["w"], 2), "y": round(f["py"] * h / f["h"] - h / 2, 2),
+                                        "width": w, "height": h}
+        return r
+    for c in clips:
+        nm = "_".join(str(x) for x in (c["action"], c.get("variant")) if x)
+        slots, bones = {}, {}
+        keys = [{"time": round(f["t"], 4), "name": attach("body", f) if f.get("file") else None} for f in c.get("frames") or []]
+        keys = [k for i, k in enumerate(keys) if i == 0 or k["name"] != keys[i - 1]["name"]]  # frames are sampled: keep changes
+        if keys:
+            slots["body"] = {"attachment": keys}
+        for i, ly in enumerate(ly for ly in c.get("layers") or [] if ly.get("role", "unit") == "unit"):
+            sid = slot_id(ly, i)
+            if sid not in back + front:
+                (front if ly.get("front") else back).append(sid)
+            ak, tk, sk = [], [], []
+            for g in ly.get("frames") or []:
+                if not g:
+                    continue
+                t = round(g["t"], 4)
+                on = g.get("on") and g.get("file")
+                ak.append({"time": t, "name": attach(sid, g) if on else None})
+                if on:
+                    tk.append({"time": t, "x": g.get("dx", 0), "y": g.get("dy", 0), "curve": "stepped"})
+                    sk.append({"time": t, "x": g.get("sx", 1), "y": g.get("sy", 1), "curve": "stepped"})
+            dedup = lambda ks, f: [k for i, k in enumerate(ks) if i == 0 or f(k) != f(ks[i - 1])]  # noqa: E731
+            ak, tk, sk = dedup(ak, lambda k: k["name"]), dedup(tk, lambda k: (k["x"], k["y"])), dedup(sk, lambda k: (k["x"], k["y"]))
+            if ak:
+                slots[sid] = {"attachment": ak}
+            if tk:
+                bones[sid] = {"translate": tk, "scale": sk}
+        anims[nm] = {k: v for k, v in (("slots", slots), ("bones", bones)) if v}
+    # atlas: shelf-pack every region onto pages of at most ATLAS_MAX a side
+    order = sorted(size, key=lambda r: -size[r][1])
+    pages, place, x, y, row = [[]], {}, 0, 0, 0
+    for r in order:
+        w, h = size[r]
+        if x + w > ATLAS_MAX:
+            x, y, row = 0, y + row, 0
+        if y + h > ATLAS_MAX:
+            pages.append([]); x, y, row = 0, 0, 0
+        place[r] = (len(pages) - 1, x, y); pages[-1].append(r)
+        x, row = x + w + 2, max(row, h + 2)
+    by_file = {v: k for k, v in regions.items()}
+    os.makedirs(os.path.join(out_dir, "images"), exist_ok=True)
+    for r, f in by_file.items():  # one PNG per attachment: what Spine's Import Data needs to rebuild an editable project
+        Image.open(f).convert("RGBA").save(os.path.join(out_dir, "images", f"{r}.png"), compress_level=4)
+    lines = []
+    for k, rs in enumerate(pages):
+        pw = max([place[r][1] + size[r][0] for r in rs] + [1]); ph = max([place[r][2] + size[r][1] for r in rs] + [1])
+        img = Image.new("RGBA", (pw, ph))
+        for r in rs:
+            img.paste(Image.open(by_file[r]).convert("RGBA"), place[r][1:])
+        pg = f"{name}.png" if k == 0 else f"{name}_{k + 1}.png"
+        img.save(os.path.join(out_dir, pg), compress_level=4)
+        lines += ([""] if lines else []) + [pg, f"size:{pw},{ph}", "filter:Linear,Linear", "pma:false"]
+        lines += [x for r in rs for x in (r, f"bounds:{place[r][1]},{place[r][2]},{size[r][0]},{size[r][1]}")]
+    with open(os.path.join(out_dir, f"{name}.atlas"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    names = back + ["body"] + front
+    sk = {"skeleton": {"spine": "4.2.11", "images": "./images/", "audio": ""},
+          "bones": [{"name": "root"}] + [{"name": n, "parent": "root"} for n in back + front],
+          "slots": [{"name": n, "bone": "root" if n == "body" else n} for n in names],
+          "skins": [{"name": "default", "attachments": {n: atts[n] for n in names if n in atts}}],
+          "animations": anims}
+    with open(os.path.join(out_dir, f"{name}.json"), "w", encoding="utf-8") as fh:
+        json.dump(sk, fh, indent=1)
+    return [os.path.join(out_dir, f) for f in [f"{name}.json", f"{name}.atlas"] + [f"{name}.png" if k == 0 else f"{name}_{k + 1}.png" for k in range(len(pages))]
+            + [os.path.join("images", f"{r}.png") for r in by_file]]
+
+
 def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=None, anim=None):
     """Worker: every action x valid variant of an entity as assembled-frame PNG sequences under
     out/folder/animations/<action>[/<variant>]/. sources: [(bundle, path_id, view action or None, ctx)]."""
@@ -224,9 +319,10 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
     import re
     import tempfile
     from . import curated, preview
-    if want is not None and "animations" not in want:
+    if want is not None and not {"animations", "spine_battle"} & set(want):
         return {"files": [], "counts": {}}
-    files, godot = [], {}
+    frames_too = want is None or "animations" in want
+    files, godot, rig = [], {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         for b, pid, action, ctx, *form in sources:  # form: an alternate-form prefab's name, its own folder level
             form = form[0] if form else None
@@ -237,11 +333,18 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
                 safe = lambda s: re.sub(r'[\\/:*?"<>|\s]+', "_", str(s)).strip("_") or "_"  # noqa: E731
                 sub = os.path.join(out, folder, "animations", *([safe(form)] if form else []), safe(c["action"]),
                                    *([safe(c["variant"])] if c.get("variant") else []))
+                rig.setdefault(form, []).append(c)
+                if not frames_too:
+                    continue
                 fs, m = write_sequence(c, sub, fps, scale=float((anim or {}).get("scale", 1.0)), fmt=(anim or {}).get("format", "sheet"))  # one sheet per animation: frame PNGs only when chosen
                 files += [{"path": f, "bundle": b, "path_id": pid, "role": "derived"} for f in fs + [os.path.join(sub, "animation.json")]]
                 if m.get("sheet"):
                     root = os.path.join(out, folder, "animations", *([safe(form)] if form else []))
                     godot.setdefault(root, []).append(("_".join(safe(x) for x in (c["action"], c.get("variant")) if x), sub, m))
+        if want is None or "spine_battle" in want:  # inside the block: the clips' frame images live in tmp
+            for form, cs in rig.items():
+                d = os.path.join(out, folder, *(["forms", safe(form)] if form else []), "spine", "battle")
+                files += [{"path": f, "role": "derived"} for f in write_spine(cs, d, safe(os.path.basename(folder)) + (f"_{safe(form)}" if form else ""))]
     for root, entries in godot.items():  # Godot: one SpriteFrames and AnimatedSprite2D per character (and form)
         write_godot(root, entries)
         files += [{"path": os.path.join(root, f), "role": "derived"} for f in ("spriteframes.tres", "animated_sprite.tscn")]

@@ -365,3 +365,35 @@ def test_basic_loops_are_exported_as_actions():
                                                "Ishmael_Hanafuda_S1", "Recorded")] + [{"name": "x", "action": "S1"}]
     assert [c["action"] for c in render.select(clips)] == ["Default", "Move", "Dead", "S1"]
     assert [c["action"] for c in render.select(clips, {"actions": ["Default"]})] == ["Default"]
+
+
+def test_battle_animations_become_a_spine_rig_with_its_own_atlas(tmp_path):
+    """StS2 loads characters as Spine (.atlas + .skel + pages). Limbus battle animation is whole-body poses swapped per
+    frame plus layers with position, scale and on/off: a body slot keyed by attachment, a bone per layer."""
+    import json
+    from PIL import Image
+    from limbex import render, spine
+    f = {}
+    for n, (w, h) in {"a": (40, 60), "b": (50, 60), "w": (10, 30)}.items():
+        f[n] = str(tmp_path / f"{n}.png"); Image.new("RGBA", (w, h), (255, 0, 0, 255)).save(f[n])
+    body = lambda n, t: {"file": f[n], "w": Image.open(f[n]).width, "h": 60, "px": 20, "py": 55, "t": t}  # noqa: E731
+    clips = [{"action": "S1", "frames": [body("a", 0.0), body("b", 0.1)],
+              "layers": [{"front": True, "renderer": "Weapon", "frames": [
+                  {"t": 0.0, "on": True, "file": f["w"], "w": 10, "h": 30, "px": 5, "py": 25, "dx": 12, "dy": 8, "sx": -1, "sy": 2},
+                  {"t": 0.1, "on": False}]}]},
+             {"action": "Default", "frames": [body("a", 0.0)]}]
+    out = tmp_path / "spine" / "battle"
+    render.write_spine(clips, str(out), "hero")
+    sk = json.loads((out / "hero.json").read_text())
+    assert [s["name"] for s in sk["slots"]] == ["body", "Weapon"] and sk["skeleton"]["spine"].startswith("4.2")
+    a = sk["animations"]["S1"]
+    assert [k["name"] for k in a["slots"]["body"]["attachment"]] == ["f0", "f1"]
+    assert [k.get("name") for k in a["slots"]["Weapon"]["attachment"]] == ["f2", None]
+    assert a["bones"]["Weapon"]["translate"][0] == {"time": 0.0, "x": 12, "y": 8, "curve": "stepped"}
+    assert a["bones"]["Weapon"]["scale"][0] == {"time": 0.0, "x": -1, "y": 2, "curve": "stepped"}
+    att = sk["skins"][0]["attachments"]["body"]["f0"]
+    assert att == {"x": 0.0, "y": 25.0, "width": 40, "height": 60}  # image centre from the pivot, y up
+    assert set(sk["animations"]) == {"S1", "Default"}
+    assert spine.check(str(tmp_path)) == []  # every attachment has its region, every page beside the atlas
+    # re-rigging: Spine's Import Data reads the JSON with one image per attachment from "images"
+    assert sk["skeleton"]["images"] == "./images/" and sorted(p.name for p in (out / "images").iterdir()) == ["f0.png", "f1.png", "f2.png"]

@@ -21,6 +21,7 @@ CONTENTS = (("poses", {"en": "Battle sprites", "kr": "전투 스프라이트", "
             ("spine_art", {"en": "Illustration Spine", "kr": "일러스트 스파인", "jp": "イラストSpine"}, True),
             ("animations", {"en": "Animations", "kr": "애니메이션", "jp": "アニメーション"}, True),  # assembled, every action/variant
             ("particles", {"en": "Particle data", "kr": "파티클 데이터", "jp": "パーティクルデータ"}, False),
+            ("spine_battle", {"en": "Battle animation (Spine)", "kr": "전투 애니메이션 (스파인)", "jp": "戦闘アニメーション (Spine)"}, False),  # StS2 / Godot rigs
             ("raw", {"en": "Raw game data", "kr": "원본 게임 데이터", "jp": "生のゲームデータ"}, False))  # Unity clips and timelines as JSON
 
 

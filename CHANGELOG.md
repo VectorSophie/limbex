@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.2 — in development
+
+Beta feedback: exports for animators and modders.
+
+- **Animations on by default,** one sprite sheet per action (pages of at most 8192 px); frame-by-frame PNGs only when
+  chosen. Idle, move, guard, evade, damaged and dead are exported too (they were skipped).
+- **Sheets come with Aseprite-style JSON** (read by Godot, Phaser and Unity importers) and, per character, a Godot 4
+  `SpriteFrames` + `AnimatedSprite2D` scene with every action on one pivot.
+- **Battle animation as a Spine rig** (Identities, "Battle animation (Spine)"): one Spine 4.2 skeleton with every
+  action, its atlas, the converted `.skel`, and an `images/` folder for Spine's Import Data. Loads in spine-godot on
+  Slay the Spire 2's Godot.
+- Raw Unity clips and timelines moved to a "Raw game data" group, off by default.
+- Hanafuda Ishmael's frames are no longer filed as Meursault's (`poses/Meursault/`): her skill clips are named
+  after him but draw her.
+
 ## 0.5.1 — 2026-12-24
 
 - **Story dialogue from the text itself:** every story with surviving dialogue is a Story entry (999), placed by the

@@ -29,6 +29,7 @@ the export finishes: work happens in `.limbex-partial-<job>` and is moved into p
   spine/sd/               battle Spine rigs
   spine/illustration/     illustration Spine rigs
   spine/layers/           the game's separate layers of a layered rig, untouched
+  spine/battle/           the battle animations as a Spine rig ("Battle animation (Spine)", off by default; below)
   forms/<Form>/           an alternate-form prefab's own files (mounted, manifested E.G.O…)
   animations/…            assembled animations, sheets and Godot files (below; on by default)
   particles/…             raw particle data (below)
@@ -167,6 +168,26 @@ when cropped differently. Background and camera-space layers are left out. The b
 Frame rate (12/24/30/60), scale (50/100/200 %) and format are export options. In the inspector, **EXPORT THIS**
 writes only the variant on screen and **EXPORT ACTION** every variant of that action; the main Export with
 "Animations" ticked writes every valid variant of every action.
+
+## Battle animation as Spine
+
+Limbus battle animation isn't Spine: it swaps whole-body poses frame by frame and moves a few layers (weapons,
+detached parts, effects). "Battle animation (Spine)" rebuilds it as one Spine 4.2 rig, so it plays in any Spine
+runtime: Slay the Spire 2 and Godot with spine-godot, Unity, web.
+
+```
+spine/battle/  (forms/<Form>/spine/battle/ for each form)
+  <name>.json            Spine 4.2 skeleton: a "body" slot whose image changes per pose, one bone + slot per layer
+  <name>.skel            converted, when the Spine converter is enabled (Spine export options)
+  <name>.atlas, <name>.png [<name>_2.png …]   the images packed on pages of at most 4096 px
+  images/f0.png …        one PNG per attachment: Spine's Import Data rebuilds an editable project from these
+```
+
+Every action is an animation under its game name (`Default` = idle, `Move`, `Guard`, `Evade`, `Damaged`, `Dead`,
+`S1`…, `Parrying`, `DuelWin`, variants joined with `_`), with the game's own timing; pose and layer changes are
+stepped keys, as in the game. Effects drawn by particle systems and camera moves aren't part of the rig. Checked by
+loading the converted rigs in spine-godot on MegaDot 4.5.1 (Slay the Spire 2's Godot). Slay the Spire 2 plays its own
+animation names; rename the ones it calls (in Spine, or ask for a mapping once the names are known).
 
 ## Particle data
 
