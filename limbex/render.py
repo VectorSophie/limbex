@@ -344,8 +344,8 @@ def export_entity(sources, folder, out, want=None, png="fast", fps=30, labels=No
         if want is None or "spine_battle" in want:  # inside the block: the clips' frame images live in tmp
             for form, cs in rig.items():
                 d = os.path.join(out, folder, *(["forms", safe(form)] if form else []), "spine", "battle")
-                files += [{"path": f, "role": "derived"} for f in write_spine(cs, d, safe(os.path.basename(folder)) + (f"_{safe(form)}" if form else ""))]
+                files += [{"path": f, "bundle": "", "path_id": 0, "role": "derived"} for f in write_spine(cs, d, safe(os.path.basename(folder)) + (f"_{safe(form)}" if form else ""))]
     for root, entries in godot.items():  # Godot: one SpriteFrames and AnimatedSprite2D per character (and form)
         write_godot(root, entries)
-        files += [{"path": os.path.join(root, f), "role": "derived"} for f in ("spriteframes.tres", "animated_sprite.tscn")]
+        files += [{"path": os.path.join(root, f), "bundle": "", "path_id": 0, "role": "derived"} for f in ("spriteframes.tres", "animated_sprite.tscn")]
     return {"files": files, "counts": {"animations": len(files)}}

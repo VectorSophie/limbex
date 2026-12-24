@@ -344,7 +344,7 @@ def test_sd_and_illustration_spine_are_picked_separately(game_catalog, tmp_path)
 def test_skill_timelines_are_exported_as_data(game_catalog, tmp_path):
     """Ahab S3 hit 1: body clip, the SKL3_1_Piercing effect object switched on, voice line, camera tracks."""
     import json as js
-    _, man = _export(game_catalog, ["10808"], tmp_path, contents={"identity": ["poses"]})
+    _, man = _export(game_catalog, ["10808"], tmp_path, contents={"identity": ["raw"]})  # timelines: raw game data, opt-in since 0.5.2
     (f,) = [f for it in man["items"] for f in it["files"] if f["path"].endswith("timelines/Ishmael_Ahab_S3_Timeline_1.json")]
     assert f["role"] == "owns" and f["path_id"]
     t = js.loads((tmp_path / f["path"]).read_text(encoding="utf-8"))
@@ -480,7 +480,7 @@ def test_animation_export_assembles_every_variant_with_its_components(game_catal
     from the pivot at 2.0 s) and every variant without visiting each one (Index Yi Sang's two forms)."""
     import json as js
     from PIL import Image
-    _, man = _export(game_catalog, ["10109", "10115", "10710"], tmp_path, contents={"identity": ["animations"]})
+    _, man = _export(game_catalog, ["10109", "10115", "10710"], tmp_path, contents={"identity": ["animations"]}, animation={"format": "png"})  # frame by frame: asserts per frame
     paths = {f["path"] for it in man["items"] for f in it["files"]}
     s3 = next(p for p in paths if p.endswith("/animations/S3/animation.json") and "10109" in p)
     m = js.loads((tmp_path / s3).read_text(encoding="utf-8"))
@@ -660,7 +660,7 @@ def test_exported_frames_match_the_inspector_compositor(game_catalog, tmp_path):
     from limbex.backend.lifetime import worker_init
     s = scheduler.Scheduler(2, scheduler.default_budget(), {}, initializer=worker_init,
                             initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
-    export.run(game_catalog, sel, export.Options(contents={"identity": ["animations"]}), tmp_path / "o", s, None, lambda: False, "t")
+    export.run(game_catalog, sel, export.Options(contents={"identity": ["animations"]}, animation={"format": "png"}), tmp_path / "o", s, None, lambda: False, "t")
     f = next((tmp_path / "o").rglob("animations/S1/frame_0010.png"))
     ts = render.times(c, 30)
     box = render.bounds([render.parts(c, t) for t in ts])
@@ -936,7 +936,7 @@ def test_frame_object_export_matches_the_inspector(game_catalog, tmp_path):
     sel = [{"kind": "enemy", "key": "8041_BrassBullAppearance", "anim": {"actions": ["S1"], "choice": {"state": "Intact"}}}]
     s = scheduler.Scheduler(2, scheduler.default_budget(), {}, initializer=worker_init,
                             initargs=(unity.use_cab_map, (game_catalog.cab_map(), unity.UnityPy.config.FALLBACK_UNITY_VERSION)))
-    export.run(game_catalog, sel, export.Options(contents={"enemy": ["animations"]}), tmp_path / "o", s, None, lambda: False, "t")
+    export.run(game_catalog, sel, export.Options(contents={"enemy": ["animations"]}, animation={"format": "png"}), tmp_path / "o", s, None, lambda: False, "t")
     f = next((tmp_path / "o").rglob("animations/S1/Intact/frame_0005.png"))
     ts = render.times(c, 30)
     box = render.bounds([render.parts(c, t) for t in ts])
