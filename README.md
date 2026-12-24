@@ -90,6 +90,18 @@ limbex-cli all -y --game "D:/Limbus Company" --cache "D:/cache/ProjectMoon_Limbu
 
 ![The export options panel over the inspector: archive type, folder layout, PNG compression, animation frame rate, scale and format, Spine format and version](docs/images/export-options.png)
 
+## For beta testers
+
+New here? [docs/beta-guide.md](docs/beta-guide.md) is the short version: what limbex does, how it works in plain
+words, what to expect, and the known rough edges.
+
+- **Windows SmartScreen** says "Windows protected your PC" because the app isn't code-signed yet: **More info → Run
+  anyway**.
+- **Reporting a bug:** open an issue ([Bug report](../../issues/new?template=bug.md)) or send it to the maintainer,
+  with what you clicked, what happened, and `backend.log` from limbex's data folder (`%LOCALAPPDATA%\limbex` on
+  Windows, `~/.cache/limbex` on Linux). If you exported something, the export's `limbex-manifest.json` helps too.
+- limbex never sends anything anywhere, so a report only contains what you attach.
+
 ## Technology
 
 | Role | Technology | Version | Kind |
