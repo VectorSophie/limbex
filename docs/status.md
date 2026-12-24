@@ -1,6 +1,6 @@
 # Status
 
-Snapshot as of 2026-12-21, version 0.5.1rc1 (0.5.0 is the latest release). The 0.3.0, 0.4.0rc1, 0.4.0 and 0.5.0 releases remain published. Every "verified" below was run and checked, with the test
+Snapshot as of 2026-12-24, version 0.5.1. The 0.3.0, 0.4.0rc1, 0.4.0 and 0.5.0 releases remain published. Every "verified" below was run and checked, with the test
 or procedure named; "implemented" means the code exists and its unit tests pass, but it hasn't been exercised in
 that setting.
 

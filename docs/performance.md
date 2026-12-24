@@ -120,7 +120,22 @@ the Encounters query 236 ms during the export, 134 ms without it (497 ms before 
 
 **Verified:** cancelling an export stops its units at once and leaves no partial folder or processes; cancelling a
 first-launch or update rebuild leaves the previous catalog intact; a damaged catalog is set aside and rebuilt; a
-0.5.0 catalog rebuilds once, then goes incremental; the rebuild child peaks at 4.4–4.6 GB (reserved 4.7 GB).
+0.5.0 catalog rebuilds once, then goes incremental; the rebuild child peaks at 1.7 GB (reserved 2 GB; 4.3 GB before
+tables were released once no category needs them).
+
+**The window on the laptop** (0.5.1 package, hidden window driven by `tools/bench_ui.py`, 16 GB with 6–7 GB free,
+2026-12-24; a watchdog stops a run if free memory falls under 1 GB; none was stopped):
+
+| | frames median / p95 / worst | details median / p95 | tab switch / revisit | search | free memory, lowest |
+|---|---|---|---|---|---|
+| warm launch | 16.7 / 17.0 / 200 ms | 33 / 50 ms | 150 / 34 ms | 200 ms | 4.6 GB |
+| during a full identity export | 16.7 / 33 / 299 ms | 33 / 84 ms | 184 / 33 ms | 284 ms | — |
+| 0.5.0 catalog, rebuilt at launch | 16.7 / 50 / 416 ms | 33 / 117 ms | 350 / 50 ms | 283 ms | 1.9 GB |
+
+Before this pass the same runs were stopped by the watchdog (a preview worker reached 4.2 GB, an export 5.7 GB) and
+search took 6–20 s (every catalog read waited behind one lock). A full identity export (default contents, 41,190
+files, 8.4 GB) took 30 min on the laptop with at least 2.5 GB free; 109 s on the workstation. Cold animation
+previews stay at 1–2 s median, worst cases 20–34 s (large enemy bundles, decompression-bound).
 
 **Previews: structure-first loading was measured and not built.** With sprite decoding stubbed out, cold builds still
 take 65–92 % of their time (unpacking the bundle, walking references, sampling sequences): it would save 8–35 % at the

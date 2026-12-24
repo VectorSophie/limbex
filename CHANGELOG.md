@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 — in development
+## 0.5.1 — 2026-12-24
 
 - **Story dialogue from the text itself:** every story with surviving dialogue is a Story entry (999), placed by the
   story theater, identity stories, a stage's story reference or its id family (inferred, marked), else unplaced;
@@ -26,6 +26,16 @@
 - Found on the laptop and fixed before release: exports in the child failed on Windows (its progress file was
   replaced while being read); the child kept its starting memory budget instead of following what's available (a
   machine in use fell to 1.1 GB free); setting a damaged catalog aside failed on Windows (the file was still open).
+- **Memory on a machine in use** (found on a 16 GB laptop with 5–7 GB free): the entity rebuild peaks at 1.7 GB
+  instead of 4.3 GB (tables released as soon as no category needs them) and 20 s instead of 35 s; preview workers
+  run at lower priority, are recycled when large and idle, and a thumbnail that doesn't fit in available memory
+  (with 1.5 GB headroom, and the rebuild's share reserved while it runs) is deferred and retried instead of run; a
+  clicked preview always runs. Export units measure what they really use and later units are admitted on the
+  corrected estimate.
+- **Catalog reads run side by side** (one read connection per thread): a slow lookup no longer holds up searches
+  and tab switches (laptop search 6–20 s → 0.2–0.6 s).
+- Character thumbnails come from the default sprites or the idle animation's first frame instead of a full
+  dependency walk (an NPC thumbnail took up to 4 GB).
 
 ## 0.5.0 — 2026-12-21
 
