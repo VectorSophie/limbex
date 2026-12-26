@@ -9,6 +9,17 @@ your computer. That covers identities, E.G.O, enemies, stages, NPCs, story chara
 lines and music. Click around, find what you want, and export it as PNGs, animation frames, sprite sheets, Spine
 skeletons or WAVs, ready to use in a mod, an edit or a fan project.
 
+## Recently added (0.5.2)
+
+- **Animations are ready to use:** every action exports as a sprite sheet, with JSON that Aseprite-style importers
+  read (Godot, Phaser, Unity). Want every frame as its own PNG? Pick "PNG frames" in the export options.
+- **Godot:** each character comes with a ready `AnimatedSprite2D` scene. Drop the `animations` folder into a project
+  and every action plays from the same spot.
+- **Spine rigs for modding (Slay the Spire 2 and co.):** tick "Battle animation (Spine)" to get a character's battle
+  animations as a Spine rig (`.skel` + `.atlas` + `.png`), plus loose images if you want to re-rig it in Spine.
+- **Tidier folders:** the raw game data animators can't use is now an opt-in, and Hanafuda Ishmael no longer gets a
+  "Meursault" folder full of her own frames.
+
 ## How it works (no jargon)
 
 1. **It reads the game you already have.** Limbus keeps its art in big packed files. limbex reads their "table of
@@ -43,7 +54,7 @@ skeletons or WAVs, ready to use in a mod, an edit or a fan project.
    - the rows above the picture switch forms, weapons and endings;
    - audio plays with subtitles.
 5. **Export what you picked:** select cards (double-click, space or ctrl+click), tick what you want, then press
-   **EXPORT**.
+   **EXPORT**. Animations come along as sprite sheets by default.
 
 ## Found a bug?
 
@@ -54,8 +65,11 @@ too. If the window froze or closed, mention roughly when.
 
 - **Big animation previews can be slow:** large enemies take up to 20–30 s on a laptop the first time. After that
   they're cached.
-- **Battle animations as a Spine rig** (for Slay the Spire 2 or Godot) keep the game's animation names (`Default`,
-  `S1`…); rename them if your mod expects others.
+- **Spine rigs keep the game's animation names** (`Default` = idle, `S1`, `S2`…). If your mod expects other names
+  (Slay the Spire 2 has its own), rename them in Spine for now. Tell us which names you need.
+- **Spine rigs are for Identities only** for now: enemies and E.G.O get sprite sheets and Godot files, not rigs yet.
+- **Frame-by-frame PNGs add up fast:** a long skill is hundreds of frames, so sheets are the default.
+- **0.5.2 is Windows only;** on Linux, use 0.5.1 for now.
 - **New icons can lack names for a while:** a patch sometimes ships icons before their text, so you'll see an
   internal key like `DrunkTeacher` instead.
 - **Linux:** the build works, but the 0.5.1 window hasn't had much hands-on testing yet.
