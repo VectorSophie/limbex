@@ -368,16 +368,16 @@ category.
 
 ## Roadmap
 
-- **0.3** — identities and E.G.O, supported; other categories experimental.
-- **0.4** — enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
-- **0.5** — encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
+- **0.3** - identities and E.G.O, supported; other categories experimental.
+- **0.4** - enemies, bosses and abnormalities: multipart rigs, phases and transitions, special animations.
+- **0.5** - encounter-based browsing (story, Intervallos, Reflectrial, Railway, Mirror Dungeon, other modes),
   localized NPCs, assembled story characters, backgrounds and interface resources, audio playback with subtitles,
   and an interactive-first architecture (warm launch in under a second, details in milliseconds).
-- **0.5.1** — incremental game updates, progressive first launch, memory-aware previews and exports, story
+- **0.5.1** - incremental game updates, progressive first launch, memory-aware previews and exports, story
   dialogue, cutscenes and the Event facet.
-- **0.5.2** — exports for animators and modders: animations as sprite sheets with Aseprite JSON, Godot
+- **0.5.2** - exports for animators and modders: animations as sprite sheets with Aseprite JSON, Godot
   SpriteFrames, and battle animations as a Spine rig for Slay the Spire 2. *(current)*
-- **1.0** — full catalogue audit, stable formats, cross-platform verification.
+- **1.0** - full catalogue audit, stable formats, cross-platform verification.
 
 ## Licence
 
