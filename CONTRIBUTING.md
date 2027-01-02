@@ -135,7 +135,8 @@ pass:
 - `windows` (Windows Server 2025, Python 3.12): `packaging/windows/build.ps1`, which tests, builds, packages and
   smoke-tests the portable ZIP.
 
-Both jobs currently fail at their unit-test step on `main`, with the UnityPy 1.26 `ImportError` described above.
+Both jobs install the newest UnityPy for their unit-test step, so until the upper bound is added that step hits
+the UnityPy 1.26 `ImportError` described above.
 There is no formatter or linter configuration. Before opening a pull request, run locally at least the unit tests,
 the CMake build and the selftest from [Tests](#tests); if you touched the extractors or a category, also the
 game-backed tests.
