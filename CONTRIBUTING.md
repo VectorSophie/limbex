@@ -139,6 +139,10 @@ There is no formatter or linter configuration. Before opening a pull request, ru
 the CMake build and the selftest from [Tests](#tests); if you touched the extractors or a category, also the
 game-backed tests.
 
+The maintainer's self-hosted CI (VCTS-CCI) also reports the check `cci / linux` on every commit, pull requests
+included, and it must pass. Its job definition is on the CI host, not in this repository; the
+check's log on GitHub shows the steps it ran.
+
 ## Pull requests
 
 Work on a branch and open a pull request against `main`, describing what changed and how you tested it. The
