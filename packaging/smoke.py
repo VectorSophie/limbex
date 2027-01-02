@@ -102,5 +102,6 @@ def main(py, need_vgm):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")  # cp1252 (GitHub's Windows runner) has no Korean
     need = "--require-vgmstream=no" not in sys.argv
     main(sys.argv[1], need)
