@@ -41,11 +41,8 @@ LIMBEX_PYTHON=.venv/bin/python build/app/limbex --selftest   # the window's hand
 pyproject's `addopts` deselects the `game` tests, so the first command needs no install. The selftest opens a window;
 on a headless Linux machine run it under `xvfb-run -a`.
 
-The unit tests currently fail at 74a5cb2 with the newest UnityPy: 1.26 moved `BlockInfo`, which
-`limbex/bundlehead.py` imports, and `pyproject.toml` asks only for `UnityPy>=1.20`, so five tests in
-`tests/test_catalog.py` fail with an `ImportError`. Until an upper bound is added there, run
-`.venv/bin/pip install "UnityPy<1.26"` after the setup above (1.25.4, the version the packages ship; all unit tests
-pass with it).
+`pyproject.toml` caps UnityPy below 1.26: `limbex/bundlehead.py` reads 1.25's `BundleFile` internals, and 1.26
+moved `BlockInfo`.
 
 `LIMBEX_GAME` is the folder containing `LimbusCompany_Data`; `LIMBEX_CACHE` the
 `…/LocalLow/Unity/ProjectMoon_LimbusCompany` folder. The game-backed tests build a catalog in `~/.cache/limbex-test`
@@ -135,8 +132,9 @@ pass:
 - `windows` (Windows Server 2025, Python 3.12): `packaging/windows/build.ps1`, which tests, builds, packages and
   smoke-tests the portable ZIP.
 
-Both jobs install the newest UnityPy for their unit-test step, so until the upper bound is added that step hits
-the UnityPy 1.26 `ImportError` described above.
+`workflow-lint` (`.github/workflows/workflow-lint.yml`: actionlint and zizmor) runs on pull requests and pushes that
+touch `.github/workflows` or `.github/actions`, and must pass.
+
 There is no formatter or linter configuration. Before opening a pull request, run locally at least the unit tests,
 the CMake build and the selftest from [Tests](#tests); if you touched the extractors or a category, also the
 game-backed tests.
