@@ -32,11 +32,17 @@ raylib 5.5 and cJSON 1.7.18 are fetched by CMake at configure time (network need
 ## Tests
 
 ```sh
-.venv/bin/python -m pytest tests                       # unit tests: no game needed, ~30 s
+.venv/bin/python -m pytest tests                       # unit tests: no game needed, under a minute
 LIMBEX_GAME="<install>" LIMBEX_CACHE="<download cache>" \
   .venv/bin/python -m pytest -m game tests             # against your install, ~10 min
-build/app/limbex --selftest                            # the window's handshake, crash recovery, shutdown
+LIMBEX_PYTHON=.venv/bin/python build/app/limbex --selftest   # the window's handshake, crash recovery, shutdown
 ```
+
+pyproject's `addopts` deselects the `game` tests, so the first command needs no install. The selftest opens a window;
+on a headless Linux machine run it under `xvfb-run -a`.
+
+`pyproject.toml` caps UnityPy below 1.26: `limbex/bundlehead.py` reads 1.25's `BundleFile` internals, and 1.26
+moved `BlockInfo`.
 
 `LIMBEX_GAME` is the folder containing `LimbusCompany_Data`; `LIMBEX_CACHE` the
 `…/LocalLow/Unity/ProjectMoon_LimbusCompany` folder. The game-backed tests build a catalog in `~/.cache/limbex-test`
@@ -115,9 +121,38 @@ Windows-specific code is in `app/src/*_win.c`, `limbex/backend/lifetime.py` and 
 which builds and tests the portable ZIP on a Windows machine. Please include the F1 diagnostics report with
 platform bugs.
 
+## Checks
+
+The `build` workflow (`.github/workflows/build.yml`) runs on every push and pull request, with two jobs that must
+pass:
+
+- `linux` (Ubuntu 24.04, Python 3.12): unit tests; a non-editable wheel install checked with `packaging/smoke.py`,
+  `limbex --help` and the curated labels; the CMake build; `packaging/build.py --target linux64`; the unpacked
+  package's `--selftest` and `smoke.py` from a Korean path in a clean environment.
+- `windows` (Windows Server 2025, Python 3.12): `packaging/windows/build.ps1`, which tests, builds, packages and
+  smoke-tests the portable ZIP.
+
+`workflow-lint` (`.github/workflows/workflow-lint.yml`: actionlint and zizmor) runs on pull requests and pushes that
+touch `.github/workflows` or `.github/actions`, and must pass.
+
+There is no formatter or linter configuration. Before opening a pull request, run locally at least the unit tests,
+the CMake build and the selftest from [Tests](#tests); if you touched the extractors or a category, also the
+game-backed tests.
+
+The maintainer's self-hosted CI (VCTS-CCI) also reports the check `cci / linux` on every commit, pull requests
+included, and it must pass. Its job definition is on the CI host, not in this repository; the
+check's log on GitHub shows the steps it ran.
+
 ## Pull requests
+
+Work on a branch and open a pull request against `main`, describing what changed and how you tested it. The
+maintainer reviews pull requests and merges them; there is no other reviewer.
 
 - Keep changes focused; describe what you checked (which tests, which entities in the window).
 - Commit messages: a short summary line in the imperative or as `area: what changed`, then why.
 - New dependencies need a reason, a licence compatible with redistribution in the packages, and an entry in
   `THIRD_PARTY_NOTICES.md` and `packaging/pins.json`.
+- Commits made with a coding agent end with an `Assisted-by: <tool>` trailer; do not add `Co-authored-by` lines for
+  tools.
+
+Contributions are accepted under the repository's licence, MIT (`LICENSE`).
