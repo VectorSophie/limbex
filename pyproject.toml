@@ -7,7 +7,7 @@ license = "MIT"  # limbex's own code; not game assets, not separately licensed t
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{name = "VectorSophie"}]
 requires-python = ">=3.9"  # unit suite checked on 3.9, 3.10, 3.11; packages bundle 3.12
-dependencies = ["UnityPy>=1.20", "Pillow"]
+dependencies = ["UnityPy>=1.20,<1.26", "Pillow"]  # bundlehead.py reads 1.25's BundleFile internals; 1.26 moved BlockInfo
 classifiers = ["Programming Language :: Python :: 3", "Operating System :: Microsoft :: Windows", "Operating System :: POSIX :: Linux",
                "Topic :: Multimedia :: Graphics", "Topic :: Games/Entertainment"]
 
